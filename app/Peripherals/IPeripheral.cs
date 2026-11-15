@@ -5,7 +5,8 @@ namespace GHelper.Peripherals
     {
         Mouse,
         Keyboard,
-        Headset
+        Headset,
+        CoolingPad
     }
 
     public interface IPeripheral

@@ -9,6 +9,7 @@ using GHelper.Helpers;
 using GHelper.Input;
 using GHelper.Mode;
 using GHelper.Peripherals;
+using GHelper.Peripherals.CoolingPad;
 using GHelper.Peripherals.Headset;
 using GHelper.Peripherals.Keyboard;
 using GHelper.Peripherals.Mouse;
@@ -33,6 +34,7 @@ namespace GHelper
         AsusMouseSettings? mouseSettings;
         AsusKeyboardSettings? keyboardSettings;
         AsusHeadsetSettings? headsetSettings;
+        CoolingPadSettings? coolingPadSettings;
 
         public AniMatrixControl matrixControl;
 
@@ -1591,6 +1593,7 @@ namespace GHelper
             if (mouseSettings != null && mouseSettings.Text != "") mouseSettings.Close();
             if (keyboardSettings != null && keyboardSettings.Text != "") keyboardSettings.Close();
             if (headsetSettings != null && headsetSettings.Text != "") headsetSettings.Close();
+            if (coolingPadSettings != null && coolingPadSettings.Text != "") coolingPadSettings.Close();
             MemoryHelper.TrimAfter();
         }
 
@@ -2168,6 +2171,7 @@ namespace GHelper
                     PeripheralType.Mouse => ((AsusMouse)m).Icon(),
                     PeripheralType.Keyboard => Properties.Resources.icons8_keyboard_48,
                     PeripheralType.Headset => Properties.Resources.icons8_headphones_48,
+                    PeripheralType.CoolingPad => Properties.Resources.icons8_fan_48,
                     _ => null,
                 };
 
@@ -2247,6 +2251,12 @@ namespace GHelper
                 return;
             }
 
+            if (coolingPadSettings is not null)
+            {
+                coolingPadSettings.Close();
+                return;
+            }
+
             int index = 0;
             if (sender == buttonPeripheral2) index = 1;
             if (sender == buttonPeripheral3) index = 2;
@@ -2312,6 +2322,37 @@ namespace GHelper
                     headsetSettings = null;
                 }
             }
+
+            if (iph.DeviceType() == PeripheralType.CoolingPad)
+            {
+                RazerCoolingPad? pad = iph as RazerCoolingPad;
+                if (pad is null || !pad.IsDeviceReady)
+                {
+                    return;
+                }
+                coolingPadSettings = new CoolingPadSettings(pad);
+                coolingPadSettings.TopMost = AppConfig.Is("topmost");
+                coolingPadSettings.FormClosed += CoolingPadSettings_FormClosed;
+                coolingPadSettings.Disposed += CoolingPadSettings_Disposed;
+                if (!coolingPadSettings.IsDisposed)
+                {
+                    coolingPadSettings.Show();
+                }
+                else
+                {
+                    coolingPadSettings = null;
+                }
+            }
+        }
+
+        private void CoolingPadSettings_Disposed(object? sender, EventArgs e)
+        {
+            coolingPadSettings = null;
+        }
+
+        private void CoolingPadSettings_FormClosed(object? sender, FormClosedEventArgs e)
+        {
+            coolingPadSettings = null;
         }
 
         private void HeadsetSettings_Disposed(object? sender, EventArgs e)
