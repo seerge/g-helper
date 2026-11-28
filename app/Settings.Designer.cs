@@ -47,6 +47,11 @@ namespace GHelper
             labelBattery = new Label();
             pictureBattery = new PictureBox();
             labelBatteryTitle = new Label();
+            panelVram = new TableLayoutPanel();
+            labelVram = new Label();
+            comboVram = new RComboBox();
+            buttonVramApply = new RButton();
+            labelVramStatus = new Label();
             panelFooter = new Panel();
             tableButtons = new TableLayoutPanel();
             buttonDonate = new RBadgeButton();
@@ -150,6 +155,7 @@ namespace GHelper
             panelBattery.SuspendLayout();
             panelBatteryTitle.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBattery).BeginInit();
+            panelVram.SuspendLayout();
             panelFooter.SuspendLayout();
             tableButtons.SuspendLayout();
             panelPerformance.SuspendLayout();
@@ -403,6 +409,68 @@ namespace GHelper
             labelBatteryTitle.Size = new Size(467, 32);
             labelBatteryTitle.TabIndex = 37;
             labelBatteryTitle.Text = "Battery Charge Limit";
+            //
+            // panelVram
+            //
+            panelVram.AutoSize = true;
+            panelVram.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            panelVram.ColumnCount = 2;
+            panelVram.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72F));
+            panelVram.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28F));
+            panelVram.Controls.Add(labelVram, 0, 0);
+            panelVram.Controls.Add(comboVram, 0, 1);
+            panelVram.Controls.Add(buttonVramApply, 1, 1);
+            panelVram.Controls.Add(labelVramStatus, 0, 2);
+            panelVram.SetColumnSpan(labelVram, 2);
+            panelVram.SetColumnSpan(labelVramStatus, 2);
+            panelVram.Dock = DockStyle.Top;
+            panelVram.Location = new Point(11, 1787);
+            panelVram.Margin = new Padding(0);
+            panelVram.Name = "panelVram";
+            panelVram.Padding = new Padding(20, 15, 20, 0);
+            panelVram.RowCount = 3;
+            panelVram.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panelVram.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panelVram.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panelVram.Size = new Size(827, 100);
+            panelVram.TabIndex = 9;
+            panelVram.Visible = false;
+            //
+            // labelVram
+            //
+            labelVram.AutoSize = true;
+            labelVram.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            labelVram.Margin = new Padding(4, 0, 4, 4);
+            labelVram.Name = "labelVram";
+            labelVram.Text = "Memory assigned to iGPU";
+            //
+            // comboVram
+            //
+            comboVram.Dock = DockStyle.Fill;
+            comboVram.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboVram.FlatStyle = FlatStyle.Flat;
+            comboVram.Font = new Font("Segoe UI", 9F);
+            comboVram.Margin = new Padding(4, 4, 8, 4);
+            comboVram.Name = "comboVram";
+            comboVram.TabIndex = 1;
+            //
+            // buttonVramApply
+            //
+            buttonVramApply.AutoSize = true;
+            buttonVramApply.Dock = DockStyle.Fill;
+            buttonVramApply.Enabled = false;
+            buttonVramApply.Margin = new Padding(4);
+            buttonVramApply.Name = "buttonVramApply";
+            buttonVramApply.TabIndex = 2;
+            buttonVramApply.Text = "Apply";
+            buttonVramApply.UseVisualStyleBackColor = false;
+            //
+            // labelVramStatus
+            //
+            labelVramStatus.AutoSize = true;
+            labelVramStatus.Margin = new Padding(4, 4, 4, 0);
+            labelVramStatus.Name = "labelVramStatus";
+            labelVramStatus.Visible = false;
             // 
             // panelFooter
             // 
@@ -415,7 +483,7 @@ namespace GHelper
             panelFooter.Name = "panelFooter";
             panelFooter.Padding = new Padding(20, 10, 20, 20);
             panelFooter.Size = new Size(827, 88);
-            panelFooter.TabIndex = 11;
+            panelFooter.TabIndex = 12;
             // 
             // tableButtons
             // 
@@ -1504,7 +1572,7 @@ namespace GHelper
             panelStartup.Name = "panelStartup";
             panelStartup.Padding = new Padding(20, 0, 20, 0);
             panelStartup.Size = new Size(827, 50);
-            panelStartup.TabIndex = 9;
+            panelStartup.TabIndex = 10;
             // 
             // labelCharge
             // 
@@ -1955,7 +2023,7 @@ namespace GHelper
             panelVersion.Name = "panelVersion";
             panelVersion.Padding = new Padding(20, 5, 24, 5);
             panelVersion.Size = new Size(827, 50);
-            panelVersion.TabIndex = 10;
+            panelVersion.TabIndex = 11;
             // 
             // buttonEnergySaver
             // 
@@ -2069,6 +2137,7 @@ namespace GHelper
             Controls.Add(panelFooter);
             Controls.Add(panelVersion);
             Controls.Add(panelStartup);
+            Controls.Add(panelVram);
             Controls.Add(panelBattery);
             Controls.Add(panelPeripherals);
             Controls.Add(panelKeyboard);
@@ -2099,6 +2168,8 @@ namespace GHelper
             panelBattery.ResumeLayout(false);
             panelBatteryTitle.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)pictureBattery).EndInit();
+            panelVram.ResumeLayout(false);
+            panelVram.PerformLayout();
             panelFooter.ResumeLayout(false);
             panelFooter.PerformLayout();
             tableButtons.ResumeLayout(false);
@@ -2159,6 +2230,11 @@ namespace GHelper
         #endregion
         private Panel panelMatrix;
         private Panel panelBattery;
+        private TableLayoutPanel panelVram;
+        private Label labelVram;
+        private RComboBox comboVram;
+        private RButton buttonVramApply;
+        private Label labelVramStatus;
         private Panel panelFooter;
         private RButton buttonQuit;
         private CheckBox checkStartup;
