@@ -115,6 +115,7 @@ namespace GHelper
             checkAutoToggleClamshellMode = new CheckBox();
             checkTopmost = new CheckBox();
             checkNoOverdrive = new CheckBox();
+            checkDuoSecondarySDR = new CheckBox();
             checkELMB = new CheckBox();
             checkBootSound = new CheckBox();
             checkKeystoneSound = new CheckBox();
@@ -1220,6 +1221,7 @@ namespace GHelper
             panelSettings.Controls.Add(checkELMB);
             panelSettings.Controls.Add(checkAutoToggleClamshellMode);
             panelSettings.Controls.Add(checkTopmost);
+            panelSettings.Controls.Add(checkDuoSecondarySDR);
             panelSettings.Controls.Add(checkNoOverdrive);
             panelSettings.Controls.Add(checkKeystoneSound);
             panelSettings.Controls.Add(checkBootSound);
@@ -1287,6 +1289,20 @@ namespace GHelper
             checkNoOverdrive.TabIndex = 7;
             checkNoOverdrive.Text = Strings.DisableOverdrive;
             checkNoOverdrive.UseVisualStyleBackColor = true;
+            //
+            // checkDuoSecondarySDR
+            //
+            checkDuoSecondarySDR.AutoSize = true;
+            checkDuoSecondarySDR.Dock = DockStyle.Top;
+            checkDuoSecondarySDR.Location = new Point(21, 341);
+            checkDuoSecondarySDR.Margin = new Padding(5, 3, 5, 3);
+            checkDuoSecondarySDR.Name = "checkDuoSecondarySDR";
+            checkDuoSecondarySDR.Padding = new Padding(3);
+            checkDuoSecondarySDR.Size = new Size(917, 42);
+            checkDuoSecondarySDR.TabIndex = 7;
+            checkDuoSecondarySDR.Text = Strings.DuoSecondarySDR;
+            checkDuoSecondarySDR.UseVisualStyleBackColor = true;
+            checkDuoSecondarySDR.Visible = false;
             // 
             // checkBootSound
             // 
@@ -1861,6 +1877,7 @@ namespace GHelper
         private Panel panelSettings;
         private CheckBox checkTopmost;
         private CheckBox checkNoOverdrive;
+        private CheckBox checkDuoSecondarySDR;
         private CheckBox checkELMB;
         private CheckBox checkUSBC;
         private CheckBox checkGpuApps;

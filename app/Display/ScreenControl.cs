@@ -81,6 +81,8 @@ namespace GHelper.Display
                 ScreenNative.SetRefreshRate(laptopScreen, frequency);
             }
 
+            ScreenCCD.DisableSecondaryHDR(laptopScreen);
+
             if (Program.acpi.IsOverdriveSupported() && overdrive >= 0)
             {
                 if (AppConfig.IsNoOverdrive()) overdrive = 0;

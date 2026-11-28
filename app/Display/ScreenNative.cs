@@ -189,7 +189,7 @@ namespace GHelper.Display
             return dm;
         }
 
-        private static string ExtractDisplay(string input)
+        internal static string ExtractDisplay(string input)
         {
             // Find the first backslash after the UNC prefix (\\.\)
             int index = input.IndexOf((char)92, 4);

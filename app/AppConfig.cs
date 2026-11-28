@@ -461,6 +461,12 @@ public static class AppConfig
         return ContainsModel("Duo") || ContainsModel("GX550") || ContainsModel("GX551") || ContainsModel("GX650") || ContainsModel("UX840") || ContainsModel("UX482");
     }
 
+    // Keep HDR off on the second panel of DUO models (on by default)
+    public static bool IsDuoSecondarySDR()
+    {
+        return IsDUO() && Get("duo_secondary_sdr", 1) == 1;
+    }
+
     public static bool IsM4Button()
     {
         return IsDUO() || ContainsModel("GZ302EA");
