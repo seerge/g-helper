@@ -136,7 +136,58 @@ namespace GHelper.Display
             }
         }
 
-        public static int GetMaxRefreshRate(string? laptopScreen)
+        /// <summary>
+        /// Returns GDI device names of all active internal panels.
+        /// DUO models have two internal panels; FindLaptopScreen only returns the first one.
+        /// </summary>
+        public static List<string> FindLaptopScreens()
+        {
+            var screens = new List<string>();
+            try
+            {
+                var err = DisplayNative.GetDisplayConfigBufferSizes(
+                    DisplayNative.QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS, out uint pathCount, out uint modeCount);
+                if (err != 0) throw new Win32Exception(err);
+
+                var paths = new DisplayNative.DISPLAYCONFIG_PATH_INFO[pathCount];
+                var modes = new DisplayNative.DISPLAYCONFIG_MODE_INFO[modeCount];
+                err = DisplayNative.QueryDisplayConfig(
+                    DisplayNative.QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS,
+                    ref pathCount, paths, ref modeCount, modes, nint.Zero);
+                if (err != 0) throw new Win32Exception(err);
+
+                foreach (var path in paths)
+                {
+                    var targetName = new DisplayNative.DISPLAYCONFIG_TARGET_DEVICE_NAME();
+                    targetName.header.type = DisplayNative.DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                    targetName.header.size = (uint)Marshal.SizeOf(targetName);
+                    targetName.header.adapterId = path.targetInfo.adapterId;
+                    targetName.header.id = path.targetInfo.id;
+
+                    if (DisplayNative.DisplayConfigGetDeviceInfo(ref targetName) != 0) continue;
+                    if (!IsInternalDisplay(targetName)) continue;
+
+                    var sourceName = new DisplayNative.DISPLAYCONFIG_SOURCE_DEVICE_NAME();
+                    sourceName.header.type = DisplayNative.DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+                    sourceName.header.size = (uint)Marshal.SizeOf(sourceName);
+                    sourceName.header.adapterId = path.sourceInfo.adapterId;
+                    sourceName.header.id = path.sourceInfo.id;
+
+                    if (DisplayNative.DisplayConfigGetDeviceInfo(ref sourceName) != 0) continue;
+
+                    var name = ExtractDisplay(sourceName.viewGdiDeviceName);
+                    if (!screens.Contains(name)) screens.Add(name);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine(ex.Message);
+            }
+
+            return screens;
+        }
+
+        public static int GetMaxRefreshRate(string? laptopScreen, bool save = true)
         {
             if (laptopScreen is null) return -1;
 
@@ -148,6 +199,8 @@ namespace GHelper.Display
                 if (dm.dmDisplayFrequency > frequency) frequency = dm.dmDisplayFrequency;
                 i++;
             }
+
+            if (!save) return frequency;
 
             if (frequency > 0) AppConfig.Set("screen_max", frequency);
             else frequency = AppConfig.Get("screen_max");
