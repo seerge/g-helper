@@ -59,8 +59,25 @@ namespace GHelper.Display
             var refreshRate = ScreenNative.GetRefreshRate(laptopScreen);
             if (refreshRate < 0) return;
 
-            ScreenNative.SetRefreshRate(laptopScreen, refreshRate > MIN_RATE ? MIN_RATE : GetMaxRate(laptopScreen));
+            int frequency = refreshRate > MIN_RATE ? MIN_RATE : GetMaxRate(laptopScreen);
+            ScreenNative.SetRefreshRate(laptopScreen, frequency);
+            SyncSecondaryScreens(laptopScreen, frequency);
             InitScreen();
+        }
+
+        // DUO models have a second internal panel that Windows treats as a separate display.
+        // Keep its refresh rate in line with the main panel (clamped to what it supports).
+        private static void SyncSecondaryScreens(string? laptopScreen, int frequency)
+        {
+            if (!AppConfig.IsDUO() || laptopScreen is null || frequency <= 0) return;
+
+            foreach (var screen in ScreenNative.FindLaptopScreens())
+            {
+                if (screen == laptopScreen) continue;
+                int maxRate = ScreenNative.GetMaxRefreshRate(screen, false);
+                int target = maxRate > 0 ? Math.Min(frequency, maxRate) : frequency;
+                if (ScreenNative.GetRefreshRate(screen) != target) ScreenNative.SetRefreshRate(screen, target);
+            }
         }
 
 
@@ -80,6 +97,8 @@ namespace GHelper.Display
             {
                 ScreenNative.SetRefreshRate(laptopScreen, frequency);
             }
+
+            SyncSecondaryScreens(laptopScreen, frequency > 0 ? frequency : refreshRate);
 
             if (Program.acpi.IsOverdriveSupported() && overdrive >= 0)
             {
