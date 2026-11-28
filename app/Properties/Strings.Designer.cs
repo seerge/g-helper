@@ -853,6 +853,24 @@ namespace GHelper.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Keep HDR off on second screen.
+        /// </summary>
+        internal static string DuoSecondarySDR {
+            get {
+                return ResourceManager.GetString("DuoSecondarySDR", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to HDR on the second screen blocks its brightness control and ScreenXpert brightness sync. Windows turns it back on when you plug in..
+        /// </summary>
+        internal static string DuoSecondarySDRTooltip {
+            get {
+                return ResourceManager.GetString("DuoSecondarySDRTooltip", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Disable PCIe Link State Management (plugged in).
         /// </summary>
         internal static string DisablePCIeASPM {

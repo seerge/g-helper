@@ -372,6 +372,12 @@
   <data name="DisableOverdrive" xml:space="preserve">
     <value>Disable screen overdrive</value>
   </data>
+  <data name="DuoSecondarySDR" xml:space="preserve">
+    <value>Keep HDR off on second screen</value>
+  </data>
+  <data name="DuoSecondarySDRTooltip" xml:space="preserve">
+    <value>HDR on the second screen blocks its brightness control and ScreenXpert brightness sync. Windows turns it back on when you plug in.</value>
+  </data>
   <data name="Discharging" xml:space="preserve">
     <value>Discharging</value>
   </data>
