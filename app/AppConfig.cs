@@ -14,6 +14,7 @@ public static class AppConfig
     private static Dictionary<string, object> config = new Dictionary<string, object>();
     private static System.Timers.Timer timer = new System.Timers.Timer(2000) { AutoReset = false };
     private static readonly object configLock = new();
+    private static readonly object configFileLock = new();
 
     private static readonly JsonSerializerOptions LenientOptions = new()
     {
@@ -82,17 +83,22 @@ public static class AppConfig
         }
     }
 
-    private static void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
+    private static void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e) => SaveNow();
+
+    internal static void SaveNow()
     {
-        timer.Stop();
-        string jsonString;
-        lock (configLock) jsonString = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
-        try
+        lock (configFileLock)
         {
-            WriteAtomic(configFile, jsonString);
-            SyncFallbackConfig();
+            timer.Stop();
+            string jsonString;
+            lock (configLock) jsonString = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
+            try
+            {
+                WriteAtomic(configFile, jsonString);
+                SyncFallbackConfig();
+            }
+            catch (Exception ex) { Logger.WriteLine("Config write failed: " + ex.Message); }
         }
-        catch (Exception ex) { Logger.WriteLine("Config write failed: " + ex.Message); }
     }
 
     private static void WriteAtomic(string path, string content)
