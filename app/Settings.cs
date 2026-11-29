@@ -1415,7 +1415,7 @@ namespace GHelper
                     comboKeyboard.SelectedIndex = comboKeyboard.Items.Count - 1;
             }
 
-            Program.toast.RunToast(comboKeyboard.GetItemText(comboKeyboard.SelectedItem), ToastIcon.BacklightUp);
+            Program.toast.RunToast(comboKeyboard.GetItemText(comboKeyboard.SelectedItem), ToastForm.IconForAuraMode((int)comboKeyboard.SelectedValue));
         }
 
         private void ComboKeyboard_SelectedValueChanged(object? sender, EventArgs e)
