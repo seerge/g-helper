@@ -849,7 +849,11 @@ namespace GHelper.Input
 
         public static void ToggleWinLock()
         {
-            Program.toast.RunToast(Properties.Strings.WinLockToggle);
+            bool winLock = !AppConfig.Is("win_lock");
+            AppConfig.Set("win_lock", winLock ? 1 : 0);
+
+            Program.toast.RunToast(winLock ? "Win-Lock On" : "Win-Lock Off",
+                winLock ? ToastIcon.WinLockOn : ToastIcon.WinLockOff);
         }
 
         public static void SetSlateMode(int status)
@@ -1190,7 +1194,7 @@ namespace GHelper.Input
             if (!AsusService.IsOSDRunning())
             {
                 string[] backlightNames = new string[] { Properties.Strings.BacklightOff, Properties.Strings.BacklightLow, Properties.Strings.BacklightMid, Properties.Strings.BacklightMax };
-                Program.toast.RunToast(backlightNames[backlight], delta > 0 ? ToastIcon.BacklightUp : ToastIcon.BacklightDown);
+                Program.toast.RunToast(backlightNames[backlight], ToastForm.IconForBacklight(backlight));
             }
 
         }
