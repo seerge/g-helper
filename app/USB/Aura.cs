@@ -1,8 +1,10 @@
-﻿using GHelper.Gpu;
+using GHelper.Gpu;
 using GHelper.Helpers;
 using GHelper.Input;
 using GHelper.Peripherals;
 using GHelper.Peripherals.Keyboard;
+using Microsoft.Win32;
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -60,6 +62,7 @@ namespace GHelper.USB
         AUDIO = 26,
         AUDIOPULSE = 27,
         CUSTOM = 28,
+        SCREENAMBIENT = 29,
     }
 
     public enum AuraSpeed : int
@@ -130,9 +133,21 @@ namespace GHelper.USB
 
         static readonly AudioLevels audioLevels = new AudioLevels();
 
+        static readonly object screenAmbientLock = new();
+        static CancellationTokenSource? screenAmbientCts;
+        static Task? screenAmbientTask;
+
         static Aura()
         {
             timer.Elapsed += Timer_Elapsed;
+            SystemEvents.PowerModeChanged += (_, e) =>
+            {
+                if (e.Mode == PowerModes.Suspend) StopScreenAmbient();
+                else if (e.Mode == PowerModes.Resume && Mode == AuraMode.SCREENAMBIENT && !AppConfig.Is("skip_aura"))
+                    Task.Run(ApplyAura);
+            };
+            SystemEvents.SessionEnding += (_, _) => StopScreenAmbient();
+            Application.ApplicationExit += (_, _) => StopScreenAmbient();
         }
 
         public static Dictionary<AuraSpeed, string> GetSpeeds()
@@ -203,6 +218,7 @@ namespace GHelper.USB
             modes[AuraMode.HEATMAP] = "Heatmap";
             modes[AuraMode.GPUMODE] = "GPU Mode";
             modes[AuraMode.AMBIENT] = "Ambient";
+            modes[AuraMode.SCREENAMBIENT] = "Screen Ambient";
             modes[AuraMode.BATTERY] = "Battery";
             modes[AuraMode.AUDIO] = "Audio Spectrum";
             modes[AuraMode.AUDIOPULSE] = "Audio Pulse";
@@ -942,12 +958,19 @@ namespace GHelper.USB
             }
 
             timer.Stop();
+            StopScreenAmbient();
             if (Mode != AuraMode.AUDIO && Mode != AuraMode.AUDIOPULSE) StopAudio();
 
             Logger.WriteLine($"AuraMode: {Mode}");
 
             AsusLampArray.SetMode(Mode);
             if (AsusLampArray.Probing) return;
+
+            if (Mode == AuraMode.SCREENAMBIENT)
+            {
+                StartScreenAmbient();
+                return;
+            }
 
             if (Mode == AuraMode.AUDIO || Mode == AuraMode.AUDIOPULSE)
             {
@@ -1062,6 +1085,109 @@ namespace GHelper.USB
         public static void StopAudio()
         {
             AudioVisualizer.Shared.Unsubscribe(OnAudioSpectrum);
+        }
+
+        public static void StartScreenAmbient()
+        {
+            lock (screenAmbientLock)
+            {
+                StopScreenAmbientLocked();
+                initDirect = true;
+
+                var cts = new CancellationTokenSource();
+                screenAmbientCts = cts;
+                screenAmbientTask = Task.Run(() => RunScreenAmbientLoop(cts.Token), cts.Token);
+            }
+        }
+
+        public static void StopScreenAmbient()
+        {
+            lock (screenAmbientLock)
+            {
+                StopScreenAmbientLocked();
+            }
+        }
+
+        private static void StopScreenAmbientLocked()
+        {
+            if (screenAmbientCts != null)
+            {
+                try { screenAmbientCts.Cancel(); } catch { }
+            }
+
+            if (screenAmbientTask != null)
+            {
+                try { screenAmbientTask.Wait(2000); } catch { }
+                screenAmbientTask = null;
+            }
+
+            screenAmbientCts?.Dispose();
+            screenAmbientCts = null;
+        }
+
+        private static void RunScreenAmbientLoop(CancellationToken token)
+        {
+            const double targetFrameMs = 1000.0 / ScreenAmbientProcessor.TARGET_FPS;
+            using var processor = new ScreenAmbientProcessor();
+            var sw = Stopwatch.StartNew();
+            bool firstFrame = true;
+            int lastBacklightLevel = -1;
+
+            while (!token.IsCancellationRequested)
+            {
+                long frameStartTicks = sw.ElapsedTicks;
+
+                try
+                {
+                    if (!backlight || sessionLock || !InputDispatcher.backlightActivity)
+                    {
+                        processor.Reset();
+                        lastBacklightLevel = -1;
+                        firstFrame = true;
+                        token.WaitHandle.WaitOne(200);
+                        continue;
+                    }
+
+                    Color? sampled = processor.CapturePrimaryScreenColor();
+                    if (sampled is Color nextColor)
+                    {
+                        int currentBacklightLevel = InputDispatcher.GetBacklight();
+                        if (currentBacklightLevel != lastBacklightLevel)
+                        {
+                            processor.Reset();
+                            lastBacklightLevel = currentBacklightLevel;
+                        }
+
+                        if (processor.TryUpdate(nextColor, out Color colorToApply))
+                        {
+                            Color applyColor = isStrix ? ColorDim(colorToApply) : colorToApply;
+                            ApplyDirect(applyColor, firstFrame);
+                            firstFrame = false;
+                        }
+                    }
+                    else
+                    {
+                        token.WaitHandle.WaitOne(200);
+                        continue;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception)
+                {
+                    token.WaitHandle.WaitOne(200);
+                    continue;
+                }
+
+                double elapsedMs = (sw.ElapsedTicks - frameStartTicks) * 1000.0 / Stopwatch.Frequency;
+                int sleepMs = (int)Math.Round(targetFrameMs - elapsedMs);
+                if (sleepMs > 0)
+                {
+                    token.WaitHandle.WaitOne(sleepMs);
+                }
+            }
         }
 
         public static void StartAudio()
