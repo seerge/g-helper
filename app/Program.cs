@@ -530,7 +530,7 @@ namespace GHelper
         static void CleanupLegacyFiles()
         {
             string appDir = Path.GetDirectoryName(Application.ExecutablePath) ?? "";
-            string[] legacyFiles = ["WinRing0x64.sys", "WinRing0x64.dll"];
+            string[] legacyFiles = ["WinRing0x64.sys", "WinRing0x64.dll", "GHelper.exe.old"];
 
             foreach (string fileName in legacyFiles)
             {
