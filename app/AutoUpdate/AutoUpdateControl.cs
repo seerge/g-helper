@@ -1,9 +1,10 @@
 ﻿using GHelper.Helpers;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace GHelper.AutoUpdate
 {
@@ -16,6 +17,7 @@ namespace GHelper.AutoUpdate
         public bool update = false;
 
         static long lastUpdate;
+        static int installing;
 
         public AutoUpdateControl(SettingsForm settingsForm)
         {
@@ -47,23 +49,14 @@ namespace GHelper.AutoUpdate
                 });
             } else
             {
-                LoadReleases();
+                Task.Run(() => CheckForUpdatesAsync(manual: true));
             }
         }
 
-        public void LoadReleases()
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(versionUrl) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Logger.WriteLine("Failed to open releases page:" + ex.Message);
-            }
-        }
+        static Version? TagVersion(JsonElement release) =>
+            Version.TryParse(release.GetProperty("tag_name").ToString().TrimStart('v'), out var v) ? new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0)) : null;
 
-        async void CheckForUpdatesAsync(bool force = false)
+        async void CheckForUpdatesAsync(bool force = false, bool manual = false)
         {
 
             if (AppConfig.Is("skip_updates")) return;
@@ -76,42 +69,42 @@ namespace GHelper.AutoUpdate
                     httpClient.DefaultRequestHeaders.Add("User-Agent", "G-Helper App");
                     var json = await httpClient.GetStringAsync("https://api.github.com/repos/seerge/g-helper/releases/latest");
                     var config = JsonSerializer.Deserialize<JsonElement>(json);
-                    var tag = config.GetProperty("tag_name").ToString().Replace("v", "");
-                    var assets = config.GetProperty("assets");
+                    var gitVersion = TagVersion(config);
+                    var appVersion = new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString());
 
-                    string url = null;
-
-                    for (int i = 0; i < assets.GetArrayLength(); i++)
+                    // A build newer than the latest stable release follows pre-releases
+                    if (gitVersion is not null && appVersion > gitVersion)
                     {
-                        if (assets[i].GetProperty("browser_download_url").ToString().Contains(".zip"))
-                            url = assets[i].GetProperty("browser_download_url").ToString();
+                        var newest = JsonSerializer.Deserialize<JsonElement>(await httpClient.GetStringAsync("https://api.github.com/repos/seerge/g-helper/releases?per_page=1"));
+                        if (newest.GetArrayLength() > 0 && TagVersion(newest[0]) is Version newestVersion && newestVersion > gitVersion)
+                        {
+                            config = newest[0];
+                            gitVersion = newestVersion;
+                        }
                     }
 
-                    if (url is null)
-                        url = assets[0].GetProperty("browser_download_url").ToString();
+                    var tag = config.GetProperty("tag_name").ToString().TrimStart('v');
+                    var zip = config.GetProperty("assets").EnumerateArray().FirstOrDefault(asset => asset.GetProperty("name").ToString() == "GHelper.zip");
 
-                    var gitVersion = new Version(tag);
-                    var appVersion = new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString());
-                    //appVersion = new Version("0.50.0.0"); 
-
-                    if (gitVersion.CompareTo(appVersion) > 0)
+                    if (gitVersion is not null && gitVersion > appVersion && zip.ValueKind == JsonValueKind.Object)
                     {
-                        versionUrl = url;
+                        versionUrl = zip.GetProperty("browser_download_url").ToString();
+                        var digest = zip.TryGetProperty("digest", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
                         update = true;
                         settings.SetVersionLabel(Properties.Strings.DownloadUpdate + $": {appVersion.Major}.{appVersion.Minor}.{appVersion.Build} → {tag}", true);
 
                         string[] args = Environment.GetCommandLineArgs();
                         if (force || args.Length > 1 && args[1] == "autoupdate")
                         {
-                            AutoUpdate(url);
+                            AutoUpdate(versionUrl, digest);
                             return;
                         }
 
-                        if (AppConfig.GetString("skip_version") != tag)
+                        if (!config.GetProperty("prerelease").GetBoolean() && AppConfig.GetString("skip_version") != tag)
                         {
                             DialogResult dialogResult = settings.ShowMessage(Properties.Strings.DownloadUpdate + ": G-Helper " + tag + "?", "Update", MessageBoxButtons.YesNo);
                             if (dialogResult == DialogResult.Yes)
-                                AutoUpdate(url);
+                                AutoUpdate(versionUrl, digest);
                             else
                                 AppConfig.Set("skip_version", tag);
                         }
@@ -120,6 +113,7 @@ namespace GHelper.AutoUpdate
                     else
                     {
                         Logger.WriteLine($"Latest version {appVersion}");
+                        if (manual) settings.SetVersionLabel(Properties.Strings.VersionLabel + $": {appVersion.Major}.{appVersion.Minor}.{appVersion.Build} - {Properties.Strings.NoNewUpdates}");
                     }
 
                 }
@@ -131,74 +125,83 @@ namespace GHelper.AutoUpdate
 
         }
 
-        public static string EscapeString(string input)
+        async void AutoUpdate(string requestUri, string? digest)
         {
-            return Regex.Replace(Regex.Replace(input, @"\[|\]", "`$0"), @"\'", "''");
-        }
+            if (Interlocked.Exchange(ref installing, 1) == 1) return;
 
-        async void AutoUpdate(string requestUri)
-        {
+            string target = Application.ExecutablePath;
+            string newFile = target + ".new";
+            string oldFile = target + ".old";
 
-            Uri uri = new Uri(requestUri);
-            string zipName = Path.GetFileName(uri.LocalPath);
-
-            string exeLocation = Application.ExecutablePath;
-            string exeDir = Path.GetDirectoryName(exeLocation);
-            //exeDir = "C:\\Program Files\\GHelper";
-            string exeName = Path.GetFileName(exeLocation);
-            string zipLocation = exeDir + "\\" + zipName;
-
-            using (HttpClient client = new HttpClient())
+            try
             {
+                byte[] zip;
+                using (HttpClient client = new HttpClient())
+                {
+                    client.DefaultRequestHeaders.Add("User-Agent", "G-Helper App");
+                    Logger.WriteLine(requestUri);
+                    zip = await client.GetByteArrayAsync(requestUri);
+                }
 
-                client.DefaultRequestHeaders.Add("User-Agent", "G-Helper App");
-                Logger.WriteLine(requestUri);
-                Logger.WriteLine(exeDir);
-                Logger.WriteLine(zipName);
-                Logger.WriteLine(exeName);
+                string hash = "sha256:" + Convert.ToHexString(SHA256.HashData(zip));
+                if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && !hash.Equals(digest, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Checksum mismatch " + hash);
+
+                using (var archive = new ZipArchive(new MemoryStream(zip)))
+                {
+                    var entry = archive.GetEntry("GHelper.exe") ?? throw new InvalidDataException("GHelper.exe missing in " + requestUri);
+                    entry.ExtractToFile(newFile, true);
+                }
+
+                // Keep the swap last: the old process may still load code from its own path
+                File.Delete(oldFile);
+                Retry(() => File.Move(target, oldFile));
 
                 try
                 {
-                    var bytes = await client.GetByteArrayAsync(uri);
-                    File.WriteAllBytes(zipLocation, bytes);
-                    Logger.WriteLine($"Downloaded {bytes.Length}b: {zipLocation} (exists={File.Exists(zipLocation)}, size={new FileInfo(zipLocation).Length})");
+                    Retry(() => File.Move(newFile, target));
+                    Process.Start(new ProcessStartInfo(target) { WorkingDirectory = Path.GetDirectoryName(target) });
                 }
-                catch (Exception ex)
+                catch
                 {
-                    Logger.WriteLine(ex.Message);
-                    if (!ProcessHelper.IsUserAdministrator())
-                    {
-                        ProcessHelper.RunAsAdmin("autoupdate");
-                        Application.Exit();
-                    } else
-                    {
-                        LoadReleases();
-                    }
-                    return;
-                }
-
-                string command = $"$ErrorActionPreference = \"Stop\"; Set-Location -Path '{EscapeString(exeDir)}'; Wait-Process -Name \"GHelper\"; Expand-Archive \"{zipName}\" -DestinationPath . -Force; Remove-Item \"{zipName}\" -Force; \".\\{exeName}\"; ";
-                Logger.WriteLine(command);
-
-                try
-                {
-                    var cmd = new Process();
-                    cmd.StartInfo.WorkingDirectory = exeDir;
-                    cmd.StartInfo.UseShellExecute = false;
-                    cmd.StartInfo.CreateNoWindow = true;
-                    cmd.StartInfo.FileName = "powershell";
-                    cmd.StartInfo.Arguments = command;
-                    if (ProcessHelper.IsUserAdministrator()) cmd.StartInfo.Verb = "runas";
-                    cmd.Start();
-                }
-                catch (Exception ex)
-                {
-                    Logger.WriteLine(ex.Message);
+                    Retry(() => File.Move(oldFile, target, true));
+                    throw;
                 }
 
                 Application.Exit();
             }
+            catch (Exception ex)
+            {
+                Volatile.Write(ref installing, 0);
+                try { File.Delete(newFile); } catch { }
 
+                if (ex is UnauthorizedAccessException && !ProcessHelper.IsUserAdministrator())
+                {
+                    Logger.WriteLine("Update needs admin rights: " + ex.Message);
+                    ProcessHelper.RunAsAdmin("autoupdate");
+                    return;
+                }
+
+                Logger.WriteLine("Update failed: " + ex);
+                try { settings.ShowMessage("Update failed: " + ex.Message, "Update"); } catch { }
+            }
+        }
+
+        // Antivirus may briefly lock a freshly written file
+        static void Retry(Action action)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    action();
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5)
+                {
+                    Thread.Sleep(200);
+                }
+            }
         }
 
     }
