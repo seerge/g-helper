@@ -150,6 +150,18 @@ namespace GHelper.Peripherals.Keyboard.Models
         }
     }
 
+    public class TUFK3GenIIMikuTG : TUFK3GenII
+    {
+        public TUFK3GenIIMikuTG() : base(0x1C5E)
+        {
+        }
+
+        public override string GetDisplayName()
+        {
+            return "TUF GAMING K3 (Gen II) Miku Edition";
+        }
+    }
+
     public class TX98 : TUFK3GenII
     {
         public TX98() : base(0x1B3A)

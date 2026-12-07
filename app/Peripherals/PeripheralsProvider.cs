@@ -583,6 +583,7 @@ namespace GHelper.Peripherals
             DetectKeyboard(new TUFK3());
             DetectKeyboard(new TUFK3GenII());
             DetectKeyboard(new TUFK3GenIIMiku());
+            DetectKeyboard(new TUFK3GenIIMikuTG());
             DetectKeyboard(new TX98());
             DetectKeyboard(new ClaymoreII());
         }
