@@ -431,6 +431,11 @@ namespace GHelper
             checkNoOverdrive.Checked = AppConfig.IsNoOverdrive();
             checkNoOverdrive.CheckedChanged += CheckNoOverdrive_CheckedChanged;
 
+            checkDuoSecondarySDR.Visible = AppConfig.IsDUO();
+            checkDuoSecondarySDR.Checked = AppConfig.IsDuoSecondarySDR();
+            checkDuoSecondarySDR.CheckedChanged += CheckDuoSecondarySDR_CheckedChanged;
+            toolTip.SetToolTip(checkDuoSecondarySDR, Properties.Strings.DuoSecondarySDRTooltip);
+
             int elmb = ScreenELMB.Get();
             checkELMB.Visible = elmb >= 0;
             checkELMB.Checked = elmb == 1;
@@ -903,6 +908,12 @@ namespace GHelper
         {
             AppConfig.Set("no_overdrive", (checkNoOverdrive.Checked ? 1 : 0));
             ScreenControl.AutoScreen(true);
+        }
+
+        private void CheckDuoSecondarySDR_CheckedChanged(object? sender, EventArgs e)
+        {
+            AppConfig.Set("duo_secondary_sdr", (checkDuoSecondarySDR.Checked ? 1 : 0));
+            if (checkDuoSecondarySDR.Checked) ScreenCCD.DisableSecondaryHDR(ScreenNative.FindLaptopScreen());
         }
 
 

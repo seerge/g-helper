@@ -69,6 +69,70 @@ namespace GHelper.Display
 
         }
 
+        // DUO: HDR on the secondary internal panel blocks its brightness control (ScreenXpert brightness sync greys out),
+        // and Windows re-enables HDR on it when switching to AC. Keep it off (Extra > "Keep HDR off on second screen").
+        public static void DisableSecondaryHDR(string? mainScreen)
+        {
+            if (!AppConfig.IsDuoSecondarySDR() || mainScreen is null) return;
+
+            try
+            {
+                var err = GetDisplayConfigBufferSizes(QDC.QDC_ONLY_ACTIVE_PATHS, out var pathCount, out var modeCount);
+                if (err != 0) return;
+
+                var paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
+                var modes = new DISPLAYCONFIG_MODE_INFO[modeCount];
+                err = QueryDisplayConfig(QDC.QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
+                if (err != 0) return;
+
+                string internalName = AppConfig.GetString("internal_display");
+
+                foreach (var path in paths)
+                {
+                    var info = new DISPLAYCONFIG_TARGET_DEVICE_NAME();
+                    info.header.type = DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                    info.header.size = Marshal.SizeOf<DISPLAYCONFIG_TARGET_DEVICE_NAME>();
+                    info.header.adapterId = path.targetInfo.adapterId;
+                    info.header.id = path.targetInfo.id;
+                    if (DisplayConfigGetDeviceInfo(ref info) != 0) continue;
+
+                    bool isInternal = info.outputTechnology == DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+                        info.outputTechnology == DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED ||
+                        info.monitorFriendlyDeviceName == internalName;
+                    if (!isInternal) continue;
+
+                    var source = new DISPLAYCONFIG_SOURCE_DEVICE_NAME();
+                    source.header.type = DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+                    source.header.size = Marshal.SizeOf<DISPLAYCONFIG_SOURCE_DEVICE_NAME>();
+                    source.header.adapterId = path.sourceInfo.adapterId;
+                    source.header.id = path.sourceInfo.id;
+                    if (DisplayConfigGetDeviceInfo(ref source) != 0) continue;
+                    if (ScreenNative.ExtractDisplay(source.viewGdiDeviceName) == mainScreen) continue;
+
+                    var colorInfo = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO();
+                    colorInfo.header.type = DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+                    colorInfo.header.size = Marshal.SizeOf<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>();
+                    colorInfo.header.adapterId = path.targetInfo.adapterId;
+                    colorInfo.header.id = path.targetInfo.id;
+                    if (DisplayConfigGetDeviceInfo(ref colorInfo) != 0) continue;
+                    if (!colorInfo.advancedColorEnabled || colorInfo.wideColorEnforced) continue;
+
+                    var state = new DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE();
+                    state.header.type = DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE;
+                    state.header.size = Marshal.SizeOf<DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>();
+                    state.header.adapterId = path.targetInfo.adapterId;
+                    state.header.id = path.targetInfo.id;
+                    state.value = 0;
+                    err = DisplayConfigSetDeviceInfo(ref state);
+                    Logger.WriteLine("Secondary screen HDR off: " + source.viewGdiDeviceName + " : " + (err == 0 ? "OK" : err));
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Secondary HDR error: " + ex.Message);
+            }
+        }
+
         private enum DISPLAYCONFIG_DEVICE_INFO_TYPE
         {
             DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1,
@@ -218,6 +282,13 @@ namespace GHelper.Display
             public bool advancedColorEnabled => (value & 0x2) == 0x2;
             public bool wideColorEnforced => (value & 0x4) == 0x4;
             public bool advancedColorForceDisabled => (value & 0x8) == 0x8;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE
+        {
+            public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+            public uint value;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -397,5 +468,8 @@ namespace GHelper.Display
 
         [DllImport("user32")]
         private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_TARGET_DEVICE_NAME requestPacket);
+
+        [DllImport("user32")]
+        private static extern int DisplayConfigSetDeviceInfo(ref DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE requestPacket);
     }
 }
