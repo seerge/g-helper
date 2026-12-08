@@ -168,9 +168,6 @@ namespace GHelper.Gpu
 
             Task.Run(async () =>
             {
-
-                int status = 1;
-
                 Program.modeControl.WaitForApply();
 
                 if (eco == 1)
@@ -184,8 +181,7 @@ namespace GHelper.Gpu
 
                 try
                 {
-
-                    status = Program.acpi.SetGPUEco(eco);
+                    Program.acpi.SetGPUEco(eco);
                     await Task.Delay(TimeSpan.FromMilliseconds(AppConfig.Get("refresh_delay", 500)));
 
                     settings.Invoke(delegate
@@ -211,6 +207,10 @@ namespace GHelper.Gpu
                         if (HardwareControl.GpuControl is null) await HardwareControl.RecreateGpuControlWithRetry(3, 5);
                         CheckGpuError();
                         CheckStandardHalfState();
+                    }
+                    else if (eco == 1 && HardwareControl.GpuControl is null && Program.acpi.DeviceGet(AsusACPI.GPUEco) == 0)
+                    {
+                        await HardwareControl.RecreateGpuControlWithRetry(3, 2);
                     }
 
                     if (AppConfig.IsModeReapply())
