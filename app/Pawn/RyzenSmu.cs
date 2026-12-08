@@ -176,8 +176,8 @@ namespace PawnIO
 
         public SmuStatus SetCoPer(int core, int value)
         {
-            // UXTU: ((ccd << 8 | core) << 20) | (offset & 0xFFFF); ccd bits only on DragonRange
-            uint sel = Family == CpuFamily.Raphael ? (uint)(core / 8 << 8 | core % 8) : (uint)core;
+            // UXTU: ((ccd << 8 | core) << 20) | (offset & 0xFFFF)
+            uint sel = Family is CpuFamily.Raphael or CpuFamily.StrixPoint or CpuFamily.StrixHalo ? (uint)(core / 8 << 8 | core % 8) : (uint)core;
             uint v = sel << 20 | ((uint)value & 0xFFFF);
             return Family switch
             {
