@@ -827,9 +827,10 @@ public class AsusACPI
         return index < 0 ? 4 : index;
     }
 
-    public int[] GetVramOptions(out int unitMb)
+    public int[] GetVramOptions(out int unitMb, out int current)
     {
         unitMb = 0;
+        current = -1;
         byte[] buf = DeviceGetLarge(VRAM_MEM);
         int status = BitConverter.ToInt32(buf, 0);
 
@@ -839,6 +840,7 @@ public class AsusACPI
         if (count < 2) return [];
 
         unitMb = (status & 0x20000) != 0 ? 512 : 1;
+        current = BitConverter.ToUInt16(buf, 4);
 
         int[] options = new int[count];
         for (int i = 1; i < count; i++) options[i] = BitConverter.ToUInt16(buf, 6 + i * 2);
@@ -846,14 +848,9 @@ public class AsusACPI
         return options;
     }
 
-    public int GetVramMem()
+    public bool SetVramMem(int value)
     {
-        return (int)BitConverter.ToUInt32(DeviceGetLarge(VRAM_MEM), 4);
-    }
-
-    public void SetVramMem(int value)
-    {
-        DeviceSet(VRAM_MEM, value, "VRAM Mem");
+        return DeviceSet(VRAM_MEM, value, "VRAM Mem") == 1;
     }
 
     public (int, int) GetCores(uint device = CORES_CPU)

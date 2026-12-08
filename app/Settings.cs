@@ -65,6 +65,7 @@ namespace GHelper
         {
 
             InitializeComponent();
+            InitVramAllocation();
             InitTheme(true);
 
             gpuControl = new GPUModeControl(this);
@@ -716,6 +717,7 @@ namespace GHelper
             sensorTimer.Enabled = this.Visible || sensorsAlways;
             if (this.Visible)
             {
+                RefreshVramAllocation();
                 Task.Run((Action)RefreshPeripheralsBattery);
                 updateControl.CheckForUpdates();
             }

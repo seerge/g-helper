@@ -2916,6 +2916,42 @@ namespace GHelper.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to G-Helper couldn't set the GPU memory allocation.
+        /// </summary>
+        internal static string VramApplyFailed {
+            get {
+                return ResourceManager.GetString("VramApplyFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0:0.#} GB dedicated VRAM.
+        /// </summary>
+        internal static string VramDedicated {
+            get {
+                return ResourceManager.GetString("VramDedicated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Normal (Auto).
+        /// </summary>
+        internal static string VramNormal {
+            get {
+                return ResourceManager.GetString("VramNormal", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Currently {0}. Restart to apply.
+        /// </summary>
+        internal static string VramRestartPending {
+            get {
+                return ResourceManager.GetString("VramRestartPending", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Keep app window always on top.
         /// </summary>
         internal static string WindowTop {

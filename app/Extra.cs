@@ -652,18 +652,25 @@ namespace GHelper
         private void InitVramMem()
         {
             int unitMb = 0;
-            if (PawnIO.CpuInfo.IsAMD) vramOptions = Program.acpi.GetVramOptions(out unitMb);
+            int current = -1;
+            if (PawnIO.CpuInfo.IsAMD) vramOptions = Program.acpi.GetVramOptions(out unitMb, out current);
 
             if (vramOptions.Length > 0)
             {
                 comboAPU.Items.Clear();
-                foreach (int option in vramOptions)
-                    comboAPU.Items.Add(option == 0 ? Properties.Strings.AutoMode : ((double)option * unitMb / 1024).ToString("0.#") + "G");
-
-                int current = Program.acpi.GetVramMem();
-                if (current == 0) current = AppConfig.Get("vram_mem", 0);
-
-                comboAPU.SelectedIndex = Math.Max(0, Array.IndexOf(vramOptions, current));
+                if (Px13VramAllocation.IsPx13)
+                {
+                    foreach (int option in vramOptions)
+                        comboAPU.Items.Add(Px13VramAllocation.FormatOption(option, unitMb));
+                    comboAPU.SelectedIndex = Array.IndexOf(vramOptions, Px13VramAllocation.GetSelection(vramOptions, current));
+                }
+                else
+                {
+                    foreach (int option in vramOptions)
+                        comboAPU.Items.Add(option == 0 ? Properties.Strings.AutoMode : ((double)option * unitMb / 1024).ToString("0.#") + "G");
+                    if (current == 0) current = AppConfig.Get("vram_mem", 0);
+                    comboAPU.SelectedIndex = Math.Max(0, Array.IndexOf(vramOptions, current));
+                }
             }
             else if (IntelVram.Init())
             {
@@ -688,9 +695,19 @@ namespace GHelper
             comboAPU.SelectedIndexChanged += ComboAPU_SelectedIndexChanged;
         }
 
+        internal void RefreshPx13VramSelection(int option)
+        {
+            if (IsDisposed || vramOptions.Length == 0) return;
+
+            comboAPU.SelectedIndexChanged -= ComboAPU_SelectedIndexChanged;
+            comboAPU.SelectedIndex = Array.IndexOf(vramOptions, option);
+            comboAPU.SelectedIndexChanged += ComboAPU_SelectedIndexChanged;
+        }
+
         private void ComboAPU_SelectedIndexChanged(object? sender, EventArgs e)
         {
             int mem = comboAPU.SelectedIndex;
+            if (mem < 0) return;
 
             if (IntelVram.Supported && !ProcessHelper.IsUserAdministrator())
             {
@@ -700,6 +717,11 @@ namespace GHelper
 
             if (IntelVram.Supported) IntelVram.SetIndex(mem);
             else if (vramOptions.Length == 0) Program.acpi.SetAPUMem(mem);
+            else if (Px13VramAllocation.IsPx13)
+            {
+                Program.settingsForm.ApplyVramAllocation(vramOptions[mem], this);
+                return;
+            }
             else
             {
                 Program.acpi.SetVramMem(vramOptions[mem]);

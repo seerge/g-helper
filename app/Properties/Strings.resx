@@ -926,6 +926,18 @@ Do you still want to continue?</value>
   <data name="VolumeUp" xml:space="preserve">
     <value>Volume Up</value>
   </data>
+  <data name="VramApplyFailed" xml:space="preserve">
+    <value>G-Helper couldn't set the GPU memory allocation.</value>
+  </data>
+  <data name="VramDedicated" xml:space="preserve">
+    <value>{0:0.#} GB dedicated VRAM</value>
+  </data>
+  <data name="VramNormal" xml:space="preserve">
+    <value>Normal (Auto)</value>
+  </data>
+  <data name="VramRestartPending" xml:space="preserve">
+    <value>Currently {0}. Restart to apply.</value>
+  </data>
   <data name="WindowTop" xml:space="preserve">
     <value>Keep app window always on top</value>
   </data>
