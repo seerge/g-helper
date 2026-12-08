@@ -114,7 +114,7 @@ namespace GHelper.Mode
 
         public void Toast()
         {
-            Program.toast.RunToast(Modes.GetCurrentName(), SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online ? ToastIcon.Charger : ToastIcon.Battery);
+            Program.toast.RunToast(Modes.GetCurrentName(), ToastForm.IconForMode(Modes.GetCurrent()));
         }
 
         public void SetPerformanceMode(int mode = -1, bool notify = false)
