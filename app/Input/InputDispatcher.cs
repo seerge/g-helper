@@ -1160,8 +1160,110 @@ namespace GHelper.Input
             Aura.DirectBrightness(GetBacklight(), "Startup");
         }
 
+        // Fine keyboard backlight: hardware level stays at max, intensity is set through the
+        // Aura static colour value (0..255). 0..100% in 1% steps; linear at the dim end
+        // (every step is a distinct hardware value), quadratic above ~40% to match perception.
+        public static int FineMax => 100;
+
+        // Opt-in ("fine_backlight": 1 in config.json), white single-zone keyboards only.
+        // Off while ASUS Optimization runs: it handles the backlight keys itself.
+        public static bool UseFineBacklight => Aura.isWhite && AppConfig.Is("fine_backlight") && !AsusService.IsAsusOptimizationRunning();
+
+        public static int FineValue(int pct)
+        {
+            if (pct <= 0) return 0;
+            if (pct >= 100) return 255;
+            return Math.Max(pct, (int)Math.Round(255.0 * pct * pct / 10000.0));
+        }
+
+        public static int GetFineStep()
+        {
+            bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
+            int pct = AppConfig.Get(onBattery ? "keyboard_pct_dc" : "keyboard_pct", -1);
+            if (pct < 0)
+            {
+                int b = GetBacklight();
+                pct = b == 0 ? 0 : b == 1 ? 30 : b == 2 ? 60 : 100;
+            }
+            return Math.Max(Math.Min(FineMax, pct), 0);
+        }
+
+        public static double GetFineFactor()
+        {
+            if (!UseFineBacklight) return 1.0;
+            return FineValue(GetFineStep()) / 255.0;
+        }
+
+        static void SetFineBacklight(int delta)
+        {
+            bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
+            int pct = GetFineStep();
+            int step = Math.Max(1, AppConfig.Get("keyboard_pct_step", 1));
+
+            if (delta > 3) pct = pct >= FineMax ? 0 : Math.Min(FineMax, pct + 10);
+            else pct = Math.Max(Math.Min(FineMax, pct + delta * step), 0);
+
+            AppConfig.Set(onBattery ? "keyboard_pct_dc" : "keyboard_pct", pct);
+
+            int backlight = pct > 0 ? 3 : 0;
+            AppConfig.Set(onBattery ? "keyboard_brightness_ac" : "keyboard_brightness", backlight);
+
+            var extraForm = Program.settingsForm.extraForm;
+            if (extraForm != null && extraForm.Text != "") extraForm.VisualiseBacklight(backlight);
+
+            QueueFineApply();
+
+            string text = pct == 0 ? Properties.Strings.BacklightOff : $"{pct}%";
+            Program.toast.RunToast(text, delta > 0 ? ToastIcon.BacklightUp : ToastIcon.BacklightDown);
+        }
+        static readonly object fineLock = new object();
+        static bool fineBusy = false, finePending = false;
+
+        // Coalesces fast key presses: at most one hardware update in flight, the latest value wins.
+        static void QueueFineApply()
+        {
+            lock (fineLock)
+            {
+                finePending = true;
+                if (fineBusy) return;
+                fineBusy = true;
+            }
+            Task.Run(() =>
+            {
+                while (true)
+                {
+                    lock (fineLock)
+                    {
+                        if (!finePending) { fineBusy = false; return; }
+                        finePending = false;
+                    }
+                    try
+                    {
+                        int pct = GetFineStep();
+                        int level = pct > 0 ? 3 : 0;
+                        if (level == 0)
+                        {
+                            Aura.ApplyBrightness(0, "HotKey Fine");
+                        }
+                        else
+                        {
+                            if (!Aura.IsBacklightOn) Aura.ApplyBrightness(3, "HotKey Fine");
+                            if (!Aura.ApplyFineIntensity()) Aura.ApplyAura();
+                        }
+                    }
+                    catch (Exception ex) { Logger.WriteLine("Fine backlight: " + ex.Message); }
+                    Thread.Sleep(40);
+                }
+            });
+        }
         public static void SetBacklight(int delta, bool force = false)
         {
+            if (UseFineBacklight && !AppConfig.IsAlly())
+            {
+                SetFineBacklight(delta);
+                return;
+            }
+
             int backlight_power = AppConfig.Get("keyboard_brightness", 1);
             int backlight_battery = AppConfig.Get("keyboard_brightness_ac", 1);
             bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
