@@ -91,6 +91,7 @@ namespace GHelper.USB
         private static AuraSpeed speed = AuraSpeed.Normal;
 
         private static bool backlight = false;
+        public static bool IsBacklightOn => backlight;
         private static bool initDirect = false;
         public static bool sessionLock = false;
 
@@ -903,6 +904,20 @@ namespace GHelper.USB
 
         }
 
+        // Fine backlight: only the static colour intensity changes; nothing else is re-sent.
+        public static bool ApplyFineIntensity()
+        {
+            if (Mode != AuraMode.AuraStatic || AppConfig.IsAlly() || AppConfig.IsDynamicLightingOnly()) return false;
+            Color c = ColorScale(Color1, InputDispatcher.GetFineFactor());
+            AsusHid.Write(new List<byte[]> { AuraMessage(AuraMode.AuraStatic, c, c, 0xeb) }, null, AsusHid.MAIN_AURA_PIDS); // colour only: SET/APPLY cause a visible blink
+            return true;
+        }
+        static Color ColorScale(Color c, double f)
+        {
+            int S(int v) => v == 0 ? 0 : Math.Max(1, (int)Math.Round(v * f));
+            return Color.FromArgb(S(c.R), S(c.G), S(c.B));
+        }
+
         public static Color ColorDim(Color Color, double colorDim = 1)
         {
             switch (InputDispatcher.GetBacklight())
@@ -939,6 +954,16 @@ namespace GHelper.USB
             {
                 _Color1 = ColorDim(_Color1);
                 _Color2 = ColorDim(_Color2);
+            }
+            else
+            {
+                // Fine keyboard backlight (see InputDispatcher.UseFineBacklight)
+                double fine = InputDispatcher.GetFineFactor();
+                if (fine < 1.0)
+                {
+                    _Color1 = ColorScale(_Color1, fine);
+                    _Color2 = ColorScale(_Color2, fine);
+                }
             }
 
             timer.Stop();
