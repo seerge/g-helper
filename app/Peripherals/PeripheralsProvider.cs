@@ -1,4 +1,5 @@
-﻿using GHelper.Peripherals.Headset;
+﻿using GHelper.Peripherals.CoolingPad;
+using GHelper.Peripherals.Headset;
 using GHelper.Peripherals.Headset.Models;
 using GHelper.Peripherals.Keyboard;
 using GHelper.Peripherals.Keyboard.Models;
@@ -19,6 +20,7 @@ namespace GHelper.Peripherals
         public static List<AsusMouse> ConnectedMice = new List<AsusMouse>();
         public static List<AsusKeyboard> ConnectedKeyboards = new List<AsusKeyboard>();
         public static List<AsusHeadset> ConnectedHeadsets = new List<AsusHeadset>();
+        public static List<RazerCoolingPad> ConnectedCoolingPads = new List<RazerCoolingPad>();
 
         public static bool IsAuraSync { get; private set; } = AppConfig.IsAuraSync();
 
@@ -84,9 +86,17 @@ namespace GHelper.Peripherals
             }
         }
 
+        public static bool IsCoolingPadConnected()
+        {
+            lock (_LOCK)
+            {
+                return ConnectedCoolingPads.Count > 0;
+            }
+        }
+
         public static bool IsAnyPeripheralConnect()
         {
-            return IsMouseConnected() || IsKeyboardConnected() || IsHeadsetConnected();
+            return IsMouseConnected() || IsKeyboardConnected() || IsHeadsetConnected() || IsCoolingPadConnected();
         }
 
         public static List<IPeripheral> AllPeripherals()
@@ -97,6 +107,7 @@ namespace GHelper.Peripherals
                 l.AddRange(ConnectedMice);
                 l.AddRange(ConnectedKeyboards);
                 l.AddRange(ConnectedHeadsets);
+                l.AddRange(ConnectedCoolingPads);
             }
             return l;
         }
@@ -816,6 +827,134 @@ namespace GHelper.Peripherals
             }
         }
 
+        // ─────────────────────────────────────────────────────────
+        //  Razer Cooling Pad (VID 0x1532 / PID 0x0F43)
+        // ─────────────────────────────────────────────────────────
+
+        [MethodImpl(MethodImplOptions.Synchronized)]
+        public static void DetectCoolingPads()
+        {
+            // 1) Detect and connect newly attached cooling pads.
+            IEnumerable<HidDevice> candidates = Enumerable.Empty<HidDevice>();
+            try
+            {
+                candidates = DeviceList.Local.GetHidDevices(RazerCoolingPad.Vid, RazerCoolingPad.Pid)
+                                          .Where(d => d.GetMaxFeatureReportLength() == RazerCoolingPad.ReportLen)
+                                          .ToList();
+            }
+            catch { /* HID subsystem unavailable */ }
+
+            foreach (var hid in candidates)
+            {
+                lock (_LOCK)
+                {
+                    // Skip if an instance for this device path is already connected.
+                    if (ConnectedCoolingPads.Any(p => p.GetDevicePath() == hid.DevicePath)) continue;
+                }
+
+                RazerCoolingPad pad = new RazerCoolingPad(hid.DevicePath);
+                ConnectCoolingPad(pad);
+            }
+
+            // 2) Trigger disconnect cleanup for removed pads.
+            List<RazerCoolingPad> toRemove = new List<RazerCoolingPad>();
+            lock (_LOCK)
+            {
+                foreach (var p in ConnectedCoolingPads)
+                {
+                    if (!p.IsStillConnected()) toRemove.Add(p);
+                }
+            }
+            foreach (var p in toRemove)
+            {
+                p.CheckConnection();
+            }
+        }
+
+        private static void ConnectCoolingPad(RazerCoolingPad pad)
+        {
+            try
+            {
+                pad.Connect();
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine(pad.GetDisplayName() + " failed to connect: " + ex.Message);
+                return;
+            }
+
+            if (!pad.IsDeviceReady)
+            {
+                Logger.WriteLine(pad.GetDisplayName() + " not ready; skipping");
+                return;
+            }
+
+            bool duplicate = false;
+            int count;
+            lock (_LOCK)
+            {
+                // Avoid duplicate instances if DetectCoolingPads runs concurrently.
+                if (ConnectedCoolingPads.Any(p => p.GetDevicePath() == pad.GetDevicePath()))
+                {
+                    duplicate = true;
+                    count = ConnectedCoolingPads.Count;
+                }
+                else
+                {
+                    ConnectedCoolingPads.Add(pad);
+                    count = ConnectedCoolingPads.Count;
+                }
+            }
+
+            if (duplicate)
+            {
+                pad.Dispose(sendOff: false);
+                return;
+            }
+
+            pad.Disconnect += CoolingPad_Disconnect;
+
+            Logger.WriteLine(pad.GetDisplayName() + " added to the list: " + count + " cooling pad(s) connected.");
+
+            if (DeviceChanged is not null)
+            {
+                DeviceChanged(pad, EventArgs.Empty);
+            }
+            UpdateSettingsView();
+        }
+
+        private static void CoolingPad_Disconnect(object? sender, EventArgs e)
+        {
+            if (sender is null) return;
+            RazerCoolingPad pad = (RazerCoolingPad)sender;
+            pad.Disconnect -= CoolingPad_Disconnect;
+            int count;
+            lock (_LOCK)
+            {
+                ConnectedCoolingPads.Remove(pad);
+                count = ConnectedCoolingPads.Count;
+            }
+            Logger.WriteLine(pad.GetDisplayName() + " reported disconnect. " + count + " cooling pad(s) connected.");
+            pad.Dispose(sendOff: false);
+            UpdateSettingsView();
+        }
+
+        public static void DisposeCoolingPads()
+        {
+            List<RazerCoolingPad> pads;
+            lock (_LOCK)
+            {
+                pads = new List<RazerCoolingPad>(ConnectedCoolingPads);
+                ConnectedCoolingPads.Clear();
+            }
+
+            foreach (var pad in pads)
+            {
+                pad.Disconnect -= CoolingPad_Disconnect;
+                pad.Dispose();
+            }
+        }
+
         public static void RegisterForDeviceEvents()
         {
             HidSharp.DeviceList.Local.Changed += Device_Changed;
@@ -838,6 +977,7 @@ namespace GHelper.Peripherals
             DetectAllAsusMice();
             DetectAllAsusKeyboards();
             DetectAllAsusHeadsets();
+            DetectCoolingPads();
             if (AppConfig.IsDetachableKeyboard()) {
                 Program.inputDispatcher.Init();
                 Input.InputDispatcher.InitFNLock();
