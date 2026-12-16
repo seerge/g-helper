@@ -1,27 +1,32 @@
 using GHelper.Peripherals.CoolingPad;
 using GHelper.UI;
+using System.Runtime.InteropServices;
 
 namespace GHelper
 {
     /// <summary>
-    /// Steuerungs-Form für das Razer Laptop Cooling Pad.
-    /// Bietet einen Slider (0–100 %), ein numerisches RPM-Feld (500–3200, Schritt 50)
-    /// sowie Schnellwahl-Buttons (Min/Mid/Max) und Off.
+    /// Settings window for the Razer Laptop Cooling Pad.
+    /// Provides a 0–100% slider, an RPM numeric input (500–3200, step 50),
+    /// quick-select presets (Min/Mid/Max), and an Off button.
     /// </summary>
     public class CoolingPadSettings : RForm
     {
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
         private readonly RazerCoolingPad _pad;
+        private Icon? _windowIcon;
 
         private RTrackBar sliderRpm = null!;
-        private RButton   buttonApply = null!;
-        private RButton   buttonOff   = null!;
-        private RButton   buttonMin   = null!;
-        private RButton   buttonMid   = null!;
-        private RButton   buttonMax   = null!;
-        private Label     labelRpm    = null!;
-        private Label     labelRpmValue = null!;
-        private Label     labelStatus = null!;
-        private Label     labelHint   = null!;
+        private RButton buttonApply = null!;
+        private RButton buttonOff = null!;
+        private RButton buttonMin = null!;
+        private RButton buttonMid = null!;
+        private RButton buttonMax = null!;
+        private Label labelRpm = null!;
+        private Label labelRpmValue = null!;
+        private Label labelStatus = null!;
+        private Label labelHint = null!;
         private NumericUpDownWithUnit numericRpm = null!;
 
         private bool _suppressSliderEvents = false;
@@ -30,33 +35,41 @@ namespace GHelper
         public CoolingPadSettings(RazerCoolingPad pad)
         {
             _pad = pad;
-            InitTheme();
             InitializeComponent();
-            UpdateFromPad();
+            InitTheme(true);
+            ApplyWindowIcon();
+
+            Shown += CoolingPadSettings_Shown;
+            FormClosing += CoolingPadSettings_FormClosing;
+
+            UpdateFromPad(readFromDevice: true);
         }
 
         private void InitializeComponent()
         {
-            Text = "Razer Cooling Pad";
+            SuspendLayout();
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Text = _pad.GetDisplayName();
             StartPosition = FormStartPosition.Manual;
-            BackColor = formBack;
-            ForeColor = foreMain;
             Font = new Font("Segoe UI", 9.75f);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(380, 320);
+            ShowIcon = true;
+            ShowInTaskbar = false;
+            ClientSize = new Size(400, 320);
             KeyPreview = true;
 
-            var margin = 16;
+            const int margin = 16;
+            int contentWidth = ClientSize.Width - 2 * margin; // 368
 
-            // ── Titel ──
+            // Title
             var title = new Label
             {
-                Text = "Razer Cooling Pad",
+                Text = _pad.GetDisplayName(),
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                ForeColor = foreMain,
-                BackColor = formBack,
                 AutoSize = true,
                 Location = new Point(margin, margin)
             };
@@ -64,30 +77,29 @@ namespace GHelper
 
             int y = 50;
 
-            // ── RPM-Label + aktueller Wert ──
+            // Fan speed label + live RPM value
             labelRpm = new Label
             {
-                Text = "Fan speed",
-                ForeColor = foreMain,
-                BackColor = formBack,
+                Text = Properties.Strings.FanSpeed,
                 AutoSize = true,
-                Location = new Point(margin, y)
+                Location = new Point(margin, y + 4)
             };
             labelRpmValue = new Label
             {
                 Text = "–",
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                 ForeColor = colorStandard,
-                BackColor = formBack,
-                AutoSize = true,
-                Location = new Point(ClientSize.Width - margin - 110, y - 4)
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleRight,
+                Location = new Point(ClientSize.Width - margin - 184, y - 4),
+                Size = new Size(184, 30)
             };
             Controls.Add(labelRpm);
             Controls.Add(labelRpmValue);
 
-            y += 32;
+            y += 34;
 
-            // ── Slider (0–100) ──
+            // Slider (0–100%)
             sliderRpm = new RTrackBar
             {
                 Minimum = 0,
@@ -95,27 +107,24 @@ namespace GHelper
                 Value = 0,
                 TickFrequency = 10,
                 Location = new Point(margin, y),
-                Size = new Size(ClientSize.Width - 2 * margin, 45),
-                BackColor = formBack,
-                ForeColor = foreMain,
+                Size = new Size(contentWidth, 45),
                 AutoSize = false,
                 SmallChange = 1,
                 LargeChange = 10,
-                Orientation = Orientation.Horizontal
+                Orientation = Orientation.Horizontal,
+                AccessibleName = Properties.Strings.FanSpeed
             };
             sliderRpm.ValueChanged += SliderRpm_ValueChanged;
             Controls.Add(sliderRpm);
 
             y += 56;
 
-            // ── RPM-Numerikfeld (500–3200, Schritt 50) ──
+            // Numeric RPM input (500–3200, step 50) + Apply / Off buttons
             var numericLabel = new Label
             {
                 Text = "RPM:",
-                ForeColor = foreMain,
-                BackColor = formBack,
                 AutoSize = true,
-                Location = new Point(margin, y)
+                Location = new Point(margin, y + 7)
             };
             numericRpm = new NumericUpDownWithUnit
             {
@@ -123,88 +132,174 @@ namespace GHelper
                 Maximum = RazerCoolingPad.MaxRpm,
                 Value = RazerCoolingPad.MinRpm,
                 Increment = 50,
-                Location = new Point(margin + 50, y - 2),
-                Size = new Size(130, 28),
+                Location = new Point(margin + 48, y + 4),
+                Size = new Size(124, 28),
                 Unit = "RPM",
-                BackColor = buttonSecond,
-                ForeColor = foreMain,
                 BorderStyle = BorderStyle.None
             };
             numericRpm.ValueChanged += NumericRpm_ValueChanged;
             Controls.Add(numericLabel);
             Controls.Add(numericRpm);
 
-            // Apply / Off-Buttons in derselben Zeile
-            buttonApply = MakeButton("Apply", 100, buttonMain,   new Point(margin + 200, y - 4));
+            buttonApply = MakeButton(Properties.Strings.Apply, 92, secondary: false, new Point(margin + 184, y));
             buttonApply.Click += ButtonApply_Click;
 
-            buttonOff = MakeButton("Off", 80, buttonSecond, new Point(margin + 306, y - 4));
+            buttonOff = MakeButton(Properties.Strings.Off, 84, secondary: true, new Point(margin + 284, y));
             buttonOff.Click += ButtonOff_Click;
 
             Controls.Add(buttonApply);
             Controls.Add(buttonOff);
 
-            y += 52;
+            y += 48;
 
-            // ── Schnellwahl: Min / Mid / Max ──
-            buttonMin = MakeQuickButton("Min (500)",   () => SetRpm(500),   new Point(margin, y));
-            buttonMid = MakeQuickButton("Mid (1850)",  () => SetRpm(1850),  new Point(margin + 112, y));
-            buttonMax = MakeQuickButton("Max (3200)",  () => SetRpm(3200),  new Point(margin + 224, y));
+            // Quick presets: Min / Mid / Max (flush across contentWidth with 8px gaps)
+            buttonMin = MakeQuickButton("Min (500)",  117, () => SetRpm(500),  new Point(margin, y));
+            buttonMid = MakeQuickButton("Mid (1850)", 118, () => SetRpm(1850), new Point(margin + 125, y));
+            buttonMax = MakeQuickButton("Max (3200)", 117, () => SetRpm(3200), new Point(margin + 251, y));
             Controls.Add(buttonMin);
             Controls.Add(buttonMid);
             Controls.Add(buttonMax);
 
-            y += 52;
+            y += 48;
 
-            // ── Status ──
+            // Status
             labelStatus = new Label
             {
                 Text = "Ready",
                 ForeColor = colorEco,
-                BackColor = formBack,
                 AutoSize = true,
                 Location = new Point(margin, y)
             };
             Controls.Add(labelStatus);
 
-            y += 24;
+            y += 26;
 
-            // ── Hinweis ──
+            // Hint
             labelHint = new Label
             {
                 Text = "Tip: Keep Razer Synapse closed, or set the pad to Manual mode there.\nOtherwise both will fight for control.",
                 ForeColor = colorGray,
-                BackColor = formBack,
-                AutoSize = false,
-                MaximumSize = new Size(ClientSize.Width - 2 * margin, 0),
+                AutoSize = true,
+                MaximumSize = new Size(contentWidth, 0),
                 Location = new Point(margin, y)
             };
             Controls.Add(labelHint);
 
-            // ── Tastatur-Bindungen ──
+            // Keyboard shortcuts
             KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Escape) Close();
-                if (e.KeyCode == Keys.Enter)  { SetRpm(RpmFromPercent(sliderRpm.Value)); e.Handled = true; }
-                if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+                if (e.KeyCode == Keys.Escape)
+                {
+                    Close();
+                    return;
+                }
+                if (e.KeyCode == Keys.Enter)
+                {
+                    SetRpm((int)numericRpm.Value);
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                }
+                if ((e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) && !numericRpm.ContainsFocus && !sliderRpm.Focused)
                 {
                     int delta = e.KeyCode == Keys.Up ? 1 : -1;
-                    int next = Math.Clamp(sliderRpm.Value + delta, 0, 100);
-                    sliderRpm.Value = next; // löst ValueChanged → SetRpm
+                    sliderRpm.Value = Math.Clamp(sliderRpm.Value + delta, 0, 100);
                     e.Handled = true;
+                    e.SuppressKeyPress = true;
                 }
             };
+
+            ResumeLayout(false);
+            PerformLayout();
         }
 
-        private RButton MakeButton(string text, int width, Color back, Point location)
+        private void ApplyWindowIcon()
+        {
+            try
+            {
+                using var tinted = (Bitmap)ControlHelper.TintImage(Properties.Resources.icons8_fan_48, foreMain);
+                IntPtr hIcon = tinted.GetHicon();
+                try
+                {
+                    using var temp = Icon.FromHandle(hIcon);
+                    _windowIcon = (Icon)temp.Clone();
+                    Icon = _windowIcon;
+                }
+                finally
+                {
+                    DestroyIcon(hIcon);
+                }
+            }
+            catch { }
+        }
+
+        private void CoolingPadSettings_Shown(object? sender, EventArgs e)
+        {
+            // Keep hint wrapped to the DPI-scaled client width and ensure vertical fit.
+            int margin = labelHint.Left;
+            labelHint.MaximumSize = new Size(ClientSize.Width - 2 * margin, 0);
+            int minHeight = labelHint.Bottom + margin;
+            if (ClientSize.Height < minHeight)
+            {
+                ClientSize = new Size(ClientSize.Width, minHeight);
+            }
+
+            // Position next to the main G-Helper settings window, staying within screen bounds.
+            if (Program.settingsForm is not null && !Program.settingsForm.IsDisposed)
+            {
+                var screen = Screen.FromControl(Program.settingsForm).WorkingArea;
+                int left = Program.settingsForm.Left - Width - 5;
+                if (left < screen.Left)
+                {
+                    left = Program.settingsForm.Right + 5;
+                }
+                if (left + Width > screen.Right)
+                {
+                    left = screen.Right - Width;
+                }
+
+                int top = Program.settingsForm.Top;
+                if (top + Height > screen.Bottom)
+                {
+                    top = Math.Max(screen.Top, screen.Bottom - Height);
+                }
+
+                Left = left;
+                Top = top;
+            }
+
+            _pad.Disconnect += Pad_Disconnect;
+        }
+
+        private void CoolingPadSettings_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            _pad.Disconnect -= Pad_Disconnect;
+        }
+
+        private void Pad_Disconnect(object? sender, EventArgs e)
+        {
+            if (Disposing || IsDisposed) return;
+            try { BeginInvoke(Close); } catch { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _windowIcon?.Dispose();
+                _windowIcon = null;
+            }
+            base.Dispose(disposing);
+        }
+
+        private static RButton MakeButton(string text, int width, bool secondary, Point location)
         {
             var b = new RButton
             {
                 Text = text,
-                Size = new Size(width, 36),
+                Secondary = secondary,
+                Size = new Size(width, 34),
                 Location = location,
-                BackColor = back,
-                ForeColor = foreMain,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand
             };
@@ -212,14 +307,14 @@ namespace GHelper
             return b;
         }
 
-        private RButton MakeQuickButton(string text, Action onClick, Point location)
+        private static RButton MakeQuickButton(string text, int width, Action onClick, Point location)
         {
-            var b = MakeButton(text, 100, buttonSecond, location);
+            var b = MakeButton(text, width, secondary: true, location);
             b.Click += (s, e) => onClick();
             return b;
         }
 
-        // ── Interaktion ──
+        // Interaction
 
         private void SliderRpm_ValueChanged(object? sender, EventArgs e)
         {
@@ -248,21 +343,13 @@ namespace GHelper
 
         private void ButtonApply_Click(object? sender, EventArgs e)
         {
-            SetRpm(RpmFromPercent(sliderRpm.Value));
+            SetRpm((int)numericRpm.Value);
         }
 
         private void ButtonOff_Click(object? sender, EventArgs e)
         {
             _pad.SetOff();
-            _suppressSliderEvents = true; _suppressNumericEvents = true;
-            try
-            {
-                sliderRpm.Value = 0;
-                numericRpm.Value = RazerCoolingPad.MinRpm;
-            }
-            finally { _suppressSliderEvents = false; _suppressNumericEvents = false; }
-
-            UpdateFromPad();
+            UpdateFromPad(readFromDevice: false);
             labelStatus.Text = "Fan stopped";
             labelStatus.ForeColor = colorEco;
         }
@@ -287,7 +374,7 @@ namespace GHelper
             bool ok = _pad.SetRpm(rpm);
             if (ok)
             {
-                UpdateFromPad();
+                UpdateFromPad(readFromDevice: false);
                 labelStatus.Text = "Applied";
                 labelStatus.ForeColor = colorEco;
             }
@@ -298,21 +385,28 @@ namespace GHelper
             }
         }
 
-        private void UpdateFromPad()
+        private void UpdateFromPad(bool readFromDevice = false)
         {
             int rpm = _pad.Rpm;
-            if (rpm <= 0) rpm = _pad.GetRpm();
+            if (readFromDevice && rpm <= 0) rpm = _pad.GetRpm();
 
-            _suppressSliderEvents = true; _suppressNumericEvents = true;
+            bool validRpm = rpm >= RazerCoolingPad.MinRpm && rpm <= RazerCoolingPad.MaxRpm;
+
+            _suppressSliderEvents = true;
+            _suppressNumericEvents = true;
             try
             {
-                sliderRpm.Value = PercentFromRpm(rpm);
-                numericRpm.Value = rpm > 0 ? rpm : RazerCoolingPad.MinRpm;
+                sliderRpm.Value = validRpm ? PercentFromRpm(rpm) : 0;
+                numericRpm.Value = validRpm ? rpm : RazerCoolingPad.MinRpm;
             }
-            finally { _suppressSliderEvents = false; _suppressNumericEvents = false; }
+            finally
+            {
+                _suppressSliderEvents = false;
+                _suppressNumericEvents = false;
+            }
 
-            labelRpmValue.Text = rpm > 0 ? rpm + " RPM" : "Off";
-            labelRpmValue.ForeColor = rpm > 0 ? colorStandard : colorGray;
+            labelRpmValue.Text = validRpm ? rpm + " RPM" : Properties.Strings.Off;
+            labelRpmValue.ForeColor = validRpm ? colorStandard : colorGray;
         }
     }
 }

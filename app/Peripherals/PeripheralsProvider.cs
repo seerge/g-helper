@@ -831,22 +831,24 @@ namespace GHelper.Peripherals
         //  Razer Cooling Pad (VID 0x1532 / PID 0x0F43)
         // ─────────────────────────────────────────────────────────
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public static void DetectCoolingPads()
         {
-            // 1) Neue Pads erkennen und verbinden.
+            // 1) Detect and connect newly attached cooling pads.
             IEnumerable<HidDevice> candidates = Enumerable.Empty<HidDevice>();
             try
             {
                 candidates = DeviceList.Local.GetHidDevices(RazerCoolingPad.Vid, RazerCoolingPad.Pid)
-                                          .Where(d => d.GetMaxFeatureReportLength() == 91);
+                                          .Where(d => d.GetMaxFeatureReportLength() == RazerCoolingPad.ReportLen)
+                                          .ToList();
             }
-            catch { /* HID-Subsystem nicht erreichbar */ }
+            catch { /* HID subsystem unavailable */ }
 
             foreach (var hid in candidates)
             {
                 lock (_LOCK)
                 {
-                    // Überspringen, wenn eine Instanz mit dieser DevicePath schon verbunden ist
+                    // Skip if an instance for this device path is already connected.
                     if (ConnectedCoolingPads.Any(p => p.GetDevicePath() == hid.DevicePath)) continue;
                 }
 
@@ -854,7 +856,7 @@ namespace GHelper.Peripherals
                 ConnectCoolingPad(pad);
             }
 
-            // 2) Bei getrennten Pads Disconnect-Logik auslösen.
+            // 2) Trigger disconnect cleanup for removed pads.
             List<RazerCoolingPad> toRemove = new List<RazerCoolingPad>();
             lock (_LOCK)
             {
@@ -865,7 +867,7 @@ namespace GHelper.Peripherals
             }
             foreach (var p in toRemove)
             {
-                p.CheckConnection(); // Sendet Off-Paket und löst Disconnect-Event aus
+                p.CheckConnection();
             }
         }
 
@@ -887,16 +889,32 @@ namespace GHelper.Peripherals
                 return;
             }
 
+            bool duplicate = false;
+            int count;
             lock (_LOCK)
             {
-                // Doppelte Instanz vermeiden (z. B. wenn DetectCoolingPads zweimal hintereinander läuft)
-                if (ConnectedCoolingPads.Any(p => p.GetDevicePath() == pad.GetDevicePath())) return;
-                ConnectedCoolingPads.Add(pad);
+                // Avoid duplicate instances if DetectCoolingPads runs concurrently.
+                if (ConnectedCoolingPads.Any(p => p.GetDevicePath() == pad.GetDevicePath()))
+                {
+                    duplicate = true;
+                    count = ConnectedCoolingPads.Count;
+                }
+                else
+                {
+                    ConnectedCoolingPads.Add(pad);
+                    count = ConnectedCoolingPads.Count;
+                }
+            }
+
+            if (duplicate)
+            {
+                pad.Dispose(sendOff: false);
+                return;
             }
 
             pad.Disconnect += CoolingPad_Disconnect;
 
-            Logger.WriteLine(pad.GetDisplayName() + " added to the list: " + ConnectedCoolingPads.Count + " cooling pad(s) connected.");
+            Logger.WriteLine(pad.GetDisplayName() + " added to the list: " + count + " cooling pad(s) connected.");
 
             if (DeviceChanged is not null)
             {
@@ -910,13 +928,31 @@ namespace GHelper.Peripherals
             if (sender is null) return;
             RazerCoolingPad pad = (RazerCoolingPad)sender;
             pad.Disconnect -= CoolingPad_Disconnect;
+            int count;
             lock (_LOCK)
             {
                 ConnectedCoolingPads.Remove(pad);
+                count = ConnectedCoolingPads.Count;
             }
-            Logger.WriteLine(pad.GetDisplayName() + " reported disconnect. " + ConnectedCoolingPads.Count + " cooling pad(s) connected.");
-            pad.Dispose();
+            Logger.WriteLine(pad.GetDisplayName() + " reported disconnect. " + count + " cooling pad(s) connected.");
+            pad.Dispose(sendOff: false);
             UpdateSettingsView();
+        }
+
+        public static void DisposeCoolingPads()
+        {
+            List<RazerCoolingPad> pads;
+            lock (_LOCK)
+            {
+                pads = new List<RazerCoolingPad>(ConnectedCoolingPads);
+                ConnectedCoolingPads.Clear();
+            }
+
+            foreach (var pad in pads)
+            {
+                pad.Disconnect -= CoolingPad_Disconnect;
+                pad.Dispose();
+            }
         }
 
         public static void RegisterForDeviceEvents()

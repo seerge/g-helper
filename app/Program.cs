@@ -482,6 +482,7 @@ namespace GHelper
             }
 
             PeripheralsProvider.UnregisterForDeviceEvents();
+            PeripheralsProvider.DisposeCoolingPads();
             clamshellControl.UnregisterDisplayEvents();
             NativeMethods.UnregisterPowerSettingNotification(unRegPowerNotify);
             NativeMethods.UnregisterPowerSettingNotification(unRegPowerNotifyLid);
