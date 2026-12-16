@@ -280,6 +280,8 @@ namespace GHelper.Peripherals.Keyboard
             new byte[] { 2, 3, 4, 5, 6, 21, 23, 24, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 79, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97, 98, 99, 100, 105, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 140, 141, 142, 173, 172, 170, 169 }),
             ["Scar15"] = new(Scar15Rows,
             new byte[] { 2, 3, 4, 5, 6, 21, 23, 24, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 79, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97, 98, 99, 100, 105, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 139, 121, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 142, 137, 159, 160, 161, 174, 173, 172, 171, 170, 169 }),
+            ["Scar15Q"] = new(Scar15Rows,
+            new byte[] { 2, 3, 4, 5, 6, 21, 23, 24, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 78, 79, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97, 98, 99, 100, 105, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 140, 141, 142, 174, 173, 172, 171, 170, 169 }),
             ["Strix18"] = new(Strix18Rows,
             new byte[] { 2, 3, 4, 5, 6, 21, 23, 24, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97, 98, 99, 101, 102, 103, 105, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 141, 142, 143, 144, 145, 176, 174, 173, 172, 171, 170, 169, 177 }),
             ["Strix2019"] = new(Strix2019Rows,
@@ -344,14 +346,14 @@ namespace GHelper.Peripherals.Keyboard
             ("G733P", "Strix17"), ("G713", "Strix17"),
             ("G814", "Strix18"), ("G815", "Strix18"), ("G834", "Strix18"), ("G835", "Strix18"),
             ("G614", "Strix16"), ("G615", "Strix16"), ("G634", "Strix16"), ("G635", "Strix16"),
-            ("G533", "Scar15"),
+            ("G533Q", "Scar15Q"), ("G533", "Scar15"),
             ("GX502", "Strix2019"), ("G532", "Strix2019"), ("G531", "Strix2019"), ("GL531", "Strix2019"), ("G731", "Strix2019"), ("G512", "Strix2019"),
             ("GX531", "Zephyrus"), ("GX550", "Zephyrus"), ("GX551", "Zephyrus"), ("GX650", "Zephyrus"), ("GX701", "Zephyrus"),
         };
 
         public static IEnumerable<string> LaptopNames => LaptopLayouts.Select(l => l.Layout).Append("Strix15").Distinct().OrderBy(n => n);
 
-        private static readonly string[] IsoLaptops = { "Strix16", "Zephyrus" };
+        private static readonly string[] IsoLaptops = { "Strix16", "Strix18", "Zephyrus" };
 
         public static LayoutData Laptop(string? name = null, bool iso = false)
         {
@@ -385,7 +387,7 @@ namespace GHelper.Peripherals.Keyboard
             return zones.ToArray();
         }
 
-        private const int LAMP_ROW_SPREAD_UM = 6000;
+        private const int LAMP_ROW_SPREAD_UM = 10000;
         private const int LAMP_PITCH_UM = 19000;
         private static readonly HashSet<int> WideKeys = new() { 0x28, 0x2A, 0x2B, 0x2C, 0x31, 0x39, 0xE0, 0xE1, 0xE5 };
 
@@ -395,8 +397,8 @@ namespace GHelper.Peripherals.Keyboard
             bool IsKey(int i) => (lamps[i].Purpose & 0x01) != 0;
             bool IsLogo(int i) => !IsKey(i) && (lamps[i].Purpose & 0x04) != 0;
 
-            var byName = all.Where(i => IsKey(i) && UsageName(lamps[i].Usage) != "").GroupBy(i => UsageName(lamps[i].Usage)).ToDictionary(g => g.Key, g => g.First());
-            if (byName.TryGetValue("\\", out int backslash)) byName.TryAdd("#", backslash);
+            var byName = all.Where(i => IsKey(i) && UsageName(lamps[i].Usage) != "").GroupBy(i => UsageName(lamps[i].Usage)).ToDictionary(g => g.Key, g => new Queue<int>(g));
+            if (byName.TryGetValue("\\", out var backslash)) byName.TryAdd("#", backslash);
             var kbd = all.Where(IsKey).OrderBy(i => lamps[i].X).ToList();
             if (kbd.Count == 0) return null;
 
@@ -438,7 +440,7 @@ namespace GHelper.Peripherals.Keyboard
                     if (def.Name == "Lightbar") targets.Add(front.Count > 0 ? front[bar++ * front.Count / barCount] : int.MaxValue);
                     else if (def.Name == "Logo") targets.Add(logos.Dequeue());
                     else if (byName.Count == 0) targets.Add(kbd[zone * kbd.Count / 4]);
-                    else if (byName.TryGetValue(def.Name, out int i)) targets.Add(i);
+                    else if (byName.TryGetValue(def.Name, out var lamp)) targets.Add(lamp.Count > 1 ? lamp.Dequeue() : lamp.Peek());
                     else targets.Add(queue?.Count > 0 ? queue.Dequeue() : int.MaxValue);
                 }
                 rows.Add(defs);
