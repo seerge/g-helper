@@ -1771,6 +1771,8 @@ namespace GHelper
 
         public void ShowMode(int mode)
         {
+            if (IsDisposed) return;
+
             if (InvokeRequired)
                 Invoke(delegate
                 {
@@ -1824,6 +1826,10 @@ namespace GHelper
 
         public void SetModeLabel(string modeText)
         {
+            // The mode label is cosmetic: skip it if the form is already disposed,
+            // so the EC mode and fan curves are still applied (see ModeControl.SetPerformanceMode).
+            if (IsDisposed) return;
+
             if (InvokeRequired)
             {
                 Invoke(delegate
