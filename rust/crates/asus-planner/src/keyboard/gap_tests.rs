@@ -831,27 +831,6 @@ fn sync_from_laptop_aura_maps_modes_and_uses_raw_config_defaults() {
         assert_eq!(map_aura_mode(aura), mode, "{aura}");
     }
     let k = kb(KeyboardModel::StrixFlareIi);
-    // 全部缺省 -1：Static，Color.FromArgb(-1) 为白色，速度按 Normal
-    let defaults = LaptopAuraConfig::from_config(|_| None);
-    assert_eq!(
-        defaults,
-        LaptopAuraConfig {
-            mode: -1,
-            speed: -1,
-            color: -1,
-            color2: -1
-        }
-    );
-    let plan = k.sync_from_laptop_aura_plan(defaults, 60, Rgb::RED);
-    assert_eq!(
-        plan.lighting,
-        vec![vec![
-            0, 0x51, 0x2c, 0, 0, 30, 60, 0, 0, 2, 255, 255, 255, 255, 255, 255, 0, 0, 0
-        ]]
-    );
-    assert!(plan.save_requires_lighting_ack);
-    assert_eq!(plan.save, [0, 0x50, 0x55]);
-    assert!(plan.config.is_empty());
     // Star：双色 + 背景色取 StoredColor3
     let star = LaptopAuraConfig {
         mode: 4,

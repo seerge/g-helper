@@ -76,6 +76,15 @@ msgstr "활성"
 msgid "BIOS and Driver Updates"
 msgstr "바이오스/드라이버 업데이트"
 
+msgid "Back"
+msgstr "배경"
+
+msgid "Backlight Timeout when on battery"
+msgstr "배터리 사용 중 백라이트 자동 꺼짐"
+
+msgid "Backlight Timeout when plugged"
+msgstr "전원 사용 중 백라이트 자동 꺼짐"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "백라이트 자동 꺼짐 시간 - 전원 / 배터리"
 
@@ -259,6 +268,12 @@ msgstr "추가 설정"
 msgid "Factory Defaults"
 msgstr "공장 설정"
 
+msgid "Fan"
+msgstr "팬"
+
+msgid "Fan Curves"
+msgstr "팬 커브"
+
 msgid "Fans + Power"
 msgstr "팬 + 전력"
 
@@ -365,7 +380,7 @@ msgid "Logo"
 msgstr "로고"
 
 msgid "Low"
-msgstr "낮음"
+msgstr "낮게"
 
 msgid "Low Battery Warning at"
 msgstr "배터리 부족 경고 알림"
@@ -415,6 +430,9 @@ msgstr "사용 안함"
 msgid "New updates"
 msgstr "새 업데이트"
 
+msgid "No"
+msgstr "아니요"
+
 msgid "No new updates"
 msgstr "새 업데이트 없음"
 
@@ -441,6 +459,9 @@ msgstr "단일 영역"
 
 msgid "One time charge to 100%"
 msgstr "이번만 100%까지 충전"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust 열기"
 
 msgid "Optimal Display Brightness"
 msgstr "최적 디스플레이 밝기"
@@ -498,6 +519,9 @@ msgstr "반응"
 
 msgid "Read Limits"
 msgstr "한계 읽기"
+
+msgid "Rear Light"
+msgstr "후면 조명"
 
 msgid "Reset"
 msgstr "초기화"
@@ -634,6 +658,9 @@ msgstr "꺼짐"
 msgid "Underglow"
 msgstr "하단 조명"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "언더볼팅은 실험적이며 위험한 기능입니다. 적용 값이 너무 낮은 경우 시스템이 불안정해지고, 강제 종료되거나 데이터 손상을 유발할 수 있습니다. 낮은 값부터 적용하여 잘 작동하는지 확인해 보십시오."
+
 msgid "Update Available"
 msgstr "업데이트 이용 가능"
 
@@ -676,6 +703,9 @@ msgstr "음소거"
 msgid "Volume Up"
 msgstr "볼륨 크게"
 
+msgid "Yes"
+msgstr "예"
+
 msgid "Zoom"
 msgstr "확대/축소"
 
@@ -685,26 +715,14 @@ msgstr "dGPU만 사용"
 msgid "iGPU only"
 msgstr "iGPU만 사용"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "전원"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "중간"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "끄기"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "성능 모드"
-
-msgctxt "light"
-msgid "Ambient"
-msgstr "주변음"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "사용자 설정"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "균형"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "성능"

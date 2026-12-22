@@ -74,14 +74,6 @@ impl LegacyConfig {
         self.values.get(key)
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.values.keys().map(String::as_str)
-    }
-
-    pub fn unknown_keys<'a>(&'a self, known: &'a [&'a str]) -> impl Iterator<Item = &'a str> {
-        self.keys().filter(move |key| !known.contains(key))
-    }
-
     pub fn as_object(&self) -> &Map<String, Value> {
         &self.values
     }
@@ -255,12 +247,6 @@ mod tests {
             Some(1)
         );
         assert!(config.get("fan_profile_0").is_some());
-        assert_eq!(
-            config
-                .unknown_keys(&["performance_mode"])
-                .collect::<Vec<_>>(),
-            ["fan_profile_0", "future_key",]
-        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ use asus_acpi::{DeviceId, ReadOnlyAcpi, ReadOnlyBackend, dsts_battery_discharge_
 use asus_planner::battery::ally_battery_rate_centi;
 use asus_planner::hardware_control::battery_device::{
     BatteryDeviceEnumerator, BatteryDevicePathCache, BatteryIoctl, CreateFileRequest, Guid,
-    PointerWidth, query_battery_status,
+    query_battery_status,
 };
 use asus_planner::telemetry::{NativeBatteryState, battery_read_due};
 use std::ptr::{null, null_mut};
@@ -166,7 +166,7 @@ impl BatteryRate {
                 set: 0,
                 data: unsafe { std::mem::zeroed() },
             };
-            let path = self.path.resolve(PointerWidth::Bits64, &mut interfaces);
+            let path = self.path.resolve(&mut interfaces);
             let status = query_battery_status(path.as_deref(), &mut Device(null_mut()));
             // `BATTERY_UNKNOWN_RATE` 不是读数。
             self.rate_mw = status

@@ -11,77 +11,20 @@ pub const MAIN_AURA_PIDS: &[u16] = &[
     0x4b42,
 ];
 pub const REAR_LIGHT_PIDS: &[u16] = &[0x18c6];
-pub const INIT_INPUT: [u8; 15] = *b"\x5aASUS Tech.Inc.";
+
 pub const AURA_PRIMER: [u8; 15] = *b"\x5dASUS Tech.Inc.";
 pub const AURA_QUERY: [u8; 6] = [0x5d, 0x05, 0x20, 0x31, 0x00, 0x20];
 pub const LISTEN_OPEN_RETRIES: usize = 10;
 pub const LISTEN_OPEN_DELAY_MS: u32 = 1000;
 pub const LISTEN_ERROR_DELAY_MS: u32 = 300;
 /// 找不到键盘时，第 `failed` 次（从 0 起）失败后等多久再找。源码十次后放弃，
-/// 等下一次 `Init` 重启监听；应用的监听线程不重启，所以改为每五秒找一次。
+/// 等下一次 `Init` 再开始；应用的监听线程一直在，所以改为每五秒找一次。
 pub const fn listen_delay_ms(failed: usize) -> u32 {
     if failed < LISTEN_OPEN_RETRIES {
         LISTEN_OPEN_DELAY_MS
     } else {
         5000
     }
-}
-pub const LISTEN_READ_TIMEOUT_MS: i32 = i32::MAX;
-
-#[derive(Clone, Copy, Debug)]
-pub struct Device<'a> {
-    pub vendor: u16,
-    pub product: u16,
-    pub can_open: bool,
-    pub feature_length: usize,
-    pub feature_ids: &'a [u8],
-}
-
-pub fn matching_devices<'a>(
-    devices: &'a [Device<'a>],
-    report: u8,
-    pids: Option<&'a [u16]>,
-) -> impl Iterator<Item = &'a Device<'a>> {
-    devices.iter().filter(move |d| {
-        d.vendor == ASUS_ID
-            && pids.map_or_else(
-                || MAIN_AURA_PIDS.contains(&d.product) || REAR_LIGHT_PIDS.contains(&d.product),
-                |pids| pids.contains(&d.product),
-            )
-            && d.can_open
-            && d.feature_length > 0
-            && d.feature_ids.contains(&report)
-    })
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct StreamPreference {
-    pub z13: bool,
-    pub s17: bool,
-    pub duo: bool,
-}
-
-/// The first selected device is the only open attempt, even if opening fails.
-pub fn stream_candidate<'a>(
-    devices: &'a [Device<'a>],
-    report: u8,
-    preference: StreamPreference,
-) -> Option<&'a Device<'a>> {
-    let candidates = || matching_devices(devices, report, None);
-    let mut preferred: Vec<&[u16]> = Vec::new();
-    if preference.z13 {
-        preferred.push(&[0x1a30]);
-    }
-    if preference.s17 && report == INPUT_ID {
-        preferred.push(REAR_LIGHT_PIDS);
-    }
-    if preference.duo {
-        preferred.push(&[0x1cd7, 0x1cd8]);
-    }
-    preferred
-        .into_iter()
-        .find_map(|pids| candidates().find(|d| pids.contains(&d.product)))
-        .or_else(|| candidates().next())
 }
 
 pub fn padded_feature(data: &[u8], length: usize) -> Option<Vec<u8>> {
@@ -91,12 +34,6 @@ pub fn padded_feature(data: &[u8], length: usize) -> Option<Vec<u8>> {
     let mut result = vec![0; length];
     result[..data.len()].copy_from_slice(data);
     Some(result)
-}
-
-pub fn aura_feature(data: &[u8], length: usize) -> Vec<u8> {
-    let mut result = data.to_vec();
-    result.resize(length.max(data.len()), 0);
-    result
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -167,52 +104,5 @@ mod tests {
             Some(&[0x5d, 5, 32, 49, 99][..])
         );
         assert_eq!(padded_feature(&[0x5a, 7], 1), None);
-        assert_eq!(aura_feature(&[0x5d, 7], 1), vec![0x5d, 7]);
-        assert_eq!(aura_feature(&[0x5d, 7], 4), vec![0x5d, 7, 0, 0]);
-    }
-
-    #[test]
-    fn stream_matches_reports_and_uses_model_order() {
-        let valid = Device {
-            vendor: 0xb05,
-            product: 0x1854,
-            can_open: true,
-            feature_length: 64,
-            feature_ids: &[0x5a, 0x5d],
-        };
-        let devices = [
-            Device {
-                product: 0xffff,
-                ..valid
-            },
-            valid,
-            Device {
-                product: 0x1a30,
-                can_open: false,
-                ..valid
-            },
-            Device {
-                product: 0x1cd8,
-                ..valid
-            },
-            Device {
-                product: 0x18c6,
-                ..valid
-            },
-        ];
-        let pref = StreamPreference {
-            z13: true,
-            s17: true,
-            duo: true,
-        };
-        assert_eq!(
-            stream_candidate(&devices, 0x5a, pref).map(|d| d.product),
-            Some(0x18c6)
-        );
-        assert_eq!(
-            stream_candidate(&devices, 0x5d, pref).map(|d| d.product),
-            Some(0x1cd8)
-        );
-        assert!(stream_candidate(&devices, 0x60, pref).is_none());
     }
 }

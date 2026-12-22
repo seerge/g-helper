@@ -4,35 +4,30 @@ use super::names::GROUPS;
 use crate::peripherals::store::Store;
 use crate::peripherals::{Key, Page, Row};
 
-/// 名字、键图上的短名、完整名称，以及在键图上的位置和大小。
-type Button = (
-    &'static str,
-    &'static str,
-    &'static str,
-    (f32, f32, f32, f32),
-);
+/// 名字、按钮上的文字、完整名称，以及所在的列和行。
+type Button = (&'static str, &'static str, &'static str, u8, u8);
 
-/// 按机身上的位置排列。左摇杆的名字 `ll` 与源码相同，手柄实际读的是 `ls`，
-/// 所以在源码里改它也没有作用。
+/// 与源码一样排在机身图的左、上、右三边。左摇杆的名字 `ll` 与源码相同，手柄实际
+/// 读的是 `ls`，所以在源码里改它也没有作用。
 pub const BUTTONS: [Button; 18] = [
-    ("lt", "LT", "Left Trigger", (0., 0., 2., 0.8)),
-    ("rt", "RT", "Right Trigger", (8.4, 0., 2., 0.8)),
-    ("lb", "LB", "Left Bumper", (0., 0.85, 2., 0.8)),
-    ("rb", "RB", "Right Bumper", (8.4, 0.85, 2., 0.8)),
-    ("ll", "LS", "Left Stick", (0.5, 2., 1., 1.)),
-    ("du", "↑", "DPad Up", (3., 2., 0.9, 0.9)),
-    ("dl", "←", "DPad Left", (2.1, 2.9, 0.9, 0.9)),
-    ("dr", "→", "DPad Right", (3.9, 2.9, 0.9, 0.9)),
-    ("dd", "↓", "DPad Down", (3., 3.8, 0.9, 0.9)),
-    ("vb", "View", "View", (4.4, 0.4, 1.2, 0.8)),
-    ("mb", "Menu", "Menu", (5.8, 0.4, 1.2, 0.8)),
-    ("y", "Y", "Y", (8.4, 2., 0.9, 0.9)),
-    ("x", "X", "X", (7.5, 2.9, 0.9, 0.9)),
-    ("b", "B", "B", (9.3, 2.9, 0.9, 0.9)),
-    ("a", "A", "A", (8.4, 3.8, 0.9, 0.9)),
-    ("rs", "RS", "Right Stick", (6., 3.7, 1., 1.)),
-    ("m2", "M2", "M2", (0., 3.9, 1.2, 0.8)),
-    ("m1", "M1", "M1", (9.4, 4.8, 1.2, 0.8)),
+    ("lb", "LBumper", "Left Bumper", 0, 0),
+    ("lt", "LTrigger", "Left Trigger", 0, 1),
+    ("du", "DpadUp", "DPad Up", 0, 2),
+    ("dd", "DpadDown", "DPad Down", 0, 3),
+    ("dl", "DpadLeft", "DPad Left", 0, 4),
+    ("dr", "DpadRight", "DPad Right", 0, 5),
+    ("ll", "LStick", "Left Stick", 0, 6),
+    ("vb", "View", "View", 1, 0),
+    ("m2", "M2", "M2", 2, 0),
+    ("m1", "M1", "M1", 3, 0),
+    ("mb", "Menu", "Menu", 4, 0),
+    ("rb", "RBumper", "Right Bumper", 5, 0),
+    ("rt", "RTrigger", "Right Trigger", 5, 1),
+    ("x", "X", "X", 5, 2),
+    ("y", "Y", "Y", 5, 3),
+    ("a", "A", "A", 5, 4),
+    ("b", "B", "B", 5, 5),
+    ("rs", "RStick", "Right Stick", 5, 6),
 ];
 
 /// 四组死区，以及各自的下限和上限的键。
@@ -73,21 +68,18 @@ pub fn page(store: &Store, xbox: bool, selected: Option<usize>) -> Page {
             .iter()
             .any(|slot| text(slot, button).is_some_and(|code| !code.is_empty()))
     };
-    let keys = BUTTONS.iter().map(|(button, legend, _, area)| {
-        let (x, y, width, height) = *area;
-        Key {
-            legend: (*legend).to_owned(),
-            x,
-            y,
-            width,
-            height,
-            rgb: 0x4c_4c50,
-            bound: bound(button),
-            tip: String::new(),
-        }
+    let keys = BUTTONS.iter().map(|(button, legend, _, column, row)| Key {
+        legend: (*legend).to_owned(),
+        x: f32::from(*column) * 1.845,
+        y: f32::from(*row) * 0.75,
+        width: 1.75,
+        height: 0.65,
+        rgb: 0x4c_4c50,
+        bound: bound(button),
+        tip: String::new(),
     });
     let mut below = Vec::new();
-    if let Some((button, _, name, _)) = selected.and_then(|index| BUTTONS.get(index)) {
+    if let Some((button, _, name, ..)) = selected.and_then(|index| BUTTONS.get(index)) {
         below.push(Row::section(&format!("{{Binding}}: {name}")));
         for (slot, turbo, label) in [
             ("bind", "turbo", "{Primary}"),

@@ -98,18 +98,6 @@ pub const THERMAL_ZONE_INSTANCE: &str = r"\_TZ.THRM";
 /// PZ13（高通）CPU 温度查询。C# 用的是逐字字符串，所以 WQL 里保留双反斜杠转义。
 pub const PZ13_THERMAL_QUERY: &str = r"SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature WHERE InstanceName = 'ACPI\\QCOM0C5A\\1_0'";
 pub const PZ13_THERMAL_PROPERTY: &str = "CurrentTemperature";
-/// `GetCPUTempWMI` 失败或无结果时的返回值。
-pub const PZ13_TEMPERATURE_UNAVAILABLE: f64 = -1.0;
-
-/// 复现 `GetCPUTempWMI`：只取第一行；`None` 表示无结果或异常。
-/// 行内 `None` 表示属性为 null，`Convert.ToDouble(null)` 为 0。
-/// 单位是十分之一开尔文，换算为 `t / 10 - 273.15`。
-pub fn pz13_cpu_temperature(first_row: Option<Option<f64>>) -> f64 {
-    match first_row {
-        Some(value) => value.unwrap_or(0.0) / 10.0 - 273.15,
-        None => PZ13_TEMPERATURE_UNAVAILABLE,
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -185,15 +173,12 @@ mod tests {
     }
 
     #[test]
-    fn pz13_wmi_query_and_conversion_match_source() {
+    fn thermal_queries_match_source() {
         assert_eq!(
             PZ13_THERMAL_QUERY,
             "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature WHERE InstanceName = 'ACPI\\\\QCOM0C5A\\\\1_0'"
         );
         assert_eq!(PZ13_THERMAL_PROPERTY, "CurrentTemperature");
         assert_eq!(THERMAL_ZONE_INSTANCE, "\\_TZ.THRM");
-        assert!((pz13_cpu_temperature(Some(Some(3_231.5))) - 50.0).abs() < 1e-9);
-        assert!((pz13_cpu_temperature(Some(None)) + 273.15).abs() < 1e-9);
-        assert_eq!(pz13_cpu_temperature(None), -1.0);
     }
 }

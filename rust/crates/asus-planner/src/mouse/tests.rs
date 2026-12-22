@@ -228,15 +228,6 @@ fn dpi_and_lighting_blobs_round_trip_and_respect_boundaries() {
     assert_eq!(DpiSetting::import(&dpi.export()), Some(dpi));
     assert!(DpiSetting::import(&[0; 7]).is_none());
 
-    let lighting = Lighting {
-        mode: LIGHTING_BREATHING,
-        brightness: 17,
-        argb: 0xffab_cdef,
-        random: true,
-        speed: 3,
-        direction: 1,
-    };
-    assert_eq!(Lighting::import(&lighting.export()), Some(lighting));
     assert!(Lighting::import(&[0; 11]).is_none());
 }
 
@@ -265,11 +256,8 @@ fn dpi_plans_encode_profile_and_save_order() {
 }
 
 #[test]
-fn polling_and_debounce_boundaries_follow_model_rules() {
+fn polling_and_debounce_are_read_from_their_offsets() {
     let mouse = Mouse::new(MouseModel::GladiusII, false);
-    assert_eq!(debounce_milliseconds(1), 8);
-    assert_eq!(debounce_milliseconds(7), 32);
-    assert_eq!(debounce_milliseconds(0), 0);
     assert_eq!(
         mouse.parse_polling(&[0, 0x12, 4, 0, 0, 0, 0, 0, 0, 3, 0, 7, 0, 0]),
         Some(PollingState {
@@ -289,8 +277,6 @@ fn polling_and_debounce_boundaries_follow_model_rules() {
 fn profile_and_battery_events_only_trigger_on_source_changes() {
     assert!(event_requests_profile_read(&[3, 0x12, 2], 3));
     assert!(!event_requests_profile_read(&[3, 0x12, 1], 3));
-    assert!(profile_change_notified((1, 2), (1, 3)));
-    assert!(!profile_change_notified((1, 2), (1, 2)));
     let mouse = Mouse::new(MouseModel::GladiusIIIAimpointOmni, false);
     assert_eq!(
         mouse.parse_battery(Some(&[3, 0x12, 7, 0, 0, 80, 0, 0, 0, 0, 1])),
@@ -313,9 +299,6 @@ fn product_id_lookup_returns_single_wired_and_wireless_models() {
     );
     assert_eq!(MouseModel::models_for_product_id(0x1890), vec![BalteusQi]);
     assert_eq!(MouseModel::models_for_product_id(0x1898), vec![TufM5]);
-    assert_eq!(Chakram.vendor_id(), 0x0b05);
-    assert!(Chakram.is_wireless());
-    assert!(!ChakramWired.is_wireless());
 }
 
 #[test]

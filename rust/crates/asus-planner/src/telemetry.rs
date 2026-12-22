@@ -9,147 +9,11 @@
 
 pub const SYSTEM_BATTERY_STATE_BYTES: usize = 32;
 pub const BATTERY_STATUS_BYTES: usize = 16;
-pub const SYSTEM_POWER_STATUS_BYTES: usize = 12;
+
 pub const MIB: u64 = 1_048_576;
 pub const BATTERY_READ_INTERVAL_MS: u64 = 5_000;
 pub const CPU_POWER_NULL_TICKS_BEFORE_CLEAR: u32 = 5;
 pub const CPU_POWER_MAX_READ_ERRORS: u8 = 3;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct OverlayReadFlags {
-    pub read_fans: bool,
-    pub read_usage: bool,
-    pub read_memory: bool,
-    pub read_clocks: bool,
-    pub read_power: bool,
-    pub read_battery: bool,
-    pub is_amd_igpu: bool,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OverlaySensorStep {
-    ReadFan(AsusFanSlot),
-    ClearFanRpm,
-    ReadCpuTemperature,
-    ReadGpuTemperature,
-    ReadCpuUsage,
-    ReadGpuUsage,
-    ReadAmdGpuUsageFallback,
-    ClearUsage,
-    ReadRam,
-    ReadVram,
-    ReadAmdVramFallback,
-    ClearMemory,
-    ReadCpuClock,
-    ReadGpuClock,
-    ReadAmdGpuClockFallback,
-    ClearClocks,
-    InitializeCpuPower,
-    ReadCpuPower,
-    ReadIntelMsrPower,
-    ReadAmdApuPower,
-    ReadApuPowerChannel,
-    ReadCpuPowerChannel,
-    ReadAmdGpuSensorPowerFallback,
-    ReadGpuPower,
-    ClearPower,
-    ReadBattery,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AsusFanSlot {
-    Cpu,
-    Gpu,
-}
-
-/// Preserve `ReadSensorsOverlay`'s conditional blocks and source order while
-/// leaving platform reads to the caller.
-pub fn overlay_sensor_plan(
-    acpi_available: bool,
-    flags: OverlayReadFlags,
-) -> Vec<OverlaySensorStep> {
-    if !acpi_available {
-        return Vec::new();
-    }
-
-    let mut steps = Vec::from([
-        OverlaySensorStep::ReadCpuTemperature,
-        OverlaySensorStep::ReadGpuTemperature,
-    ]);
-    if flags.read_fans {
-        steps.splice(
-            0..0,
-            [
-                OverlaySensorStep::ReadFan(AsusFanSlot::Cpu),
-                OverlaySensorStep::ReadFan(AsusFanSlot::Gpu),
-            ],
-        );
-    } else {
-        steps.splice(0..0, [OverlaySensorStep::ClearFanRpm]);
-    }
-
-    if flags.read_usage {
-        steps.extend([
-            OverlaySensorStep::ReadCpuUsage,
-            OverlaySensorStep::ReadGpuUsage,
-        ]);
-        if flags.is_amd_igpu {
-            steps.push(OverlaySensorStep::ReadAmdGpuUsageFallback);
-        }
-    } else {
-        steps.push(OverlaySensorStep::ClearUsage);
-    }
-
-    if flags.read_memory {
-        steps.extend([OverlaySensorStep::ReadRam, OverlaySensorStep::ReadVram]);
-        if flags.is_amd_igpu {
-            steps.push(OverlaySensorStep::ReadAmdVramFallback);
-        }
-    } else {
-        steps.push(OverlaySensorStep::ClearMemory);
-    }
-
-    if flags.read_clocks {
-        steps.extend([
-            OverlaySensorStep::ReadCpuClock,
-            OverlaySensorStep::ReadGpuClock,
-        ]);
-        if flags.is_amd_igpu {
-            steps.push(OverlaySensorStep::ReadAmdGpuClockFallback);
-        }
-    } else {
-        steps.push(OverlaySensorStep::ClearClocks);
-    }
-
-    if flags.read_power {
-        steps.extend([
-            OverlaySensorStep::InitializeCpuPower,
-            OverlaySensorStep::ReadCpuPower,
-            OverlaySensorStep::ReadIntelMsrPower,
-            OverlaySensorStep::ReadAmdApuPower,
-        ]);
-        if flags.is_amd_igpu {
-            steps.extend([
-                OverlaySensorStep::ReadApuPowerChannel,
-                OverlaySensorStep::ReadCpuPowerChannel,
-                OverlaySensorStep::ReadAmdGpuSensorPowerFallback,
-            ]);
-        }
-        steps.push(OverlaySensorStep::ReadGpuPower);
-    } else {
-        steps.push(OverlaySensorStep::ClearPower);
-    }
-
-    if flags.read_battery {
-        steps.push(OverlaySensorStep::ReadBattery);
-    }
-    steps
-}
-
-const UNKNOWN_BATTERY_PERCENT: u8 = 255;
-pub const BATTERY_POWER_ON_LINE: u32 = 0x01;
-pub const BATTERY_DISCHARGING: u32 = 0x02;
-pub const BATTERY_CHARGING: u32 = 0x04;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BatteryChargeState {
@@ -221,47 +85,6 @@ impl BatteryStatus {
             rate_mw: i32_at(bytes, 12)?,
         })
     }
-
-    pub fn charge_state(self) -> BatteryChargeState {
-        if self.power_state & BATTERY_CHARGING != 0 {
-            BatteryChargeState::Charging
-        } else if self.power_state & BATTERY_DISCHARGING != 0 {
-            BatteryChargeState::Discharging
-        } else if self.power_state & BATTERY_POWER_ON_LINE != 0 {
-            BatteryChargeState::Idle
-        } else {
-            BatteryChargeState::Unknown
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SystemPowerStatus {
-    pub ac_line_status: u8,
-    pub battery_flag: u8,
-    pub battery_life_percent: u8,
-    pub system_status_flag: u8,
-    pub battery_life_time_seconds: i32,
-    pub battery_full_life_time_seconds: i32,
-}
-
-impl SystemPowerStatus {
-    /// Decode the sequential little-endian `SYSTEM_POWER_STATUS` layout.
-    pub fn decode(bytes: &[u8]) -> Option<Self> {
-        Some(Self {
-            ac_line_status: *bytes.first()?,
-            battery_flag: *bytes.get(1)?,
-            battery_life_percent: *bytes.get(2)?,
-            system_status_flag: *bytes.get(3)?,
-            battery_life_time_seconds: i32_at(bytes, 4)?,
-            battery_full_life_time_seconds: i32_at(bytes, 8)?,
-        })
-    }
-
-    /// `255` is the API's unknown percentage sentinel.
-    pub fn battery_percent(self) -> Option<u8> {
-        (self.battery_life_percent != UNKNOWN_BATTERY_PERCENT).then_some(self.battery_life_percent)
-    }
 }
 
 pub fn battery_percentage(remaining_mwh: u32, full_mwh: u32) -> Option<f64> {
@@ -274,104 +97,6 @@ pub fn battery_rate_watts(rate_mw: i32) -> Option<f64> {
 
 pub const fn battery_read_due(force: bool, now_ms: u64, last_read_ms: u64) -> bool {
     force || now_ms.abs_diff(last_read_ms) >= BATTERY_READ_INTERVAL_MS
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum BatteryReadStep {
-    ReadAcpiDischarge,
-    ReadNativeBatteryState,
-    UseAcpiDischarge,
-    SkipDueInterval,
-    ResetRuntimeValues,
-    QueryBatteryStatus {
-        timeout_ms: u32,
-    },
-    ReadNativeStateForFullCapacity,
-    /// Ally 分支复用同一次 `GetNativeBatteryState` 的 `MaxCapacity`，不再读第二次。
-    UseNativeMaxCapacity,
-    FormatCharge,
-}
-
-/// Preserve `ReadBatteryState`'s source order without starting tasks or
-/// touching a battery device. The caller supplies the already-observed ACPI
-/// discharge result and cached full capacity.
-pub fn battery_read_plan(
-    is_ally: bool,
-    now_ms: u64,
-    last_read_ms: u64,
-    acpi_discharge_available: bool,
-    full_capacity_mwh: Option<u32>,
-) -> Vec<BatteryReadStep> {
-    let mut steps = Vec::new();
-    if is_ally {
-        steps.push(BatteryReadStep::ReadAcpiDischarge);
-        if acpi_discharge_available {
-            steps.push(BatteryReadStep::ReadNativeBatteryState);
-            if full_capacity_mwh.is_none_or(|capacity| capacity == 0) {
-                steps.push(BatteryReadStep::UseNativeMaxCapacity);
-            }
-            steps.extend([
-                BatteryReadStep::UseAcpiDischarge,
-                BatteryReadStep::FormatCharge,
-            ]);
-            return steps;
-        }
-    }
-
-    if !battery_read_due(false, now_ms, last_read_ms) {
-        steps.push(BatteryReadStep::SkipDueInterval);
-        steps.push(BatteryReadStep::FormatCharge);
-        return steps;
-    }
-
-    steps.extend([
-        BatteryReadStep::ResetRuntimeValues,
-        BatteryReadStep::QueryBatteryStatus { timeout_ms: 1_000 },
-    ]);
-    if full_capacity_mwh.is_none_or(|capacity| capacity == 0) {
-        steps.push(BatteryReadStep::ReadNativeStateForFullCapacity);
-    }
-    steps.push(BatteryReadStep::FormatCharge);
-    steps
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum BatteryChargeDisplay {
-    WattHours(f64),
-    Percent(f64),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BatteryChargeFormat {
-    pub capacity_percent: f64,
-    pub display: BatteryChargeDisplay,
-    pub unset_full_limit: bool,
-}
-
-/// Preserve `FormatBatteryCharge`'s positive-capacity gate, percent clamp and
-/// one-decimal display values. The caller performs the requested limit change
-/// when `unset_full_limit` is true.
-pub fn format_battery_charge(
-    charge_capacity_mwh: u32,
-    full_capacity_mwh: u32,
-    charge_watt: bool,
-    charge_full: bool,
-) -> Option<BatteryChargeFormat> {
-    if full_capacity_mwh == 0 || charge_capacity_mwh == 0 {
-        return None;
-    }
-    let capacity_percent =
-        (f64::from(charge_capacity_mwh) / f64::from(full_capacity_mwh) * 100.0).min(100.0);
-    let display = if charge_watt {
-        BatteryChargeDisplay::WattHours(round_tenth(f64::from(charge_capacity_mwh) / 1000.0))
-    } else {
-        BatteryChargeDisplay::Percent(round_tenth(capacity_percent))
-    };
-    Some(BatteryChargeFormat {
-        capacity_percent,
-        display,
-        unset_full_limit: capacity_percent > 99.0 && charge_full,
-    })
 }
 
 pub fn battery_health_percent(design_capacity_mwh: u32, full_capacity_mwh: u32) -> Option<f64> {
@@ -454,12 +179,6 @@ pub fn select_cpu_temperature(
     }
 }
 
-/// Preserve `IsUsedGPU`'s strict threshold and one-second second sample.
-pub fn is_gpu_used(first_sample: Option<i32>, second_sample: Option<i32>, threshold: i32) -> bool {
-    first_sample.is_some_and(|value| value > threshold)
-        && second_sample.is_some_and(|value| value > threshold)
-}
-
 pub const POWER_COUNTER_INSTANCES: [&str; 5] = [
     "Apu Power",
     "RAPL_Package0_PKG",
@@ -467,41 +186,6 @@ pub const POWER_COUNTER_INSTANCES: [&str; 5] = [
     "Socket Power",
     "Current Socket Power",
 ];
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PowerCounterSelection<'a> {
-    Cached(&'a str),
-    Enumerated(&'a str),
-    Unavailable,
-}
-
-/// Choose the cached Energy Meter instance before enumerating the source's
-/// preferred names. Matching the enumerated names is case-insensitive.
-pub fn select_power_counter<'a>(
-    cached: Option<&'a str>,
-    instances: &'a [&str],
-) -> PowerCounterSelection<'a> {
-    if let Some(cached) = cached.filter(|value| !value.is_empty())
-        && instances
-            .iter()
-            .any(|instance| instance.eq_ignore_ascii_case(cached))
-    {
-        return PowerCounterSelection::Cached(cached);
-    }
-
-    POWER_COUNTER_INSTANCES
-        .iter()
-        .find_map(|preferred| {
-            instances
-                .iter()
-                .find(|instance| instance.eq_ignore_ascii_case(preferred))
-                .copied()
-        })
-        .map_or(
-            PowerCounterSelection::Unavailable,
-            PowerCounterSelection::Enumerated,
-        )
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AmdPowerSplitCandidates {
@@ -589,19 +273,6 @@ pub fn cpu_power_failure_plan(previous_errors: u8) -> [CpuPowerFailureStep; 2] {
             CpuPowerFailureStep::RetryInitialization
         },
     ]
-}
-
-pub fn milliwatt_hours_to_watt_hours(capacity_mwh: u32) -> f64 {
-    f64::from(capacity_mwh) / 1000.0
-}
-
-/// Calculate a bounded, floor-rounded percentage such as VRAM usage.
-pub fn usage_percent(used: u64, total: u64) -> Option<u8> {
-    if total == 0 {
-        return None;
-    }
-    let percent = (u128::from(used) * 100 / u128::from(total)).min(100);
-    Some(percent as u8)
 }
 
 /// Match `GetCPUUsage`'s rounded active-time percentage.
@@ -725,11 +396,6 @@ impl CpuUsageSampler {
     }
 }
 
-pub fn cpu_clock_mhz(base_mhz: f64, performance_percent: f64) -> Option<u32> {
-    let mhz = (base_mhz * performance_percent / 100.0).round();
-    (mhz.is_finite() && mhz > 0.0 && mhz <= f64::from(u32::MAX)).then_some(mhz as u32)
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CpuPowerSource {
     EnergyMeter,
@@ -809,10 +475,6 @@ fn positive_finite(value: f64) -> Option<f64> {
     (value.is_finite() && value > 0.0).then_some(value)
 }
 
-fn round_tenth(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
-}
-
 fn round_ratio_ties_even(numerator: u128, denominator: u128) -> u128 {
     let quotient = numerator / denominator;
     let remainder = numerator % denominator;
@@ -827,66 +489,6 @@ fn round_ratio_ties_even(numerator: u128, denominator: u128) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn overlay_sensor_plan_keeps_enabled_blocks_and_fallback_order() {
-        let plan = overlay_sensor_plan(
-            true,
-            OverlayReadFlags {
-                read_fans: true,
-                read_usage: true,
-                read_memory: true,
-                read_clocks: true,
-                read_power: true,
-                read_battery: true,
-                is_amd_igpu: true,
-            },
-        );
-        assert_eq!(
-            &plan[..6],
-            &[
-                OverlaySensorStep::ReadFan(AsusFanSlot::Cpu),
-                OverlaySensorStep::ReadFan(AsusFanSlot::Gpu),
-                OverlaySensorStep::ReadCpuTemperature,
-                OverlaySensorStep::ReadGpuTemperature,
-                OverlaySensorStep::ReadCpuUsage,
-                OverlaySensorStep::ReadGpuUsage,
-            ]
-        );
-        assert!(plan.windows(2).any(|pair| {
-            pair == [
-                OverlaySensorStep::ReadCpuPowerChannel,
-                OverlaySensorStep::ReadAmdGpuSensorPowerFallback,
-            ]
-        }));
-        assert_eq!(plan.last(), Some(&OverlaySensorStep::ReadBattery));
-    }
-
-    #[test]
-    fn overlay_sensor_plan_clears_disabled_groups_and_stops_without_acpi() {
-        let flags = OverlayReadFlags {
-            read_fans: false,
-            read_usage: false,
-            read_memory: false,
-            read_clocks: false,
-            read_power: false,
-            read_battery: false,
-            is_amd_igpu: false,
-        };
-        assert_eq!(
-            overlay_sensor_plan(true, flags),
-            vec![
-                OverlaySensorStep::ClearFanRpm,
-                OverlaySensorStep::ReadCpuTemperature,
-                OverlaySensorStep::ReadGpuTemperature,
-                OverlaySensorStep::ClearUsage,
-                OverlaySensorStep::ClearMemory,
-                OverlaySensorStep::ClearClocks,
-                OverlaySensorStep::ClearPower,
-            ]
-        );
-        assert!(overlay_sensor_plan(false, flags).is_empty());
-    }
 
     #[test]
     fn native_battery_state_decodes_little_endian_fields() {
@@ -907,46 +509,6 @@ mod tests {
     fn battery_decoders_reject_short_buffers_and_preserve_status_flags() {
         assert!(NativeBatteryState::decode(&[0; SYSTEM_BATTERY_STATE_BYTES - 1]).is_none());
         assert!(BatteryStatus::decode(&[0; BATTERY_STATUS_BYTES - 1]).is_none());
-        assert!(SystemPowerStatus::decode(&[0; SYSTEM_POWER_STATUS_BYTES - 1]).is_none());
-
-        let status = BatteryStatus {
-            power_state: BATTERY_POWER_ON_LINE | BATTERY_CHARGING,
-            capacity_mwh: 4_000,
-            voltage_mv: 11_000,
-            rate_mw: 1_500,
-        };
-        assert_eq!(status.charge_state(), BatteryChargeState::Charging);
-        assert_eq!(
-            BatteryStatus {
-                power_state: BATTERY_DISCHARGING,
-                ..status
-            }
-            .charge_state(),
-            BatteryChargeState::Discharging
-        );
-        assert_eq!(
-            BatteryStatus {
-                power_state: BATTERY_POWER_ON_LINE,
-                ..status
-            }
-            .charge_state(),
-            BatteryChargeState::Idle
-        );
-    }
-
-    #[test]
-    fn system_power_status_uses_255_as_unknown_percentage() {
-        let mut bytes = [0; SYSTEM_POWER_STATUS_BYTES];
-        bytes[2] = 87;
-        assert_eq!(
-            SystemPowerStatus::decode(&bytes).unwrap().battery_percent(),
-            Some(87)
-        );
-        bytes[2] = UNKNOWN_BATTERY_PERCENT;
-        assert_eq!(
-            SystemPowerStatus::decode(&bytes).unwrap().battery_percent(),
-            None
-        );
     }
 
     #[test]
@@ -957,81 +519,13 @@ mod tests {
         assert_eq!(battery_percentage(5, 0), None);
         assert_eq!(battery_rate_watts(-2_500), Some(-2.5));
         assert_eq!(battery_rate_watts(0), None);
-        assert_eq!(milliwatt_hours_to_watt_hours(12_345), 12.345);
     }
 
     #[test]
-    fn battery_refresh_and_display_preserve_source_gates() {
+    fn battery_is_read_every_five_seconds_or_when_forced() {
         assert!(!battery_read_due(false, 5_000, 1));
         assert!(battery_read_due(false, 5_001, 1));
         assert!(battery_read_due(true, 1, 1));
-        assert_eq!(
-            format_battery_charge(8_000, 10_000, false, false),
-            Some(BatteryChargeFormat {
-                capacity_percent: 80.0,
-                display: BatteryChargeDisplay::Percent(80.0),
-                unset_full_limit: false,
-            })
-        );
-        assert_eq!(
-            format_battery_charge(9_999, 10_000, true, true)
-                .unwrap()
-                .display,
-            BatteryChargeDisplay::WattHours(10.0)
-        );
-        assert!(format_battery_charge(0, 10_000, false, true).is_none());
-    }
-
-    #[test]
-    fn battery_read_plan_preserves_ally_fast_path_and_full_capacity_fallback() {
-        assert_eq!(
-            battery_read_plan(true, 20_000, 19_999, true, Some(40_000)),
-            vec![
-                BatteryReadStep::ReadAcpiDischarge,
-                BatteryReadStep::ReadNativeBatteryState,
-                BatteryReadStep::UseAcpiDischarge,
-                BatteryReadStep::FormatCharge,
-            ]
-        );
-        assert_eq!(
-            battery_read_plan(true, 20_000, 19_999, true, Some(0)),
-            vec![
-                BatteryReadStep::ReadAcpiDischarge,
-                BatteryReadStep::ReadNativeBatteryState,
-                BatteryReadStep::UseNativeMaxCapacity,
-                BatteryReadStep::UseAcpiDischarge,
-                BatteryReadStep::FormatCharge,
-            ]
-        );
-    }
-
-    #[test]
-    fn battery_read_plan_preserves_interval_skip_and_direct_query_timeout() {
-        assert_eq!(
-            battery_read_plan(false, 5_001, 1, false, Some(45_000)),
-            vec![
-                BatteryReadStep::ResetRuntimeValues,
-                BatteryReadStep::QueryBatteryStatus { timeout_ms: 1_000 },
-                BatteryReadStep::FormatCharge,
-            ]
-        );
-        assert_eq!(
-            battery_read_plan(false, 4_999, 1, false, Some(45_000)),
-            vec![
-                BatteryReadStep::SkipDueInterval,
-                BatteryReadStep::FormatCharge
-            ]
-        );
-        assert_eq!(
-            battery_read_plan(true, 5_001, 1, false, None),
-            vec![
-                BatteryReadStep::ReadAcpiDischarge,
-                BatteryReadStep::ResetRuntimeValues,
-                BatteryReadStep::QueryBatteryStatus { timeout_ms: 1_000 },
-                BatteryReadStep::ReadNativeStateForFullCapacity,
-                BatteryReadStep::FormatCharge,
-            ]
-        );
     }
 
     #[test]
@@ -1098,35 +592,6 @@ mod tests {
                 source: CpuTemperatureSource::Unavailable,
                 celsius: -1.0,
             }
-        );
-    }
-
-    #[test]
-    fn gpu_usage_requires_two_samples_strictly_above_threshold() {
-        assert!(is_gpu_used(Some(11), Some(12), 10));
-        assert!(!is_gpu_used(Some(10), Some(12), 10));
-        assert!(!is_gpu_used(Some(11), Some(10), 10));
-        assert!(!is_gpu_used(None, Some(12), 10));
-    }
-
-    #[test]
-    fn power_counter_selection_prefers_valid_cache_then_source_order() {
-        let instances = ["CPU POWER", "RAPL_Package0_PKG"];
-        assert_eq!(
-            select_power_counter(Some("cpu power"), &instances),
-            PowerCounterSelection::Cached("cpu power")
-        );
-        assert_eq!(
-            select_power_counter(Some("stale"), &instances),
-            PowerCounterSelection::Enumerated("RAPL_Package0_PKG")
-        );
-        assert_eq!(
-            select_power_counter(None, &["Current Socket Power", "Apu Power"]),
-            PowerCounterSelection::Enumerated("Apu Power")
-        );
-        assert_eq!(
-            select_power_counter(Some(""), &[]),
-            PowerCounterSelection::Unavailable
         );
     }
 
@@ -1200,15 +665,6 @@ mod tests {
                 CpuPowerFailureStep::DisableSource,
             ]
         );
-    }
-
-    #[test]
-    fn usage_percent_is_floor_rounded_and_bounded() {
-        assert_eq!(usage_percent(0, 1), Some(0));
-        assert_eq!(usage_percent(1, 3), Some(33));
-        assert_eq!(usage_percent(4, 3), Some(100));
-        assert_eq!(usage_percent(u64::MAX, u64::MAX), Some(100));
-        assert_eq!(usage_percent(1, 0), None);
     }
 
     #[test]
@@ -1318,7 +774,5 @@ mod tests {
         assert_eq!(sampler.sample(110, 220, 320, 2_000), Some(75));
         assert_eq!(sampler.sample(120, 240, 340, 5_000), None);
         assert_eq!(sampler.sample(125, 250, 350, 6_000), Some(75));
-        assert_eq!(cpu_clock_mhz(3_200.0, 87.5), Some(2_800));
-        assert_eq!(cpu_clock_mhz(0.0, 100.0), None);
     }
 }

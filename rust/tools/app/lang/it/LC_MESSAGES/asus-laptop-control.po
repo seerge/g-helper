@@ -70,6 +70,12 @@ msgstr "In uso"
 msgid "BIOS and Driver Updates"
 msgstr "Aggiornamenti Driver e BIOS"
 
+msgid "Back"
+msgstr "Sfondo"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Timeout retroilluminazione quando in batteria"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Timeout retroilluminazione carica / batteria"
 
@@ -246,6 +252,12 @@ msgstr "Impostazioni aggiuntive"
 
 msgid "Factory Defaults"
 msgstr "Valori Predefiniti"
+
+msgid "Fan"
+msgstr "Ventola"
+
+msgid "Fan Curves"
+msgstr "Curve Ventola"
 
 msgid "Fans + Power"
 msgstr "Ventole + Alimentazione"
@@ -424,6 +436,9 @@ msgstr "A batteria"
 msgid "One time charge to 100%"
 msgstr "Carica una volta al 100%"
 
+msgid "Open GHelper_Rust window"
+msgstr "Apri GHelper_Rust"
+
 msgid "Optimal Display Brightness"
 msgstr "Luminosità display ottimale"
 
@@ -486,6 +501,9 @@ msgstr "Reazione"
 
 msgid "Read Limits"
 msgstr "Leggi limiti"
+
+msgid "Rear Light"
+msgstr "Luce posteriore"
 
 msgid "Reset"
 msgstr "Reimposta"
@@ -619,6 +637,9 @@ msgstr "Spento"
 msgid "Ultimate"
 msgstr "Estrema"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "L'undervolting è una funzione sperimentale e rischiosa. Se i valori applicati sono troppo bassi per il tuo dispositivo, esso potrebbe diventare instabile, spegnersi o perdere dati. Se vuoi provare - inizia dapprima con valori contenuti, clicca Applica e verifica se funziona tutto correttamente."
+
 msgid "Update Available"
 msgstr "Aggiornamento Disponibile"
 
@@ -661,28 +682,27 @@ msgstr "Azzera Volume"
 msgid "Volume Up"
 msgstr "Aumenta Volume"
 
+msgid "Yes"
+msgstr "Sì"
+
 msgid "dGPU exclusive"
 msgstr "Solo dGPU"
 
 msgid "iGPU only"
 msgstr "Solo iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Alimentazione"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Medio"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Spento"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Profilo"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "Personalizzato"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Bilanciato"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Prestazioni"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statico"

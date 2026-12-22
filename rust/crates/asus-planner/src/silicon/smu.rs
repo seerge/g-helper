@@ -6,51 +6,6 @@
 use super::pawn::{ExecuteRequest, fixed_request};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u32)]
-pub enum CpuCodeName {
-    Colfax = 0,
-    Renoir = 1,
-    Picasso = 2,
-    Matisse = 3,
-    Threadripper = 4,
-    CastlePeak = 5,
-    RavenRidge = 6,
-    RavenRidge2 = 7,
-    SummitRidge = 8,
-    PinnacleRidge = 9,
-    Rembrandt = 10,
-    Vermeer = 11,
-    Vangogh = 12,
-    Cezanne = 13,
-    Milan = 14,
-    Dali = 15,
-    Raphael = 16,
-    GraniteRidge = 17,
-    Naples = 18,
-    FireFlight = 19,
-    Rome = 20,
-    Chagall = 21,
-    Lucienne = 22,
-    Phoenix = 23,
-    Phoenix2 = 24,
-    Mendocino = 25,
-    Genoa = 26,
-    StormPeak = 27,
-    DragonRange = 28,
-    Mero = 29,
-    HawkPoint = 30,
-    StrixPoint = 31,
-    StrixHalo = 32,
-    KrackanPoint = 33,
-    KrackanPoint2 = 34,
-    Turin = 35,
-    TurinD = 36,
-    Bergamo = 37,
-    ShimadaPeak = 38,
-    Undefined = 0xffff_ffff,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CpuFamily {
     Unknown,
     Zen1Desktop,
@@ -64,25 +19,30 @@ pub enum CpuFamily {
     ShimadaPeak,
 }
 
+/// `GetFamily`；`code` 是 PawnIO 回报的 `CpuCodeName`。
 pub fn cpu_family(code: u32) -> CpuFamily {
     use CpuFamily::*;
     match code {
+        // Colfax, Threadripper, CastlePeak, SummitRidge, PinnacleRidge
         0 | 4 | 5 | 8 | 9 => Zen1Desktop,
+        // Picasso, RavenRidge, RavenRidge2, Dali
         2 | 6 | 7 | 15 => Raven,
+        // Renoir, Cezanne, Lucienne
         1 | 13 | 22 => Renoir,
+        // Matisse, Vermeer
         3 | 11 => Matisse,
+        // Rembrandt, Vangogh, FireFlight, Phoenix, Phoenix2, Mendocino, HawkPoint
         10 | 12 | 19 | 23 | 24 | 25 | 30 => Mobile,
+        // Raphael, GraniteRidge, DragonRange
         16 | 17 | 28 => Raphael,
+        // StrixPoint, KrackanPoint, KrackanPoint2
         31 | 33 | 34 => StrixPoint,
+        // StrixHalo
         32 => StrixHalo,
+        // ShimadaPeak
         38 => ShimadaPeak,
         _ => Unknown,
     }
-}
-
-/// CanSetTDP, CanSetCoAll and CanSetThm exclude only Undefined. Routing can still fail.
-pub fn advertises_tuning(code: u32) -> bool {
-    code != CpuCodeName::Undefined as u32
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,8 +51,7 @@ pub struct SmuStatus(pub u32);
 impl SmuStatus {
     pub const OK: Self = Self(1);
     pub const FAILED: Self = Self(0xff);
-    pub const UNKNOWN_CMD: Self = Self(0xfe);
-    pub const REJECTED_PREREQ: Self = Self(0xfd);
+
     pub const REJECTED_BUSY: Self = Self(0xfc);
 }
 
@@ -285,12 +244,7 @@ pub fn plan_power_limits(
     })
 }
 
-pub fn all_power_limits_ok(statuses: [SmuStatus; 3]) -> bool {
-    statuses == [SmuStatus::OK; 3]
-}
-
 pub const MAILBOX_TIMEOUT_MS: u64 = 200;
-pub const MAILBOX_MUTEX_TIMEOUT_MS: u64 = 5000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PollBackoff {
@@ -389,11 +343,6 @@ impl MailboxLayout {
             ),
         })
     }
-
-    /// Read these values in order only after an OK response. Stop when any read fails.
-    pub fn response_reads(&self) -> [ExecuteRequest; 6] {
-        std::array::from_fn(|i| read_register(self.addresses.argument_base + i as u32 * 4))
-    }
 }
 
 pub fn identity_requests() -> [ExecuteRequest; 2] {
@@ -405,7 +354,7 @@ pub fn identity_requests() -> [ExecuteRequest; 2] {
 
 pub fn decode_identity(cpu: Option<u64>, version: Option<u64>) -> (u32, u32) {
     (
-        cpu.map_or(CpuCodeName::Undefined as u32, |word| word as u32),
+        cpu.map_or(u32::MAX, |word| word as u32),
         version.map_or(0, |word| word as u32),
     )
 }
@@ -489,8 +438,6 @@ mod tests {
         assert_eq!(cpu_family(28), Raphael);
         assert_eq!(cpu_family(38), ShimadaPeak);
         assert_eq!(cpu_family(39), Unknown);
-        assert!(advertises_tuning(39));
-        assert!(!advertises_tuning(0xffff_ffff));
         let halo = plan_curve_all(StrixHalo, -40);
         assert_eq!(
             halo,
@@ -508,7 +455,6 @@ mod tests {
             }
         );
         assert!(halo.next_after_first(SmuStatus::OK).is_empty());
-        assert_eq!(halo.next_after_first(SmuStatus::UNKNOWN_CMD)[0].id, 0x5d);
         assert_eq!(
             halo.status(SmuStatus::REJECTED_BUSY, SmuStatus::OK),
             SmuStatus::OK
@@ -578,11 +524,6 @@ mod tests {
             slow.status(SmuStatus::FAILED, SmuStatus::OK),
             SmuStatus::FAILED
         );
-        assert!(!all_power_limits_ok([
-            SmuStatus::OK,
-            SmuStatus::FAILED,
-            SmuStatus::OK
-        ]));
         let [_, _, slow] = plan_power_limits(CpuFamily::Raphael, 0, 0, -1);
         assert_eq!(
             slow,
@@ -625,10 +566,6 @@ mod tests {
         assert_eq!(
             &writes[7].input[32..],
             &[0x28, 5, 0xb1, 3, 0, 0, 0, 0, 0x19, 0, 0, 0, 0, 0, 0, 0]
-        );
-        assert_eq!(
-            &layout.response_reads()[5].input[32..],
-            &[0xac, 9, 0xb1, 3, 0, 0, 0, 0]
         );
         assert_eq!(
             mailbox_addresses(CpuFamily::ShimadaPeak, Mailbox::Mp1),

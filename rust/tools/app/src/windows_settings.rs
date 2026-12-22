@@ -8,12 +8,11 @@
 
 use crate::control::Control;
 use crate::setting_write::{SettingError, apply};
-use asus_planner::display::RefreshRates;
+use asus_planner::display::max_refresh_rate;
 use asus_planner::display::native::{
-    AdvancedColor, ColorPath, ColorPaths, ColorStatus, DisplayPath, Target, find_laptop_screen,
-    get_hdr_status, is_external_display_connected,
+    AdvancedColor, ColorPath, ColorStatus, DisplayPath, Target, find_laptop_screen, get_hdr_status,
+    is_external_display_connected,
 };
-use asus_planner::power::{BALANCED, SILENT, TURBO};
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
 use std::sync::{Arc, OnceLock, Weak};
@@ -59,9 +58,9 @@ const PLAN_HIGH_PERFORMANCE: u128 = 0x8c5e7fda_e8bf_4a96_9a85_a6e23a8c635c;
 impl PowerMode {
     fn guid(self) -> Option<u128> {
         let text = match self {
-            Self::Efficiency => SILENT,
-            Self::Balanced => BALANCED,
-            Self::Performance => TURBO,
+            Self::Efficiency => "961cc777-2547-4f9d-8174-7d86181b8a7a",
+            Self::Balanced => "00000000-0000-0000-0000-000000000000",
+            Self::Performance => "ded574b5-45a0-4f42-8737-46345c09c238",
             Self::HighPerformancePlan => return Some(PLAN_HIGH_PERFORMANCE),
             Self::Other => return None,
         };
@@ -193,16 +192,23 @@ pub fn switch_power_mode(requested: PowerMode, plan: Option<u128>) -> Result<(),
     // `SetPowerPlan`：电源模式的 GUID 不是计划，跳过。
     let overlay = plan != PLAN_HIGH_PERFORMANCE
         && PowerMode::LIST.iter().any(|mode| mode.guid() == Some(plan));
-    if !overlay && guid_value(&active_scheme()?) != plan {
+    let active = active_scheme().map(|scheme| guid_value(&scheme));
+    let switched = if overlay || active == Ok(plan) {
+        Ok(())
+    } else {
         let scheme = GUID::from_u128(plan);
         power_status("PowerSetActiveScheme", unsafe {
             PowerSetActiveScheme(null_mut(), &scheme)
-        })?;
+        })
+    };
+    if requested == PowerMode::HighPerformancePlan {
+        return switched;
     }
-    if requested == PowerMode::HighPerformancePlan
-        || battery_saver_on()
-        || read_power_mode() == Ok(requested)
-    {
+    // 换不了计划时源码只记日志，接着换电源模式。
+    if let Err(error) = switched {
+        crate::journal::write(&error);
+    }
+    if battery_saver_on() || read_power_mode() == Ok(requested) {
         return Ok(());
     }
     write_power_mode(requested)
@@ -278,6 +284,8 @@ impl PlanSetting {
     /// 只改源码会改的那一侧，另一侧保持原值。
     pub fn target(self, value: u32, previous: (u32, u32)) -> (u32, u32) {
         match self {
+            // `SetCPUBoost` 只比较接电源的值，相同就不写。
+            Self::Boost if previous.0 == value => previous,
             Self::Boost | Self::StandbyNetwork => (value, value),
             Self::PcieLinkState | Self::LidAction => (value, previous.1),
             Self::HibernateAfter => (previous.0, value),
@@ -408,7 +416,7 @@ pub fn color_status() -> ColorStatus {
             }
         })
         .collect();
-    get_hdr_status(ColorPaths::Active(&paths), internal_name().as_deref()).unwrap_or_default()
+    get_hdr_status(&paths, internal_name().as_deref()).unwrap_or_default()
 }
 
 /// 输出的接口类型和显示器名称；读不到时为 None。
@@ -530,18 +538,13 @@ pub fn read_refresh_rates() -> Option<(u32, u32)> {
         .collect();
     let control = settings();
     let saved = control.as_ref().and_then(|found| found.option(SCREEN_MAX));
-    let max = RefreshRates {
-        min_rate: None,
-        max_rate: None,
-        cached_screen_max: saved,
-    }
-    .maximum(Some(&rates));
-    if let (Some(control), Some(rate)) = (control, max.save_screen_max)
+    let (max, seen) = max_refresh_rate(&rates, saved);
+    if let (Some(control), Some(rate)) = (control, seen)
         && saved != Some(rate)
     {
         control.set_option(SCREEN_MAX, rate);
     }
-    let max = u32::try_from(max.rate).ok().filter(|rate| *rate > 0);
+    let max = u32::try_from(max).ok().filter(|rate| *rate > 0);
     Some((current, max.unwrap_or(current)))
 }
 

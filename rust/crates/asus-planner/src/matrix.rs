@@ -12,7 +12,6 @@ pub mod slash;
 #[cfg(test)]
 mod tests;
 
-pub const VENDOR_ID: u16 = 0x0b05;
 pub const MATRIX_PRODUCT_ID: u16 = 0x193b;
 const SIGNATURE: &[u8] = b"ASUS Tech.Inc.";
 
@@ -36,25 +35,4 @@ fn float_byte(value: f64) -> u8 {
     } else {
         0
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HidInterface<'a> {
-    pub vendor_id: u16,
-    pub product_id: u16,
-    pub feature_len: Option<usize>,
-    pub feature_ids: &'a [u8],
-}
-
-/// 对应 WindowsUsbProvider 构造器的首个长度匹配项。
-pub fn provider_index(
-    interfaces: &[HidInterface<'_>],
-    product_id: u16,
-    size: usize,
-) -> Option<usize> {
-    interfaces.iter().position(|d| {
-        d.vendor_id == VENDOR_ID
-            && d.product_id == product_id
-            && d.feature_len.is_some_and(|n| n >= size)
-    })
 }

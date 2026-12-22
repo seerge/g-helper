@@ -76,6 +76,15 @@ msgstr "Treaz"
 msgid "BIOS and Driver Updates"
 msgstr "Actualizări BIOS și Driver"
 
+msgid "Back"
+msgstr "Fundal"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Timp oprire iluminare pe baterie"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Timp oprire iluminare când e conectat"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Timeout iluminare conectat / bateria"
 
@@ -214,6 +223,12 @@ msgstr "Setări suplimentare"
 msgid "Factory Defaults"
 msgstr "Setările implicite ale fabricii"
 
+msgid "Fan"
+msgstr "Vent"
+
+msgid "Fan Curves"
+msgstr "Curbe ventilator"
+
 msgid "Fans and Power"
 msgstr "Vent. și putere"
 
@@ -286,6 +301,12 @@ msgstr "Iluminare"
 msgid "Lighting Mode"
 msgstr "Mod iluminare"
 
+msgid "Logo"
+msgstr "Logo-ul"
+
+msgid "Low"
+msgstr "Scăzut"
+
 msgid "Low Battery Warning at"
 msgstr "Avertizare baterie scăzută la"
 
@@ -325,11 +346,17 @@ msgstr "Niciodată"
 msgid "New updates"
 msgstr "Actualizări noi"
 
+msgid "No"
+msgstr "Nu"
+
 msgid "No new updates"
 msgstr "Nu există actualizări noi"
 
 msgid "Noise Reduction"
 msgstr "Reducerea zgomotului"
+
+msgid "Off"
+msgstr "Oprit"
 
 msgid "On"
 msgstr "Pornit"
@@ -342,6 +369,9 @@ msgstr "Pe baterie"
 
 msgid "One time charge to 100%"
 msgstr "Încarcă o dată la 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Deschide fereastra GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Luminozitate optimă a ecranului"
@@ -396,6 +426,9 @@ msgstr "Reacție"
 
 msgid "Read Limits"
 msgstr "Citește limite"
+
+msgid "Rear Light"
+msgstr "Iluminare spate"
 
 msgid "Rog Logo"
 msgstr "Logo-ul ROG"
@@ -496,6 +529,9 @@ msgstr "Dezactivat"
 msgid "Underglow"
 msgstr "Iluminare de jos"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting este o funcțiune experimentală și riscantă. Dacă valorile aplicate sunt prea mici pentru hardware-ul dumneavoastră, acesta poate deveni instabil, a se opri sau să corupă datele. Dacă vrei să încerci - mai întâi începe de la valori mici, apasă Aplică și testează ce funcționează pentru tine."
+
 msgid "Updates"
 msgstr "Actualizări"
 
@@ -520,32 +556,23 @@ msgstr "Buton dezactivare sunet"
 msgid "Volume Up"
 msgstr "Buton mărire volum"
 
+msgid "Yes"
+msgstr "Da"
+
 msgid "dGPU exclusive"
 msgstr "exclusiv dGPU"
 
 msgid "iGPU only"
 msgstr "Doar iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Alimentare"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Mediu"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Oprit"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Mod"
-
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambiental"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Personalizat"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Echilibrat"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Performanță"

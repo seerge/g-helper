@@ -761,7 +761,7 @@ impl MouseDevice {
                 "layer",
                 "",
                 Some(usize::from(self.shift_layer)),
-                vec![String::from("{Normal}"), String::from("Speed Shift")],
+                vec![String::from("Buttons"), String::from("SpeedShift")],
             ));
         }
         for slot in self.mouse.button_slots() {
@@ -1042,6 +1042,13 @@ impl Device for MouseDevice {
             }
             _ => {}
         }
+    }
+
+    /// `RefreshMouseData`：鼠标上的按钮也能改设置，每次打开窗口都重读。
+    fn opened(&mut self, context: &Context) {
+        self.zone = LightingZone::All;
+        self.shift_layer = false;
+        self.synchronize(context);
     }
 
     fn sync_aura(&mut self, context: &Context) {
@@ -1325,6 +1332,18 @@ mod tests {
         assert_eq!(sent[0][1..4], [0x51, 0x28, 3]);
         assert_eq!(sent[0][7..], [0x11, 0x22, 0x33]);
         assert!(!row(&mouse.page(&context), "light-mode").unwrap().enabled);
+    }
+
+    #[test]
+    fn opening_the_window_reads_the_mouse_again() {
+        let context = context();
+        let (mut mouse, written) = device(MouseModel::GladiusIII);
+        mouse.synchronize(&context);
+        let first = heads(&written, 4);
+        mouse.set("layer", 1, &context);
+        mouse.opened(&context);
+        assert!(!mouse.shift_layer);
+        assert_eq!(heads(&written, 4), first);
     }
 
     #[test]

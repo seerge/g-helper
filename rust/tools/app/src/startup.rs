@@ -2,6 +2,7 @@
 //! 任务名与 G-Helper 不同，不读也不改它的任务。
 
 use crate::setting_write::{SettingError, apply};
+use crate::t;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
@@ -12,9 +13,18 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const TASK: &str = "ASUS Laptop Control";
+/// 调试版用自己的任务名：它的版本往往较新，`repair` 会把使用者的任务改成指向它。
+const TASK: &str = if cfg!(debug_assertions) {
+    "ASUS Laptop Control Dev"
+} else {
+    "ASUS Laptop Control"
+};
 /// `GHelperCharge` 的对应项：登录之前写入保存的设置。
-const BOOT_TASK: &str = "ASUS Laptop Control Boot";
+const BOOT_TASK: &str = if cfg!(debug_assertions) {
+    "ASUS Laptop Control Dev Boot"
+} else {
+    "ASUS Laptop Control Boot"
+};
 
 fn schtasks(arguments: &[&str]) -> Result<bool, String> {
     Command::new("schtasks.exe")
@@ -119,9 +129,13 @@ fn register(task: &str, xml: &str) -> Result<(), String> {
         &file.to_string_lossy(),
     ]);
     let _ = std::fs::remove_file(&file);
-    created?
-        .then_some(())
-        .ok_or_else(|| String::from("Windows refused to create the startup task"))
+    created?.then_some(()).ok_or_else(|| {
+        t!(
+            "Can't create a start up task. Try running Task Scheduler by hand and manually deleting {task} task if it exists there.",
+            "無法建立開機工作。請自行開啟工作排程器，刪除其中的 {task} 工作。",
+            "无法创建开机任务。请自行打开任务计划程序，删除其中的 {task} 任务。"
+        )
+    })
 }
 
 /// 文件版本；没有版本信息时为 None。
@@ -215,7 +229,13 @@ pub fn set(enabled: bool, administrator: bool) -> Result<bool, SettingError> {
                 }
                 schtasks(&["/Delete", "/F", "/TN", TASK])?
                     .then_some(())
-                    .ok_or_else(|| String::from("Windows refused to delete the startup task"))
+                    .ok_or_else(|| {
+                        t!(
+                            "Can't remove task. Try running Task Scheduler by hand and manually deleting {TASK} task if it exists there.",
+                            "無法移除工作。請自行開啟工作排程器，刪除其中的 {TASK} 工作。",
+                            "无法移除任务。请自行打开任务计划程序，删除其中的 {TASK} 任务。"
+                        )
+                    })
             }
         },
         &mut || {},

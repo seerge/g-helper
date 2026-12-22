@@ -58,18 +58,6 @@ pub struct LaptopAuraConfig {
     pub color2: i32,
 }
 
-impl LaptopAuraConfig {
-    /// 从 `aura_mode`/`aura_speed`/`aura_color`/`aura_color2` 读取，`AppConfig.Get` 缺省 -1。
-    pub fn from_config(get: impl Fn(&str) -> Option<i32>) -> Self {
-        Self {
-            mode: get("aura_mode").unwrap_or(-1),
-            speed: get("aura_speed").unwrap_or(-1),
-            color: get("aura_color").unwrap_or(-1),
-            color2: get("aura_color2").unwrap_or(-1),
-        }
-    }
-}
-
 /// 灯光写入计划：`lighting` 依次 WriteForResponse，任一无应答即停止；
 /// `save` 只在全部应答后发送（SyncFromLaptopAura）或总是发送（ApplySettings）。
 #[derive(Clone, Debug, Eq, PartialEq)]

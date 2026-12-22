@@ -21,16 +21,6 @@ fn round_component(value: f64) -> u8 {
     value.round_ties_even().clamp(0.0, 255.0) as u8
 }
 
-/// Returns the weighted average used by ColorUtils.GetWeightedAverage.
-pub fn weighted_average(first: Rgb, second: Rgb, weight: f64) -> Rgb {
-    let mix = |a: u8, b: u8| round_component(f64::from(a) * (1.0 - weight) + f64::from(b) * weight);
-    Rgb::new(
-        mix(first.r, second.r),
-        mix(first.g, second.g),
-        mix(first.b, second.b),
-    )
-}
-
 /// Returns the integer midpoint used by ColorUtils.GetMidColor.
 pub fn mid_color(first: Rgb, second: Rgb) -> Rgb {
     Rgb::new(
@@ -160,14 +150,6 @@ impl SmoothColor {
         }
     }
 
-    pub const fn with_smooth(smooth: f64) -> Self {
-        Self {
-            target: Rgb::new(0, 0, 0),
-            previous: Rgb::new(0, 0, 0),
-            smooth,
-        }
-    }
-
     pub fn set(&mut self, target: Rgb) {
         self.target = target;
     }
@@ -190,18 +172,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn color_averages_match_source_rounding_and_integer_midpoint() {
-        assert_eq!(
-            weighted_average(Rgb::new(0, 1, 255), Rgb::new(255, 2, 0), 0.5),
-            Rgb::new(128, 2, 128)
-        );
+    fn color_midpoint_rounds_down_like_the_source() {
         assert_eq!(
             mid_color(Rgb::new(0, 1, 255), Rgb::new(255, 2, 0)),
             Rgb::new(127, 1, 127)
-        );
-        assert_eq!(
-            weighted_average(Rgb::new(0, 0, 0), Rgb::new(1, 1, 1), 0.5),
-            Rgb::new(0, 0, 0)
         );
     }
 
@@ -225,13 +199,5 @@ mod tests {
         }
         let gray = Rgb::new(80, 80, 80);
         assert_eq!(up_saturation(gray, 0.2), gray);
-    }
-
-    #[test]
-    fn smooth_color_moves_from_previous_toward_target() {
-        let mut smooth = SmoothColor::with_smooth(0.5);
-        smooth.set(Rgb::new(100, 0, 0));
-        assert_eq!(smooth.sample(), Rgb::new(50, 0, 0));
-        assert_eq!(smooth.sample(), Rgb::new(75, 0, 0));
     }
 }

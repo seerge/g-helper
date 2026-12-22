@@ -10,7 +10,6 @@ use super::{
 };
 
 pub const DEFAULT_COLOR_TEMP: i32 = 50;
-pub const E_READING_PROFILE: &str = "Asus_Monochrome.icm";
 
 pub mod command {
     pub const NONE: i32 = -1;
@@ -42,27 +41,8 @@ pub mod command {
 
 use command::*;
 
-pub const TEMPERATURES: [(i32, &str); 7] = [
-    (0, "Warmest"),
-    (15, "Warmer"),
-    (30, "Warm"),
-    (50, "Neutral"),
-    (70, "Cold"),
-    (85, "Colder"),
-    (100, "Coldest"),
-];
-pub const EYE_CARE_LEVELS: [i32; 5] = [0, 1, 2, 3, 4];
-
 pub fn default_gamut(model: &ModelIdentity) -> i32 {
     if model.is_vivo_zen_pro() { 0 } else { 50 }
-}
-
-pub fn default_visual_mode(model: &ModelIdentity) -> i32 {
-    if model.is_vivo_zen_pro() {
-        VIVO_NORMAL
-    } else {
-        DEFAULT
-    }
 }
 
 pub fn visual_modes(model: &ModelIdentity) -> &'static [(i32, &'static str)] {
@@ -110,21 +90,6 @@ pub fn gamut_modes(model: &ModelIdentity, icm_names: &[&str]) -> Vec<(i32, &'sta
         }
     }
     modes
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum VisualRegistryStatus {
-    MissingKey,
-    MissingValue,
-    Value(i32),
-}
-
-pub fn visual_enabled(status: VisualRegistryStatus) -> bool {
-    match status {
-        VisualRegistryStatus::MissingKey => false,
-        VisualRegistryStatus::MissingValue => true,
-        VisualRegistryStatus::Value(value) => value > 0,
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -260,22 +225,6 @@ pub fn set_gamut(
 
 fn gamut_call(mode: i32) -> SplendidCall {
     SplendidCall::new(GAMUT, Some(0), Some(mode), None)
-}
-
-pub fn init_gamut(
-    mode: Option<i32>,
-    skip_gamut: bool,
-    model: &ModelIdentity,
-) -> Option<GamutSetting> {
-    let mode = mode.filter(|&mode| mode >= 0 && !matches!(mode, 0 | 50))?;
-    set_gamut(Some(mode), skip_gamut, model)
-}
-
-/// A reset only proposes the configuration change. The source suppresses
-/// reentrant SetGamut while refreshing its UI.
-pub fn reset_gamut(saved: Option<i32>, model: &ModelIdentity) -> Option<i32> {
-    let mode = default_gamut(model);
-    (saved != Some(mode)).then_some(mode)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

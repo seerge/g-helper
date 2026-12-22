@@ -11,9 +11,20 @@ use std::time::SystemTime;
 /// 与源码的 `Cleanup` 一样只留最后 2000 行。
 const KEEP: usize = 2000;
 
+/// 设置、日志等文件的位置。所有写入都经过这里：单元测试只写临时文件夹，调试版用自己的文件夹，
+/// 所以开发时不会改到使用者的设置和日志。
 pub fn path(name: &str) -> Option<PathBuf> {
+    if cfg!(test) {
+        let folder = format!("asus-laptop-control-test-{}", std::process::id());
+        return Some(std::env::temp_dir().join(folder).join(name));
+    }
+    let folder = if cfg!(debug_assertions) {
+        "asus-laptop-control-dev"
+    } else {
+        "asus-laptop-control"
+    };
     let root = PathBuf::from(std::env::var_os("APPDATA")?);
-    Some(root.join("asus-laptop-control").join(name))
+    Some(root.join(folder).join(name))
 }
 
 /// 降压生效时留下的记录：CPU 和核显的级数，以及写入时间。写入前先记，死机后才查得到；归零后删除。
@@ -121,8 +132,17 @@ fn report(started: &str, hits: impl Iterator<Item = ScanHit>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{record_steps, report, tail};
+    use super::{path, record_steps, report, tail};
     use asus_acpi::ScanHit;
+
+    #[test]
+    fn tests_never_use_the_users_folder() {
+        let used = path("settings.json").unwrap();
+        assert!(used.starts_with(std::env::temp_dir()), "{used:?}");
+        if let Some(root) = std::env::var_os("APPDATA") {
+            assert!(!used.starts_with(root), "{used:?}");
+        }
+    }
 
     #[test]
     fn undervolt_records_of_older_versions_are_read() {

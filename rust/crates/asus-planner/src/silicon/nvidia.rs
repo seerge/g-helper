@@ -5,9 +5,9 @@
 //! arguments visible in the fixed source are represented here.
 
 pub const STATE_CACHE_MS: i64 = 500;
-pub const TEMPERATURE_WAIT_MS: u64 = 500;
+
 pub const NVML_GPU_INDEX: u32 = 0;
-pub const NVML_GPU_TEMPERATURE_SENSOR: u32 = 0;
+
 pub const MAX_CLOCK_MHZ: i32 = 3000;
 
 pub fn first_laptop_gpu(system_is_laptop: Option<&[bool]>) -> Option<usize> {
@@ -45,13 +45,6 @@ pub fn gpu_state_read(valid: bool, cached: GpuState, last_tick: i64, now: i64) -
     }
 }
 
-pub fn read_gpu_temperature(sensors: Option<&[(bool, i32)]>) -> Option<i32> {
-    sensors?
-        .iter()
-        .find(|&&(is_gpu, _)| is_gpu)
-        .map(|&(_, temp)| temp)
-}
-
 pub fn asleep_refresh_due(last_temp: Option<i32>, last_tick: i32, now: i32, cpu_temp: f32) -> bool {
     let Some(last_temp) = last_temp else {
         return true;
@@ -63,46 +56,6 @@ pub fn asleep_refresh_due(last_temp: Option<i32>, last_tick: i32, now: i32, cpu_
     let position = ((delta - 5.0) / 15.0).clamp(0.0, 1.0);
     let interval = (120_000.0 - position * 115_000.0) as i32;
     now > last_tick.wrapping_add(interval)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TemperaturePlan {
-    pub begin_read: bool,
-    pub wait_ms: Option<u64>,
-    pub cached_celsius: Option<i32>,
-}
-
-pub fn temperature_plan(
-    valid: bool,
-    state: GpuState,
-    task_completed: Option<bool>,
-    last_temp: Option<i32>,
-    last_tick: i32,
-    now: i32,
-    cpu_temp: f32,
-) -> TemperaturePlan {
-    if !valid || state == GpuState::Off {
-        return TemperaturePlan {
-            begin_read: false,
-            wait_ms: None,
-            cached_celsius: None,
-        };
-    }
-    let begin_read = task_completed.unwrap_or(true)
-        && (state == GpuState::Active || asleep_refresh_due(last_temp, last_tick, now, cpu_temp));
-    TemperaturePlan {
-        begin_read,
-        wait_ms: (begin_read || task_completed.is_some()).then_some(TEMPERATURE_WAIT_MS),
-        cached_celsius: last_temp,
-    }
-}
-
-pub fn retain_temperature(
-    cached: (Option<i32>, i32),
-    observed: Option<i32>,
-    tick: i32,
-) -> (Option<i32>, i32) {
-    observed.map_or(cached, |temp| (Some(temp), tick))
 }
 
 pub fn gpu_use(valid: bool, state: GpuState, percent: Option<u32>) -> Option<i32> {
@@ -146,10 +99,6 @@ pub fn gpu_power_read(
         GpuState::Active if now.wrapping_sub(last_tick) < interval => PowerRead::Value(cached),
         GpuState::Active => PowerRead::ReadNvmlThenShutdown,
     }
-}
-
-pub fn nvml_temperature(raw: Option<u32>) -> Option<i32> {
-    raw.map(|value| value as i32)
 }
 
 pub fn nvml_power_w(raw_mw: Option<u32>) -> Option<f32> {
@@ -433,10 +382,6 @@ mod tests {
             gpu_state_read(true, GpuState::Asleep, 0, 500),
             StateRead::Query
         );
-        assert_eq!(
-            read_gpu_temperature(Some(&[(false, 80), (true, 42), (true, 43)])),
-            Some(42)
-        );
         assert!(!asleep_refresh_due(Some(60), 1000, 999999, 55.1));
         assert!(!asleep_refresh_due(Some(60), 1000, 121000, 55.0));
         assert!(asleep_refresh_due(Some(60), 1000, 121001, 55.0));
@@ -444,23 +389,6 @@ mod tests {
         assert!(asleep_refresh_due(Some(60), 1000, 82667, 50.0));
         assert!(!asleep_refresh_due(Some(60), 1000, 6000, 39.0));
         assert!(asleep_refresh_due(Some(60), 1000, 6001, 39.0));
-        assert_eq!(
-            temperature_plan(true, GpuState::Asleep, None, None, 0, 0, 90.),
-            TemperaturePlan {
-                begin_read: true,
-                wait_ms: Some(500),
-                cached_celsius: None,
-            }
-        );
-        assert_eq!(
-            temperature_plan(true, GpuState::Active, Some(false), Some(55), 0, 0, 90.),
-            TemperaturePlan {
-                begin_read: false,
-                wait_ms: Some(500),
-                cached_celsius: Some(55),
-            }
-        );
-        assert_eq!(retain_temperature((Some(55), 11), None, 21), (Some(55), 11));
     }
 
     #[test]

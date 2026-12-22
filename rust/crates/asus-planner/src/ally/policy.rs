@@ -118,20 +118,6 @@ pub fn hotkey_controller_mode(applied: ControllerMode) -> ControllerMode {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BacklightAdjustment {
-    pub delta: i32,
-    pub force: bool,
-}
-
-/// Arguments for the shared InputDispatcher.SetBacklight path.
-pub const fn toggle_backlight() -> BacklightAdjustment {
-    BacklightAdjustment {
-        delta: 4,
-        force: true,
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AllyState {
     requested_mode: ControllerMode,
@@ -191,10 +177,6 @@ impl AllyState {
 
     pub fn toggle_mode_hotkey(&mut self) -> [SetModeStep; 5] {
         self.set_mode(hotkey_controller_mode(self.applied_mode), false)
-    }
-
-    pub fn cached_tdp(&self) -> Option<i32> {
-        self.tdp_current
     }
 
     pub fn toggle_auto_tdp(&mut self) -> AutoTdpToggle {

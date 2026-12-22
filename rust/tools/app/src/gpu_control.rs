@@ -25,8 +25,8 @@ pub struct GpuControl {
     reader: OnceLock<Sender<()>>,
     /// `GPUModeControl.suspended`。
     pub suspended: AtomicBool,
-    /// 找到显卡之后写一次当前模式的频率（`SetGPUClocks`）。
-    clocks_due: AtomicBool,
+    /// 读取线程找过一次显卡，不管找到没有。
+    looked: OnceLock<()>,
 }
 
 impl Control {
@@ -36,7 +36,7 @@ impl Control {
 
     /// `AppConfig.NoGpu`。
     pub fn no_gpu(&self) -> bool {
-        asus_planner::gpu::no_gpu(&self.model, self.is("no_gpu"))
+        self.is("no_gpu") || self.model.no_gpu()
     }
 
     /// 有可用的独显，不分厂商。
@@ -55,9 +55,12 @@ impl Control {
         if amd.is_some_and(|name| name.contains("6850M")) && !self.is("xgm_special") {
             self.set_option("xgm_special", 1);
         }
-        if self.gpu_found() && self.gpu.clocks_due.swap(false, Ordering::AcqRel) {
-            self.write_mode_clocks();
-        }
+        let _ = self.gpu.looked.set(());
+    }
+
+    /// 源码先找显卡再做别的；这里由读取线程找，启动时要用到结果的先等它找过一次。
+    pub(crate) fn wait_for_gpu(&self) {
+        self.gpu.looked.wait();
     }
 
     /// `DisposeGpuControl`：切到节能之前放开显卡，读取线程做完才返回。
@@ -137,17 +140,8 @@ impl Control {
             .unwrap_or(false)
     }
 
-    /// `SetGPUEco` 结束后不重新套用模式时只写频率；显卡还没找到就等找到再写。
-    pub fn write_clocks_after_eco(&self) {
-        if self.gpu_found() {
-            self.write_mode_clocks();
-        } else if self.gpu_search_wait().is_some() {
-            self.gpu.clocks_due.store(true, Ordering::Release);
-        }
-    }
-
     /// `SetGPUClocks(false)`：没有设置过或不是 NVIDIA 时没有要写的。
-    fn write_mode_clocks(&self) {
+    pub(crate) fn write_mode_clocks(&self) {
         // 等正在套用的模式写完，不与它同时写。
         let _turn = self.applying.lock().unwrap_or_else(PoisonError::into_inner);
         let settings = self.settings();

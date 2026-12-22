@@ -6,7 +6,6 @@ members = [
     "crates/asus-model",
     "crates/asus-planner",
     "crates/config-compat",
-    "crates/tracekit",
     "tools/app",
     "tools/probe",
 ]
@@ -38,6 +37,11 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+# 画图和编译界面的库不优化时，测试要多花几倍时间。溢出检查照旧打开。
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
 
 [profile.release]
 codegen-units = 1

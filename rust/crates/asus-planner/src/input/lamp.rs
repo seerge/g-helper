@@ -3,7 +3,7 @@
 
 use super::{
     aura::{Color, weighted_color},
-    hid::{Device, MAIN_AURA_PIDS, matching_devices, padded_feature},
+    hid::padded_feature,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,16 +31,6 @@ impl ReportBase {
             padded_feature(&[self.id(3)], length)?,
         ))
     }
-}
-
-pub fn select_device<'a>(devices: &'a [Device<'a>]) -> Option<(ReportBase, &'a Device<'a>)> {
-    [ReportBase::Standard, ReportBase::Alternate]
-        .into_iter()
-        .find_map(|base| {
-            matching_devices(devices, base.id(4), Some(MAIN_AURA_PIDS))
-                .find(|device| device.feature_ids.contains(&base.id(6)))
-                .map(|device| (base, device))
-        })
 }
 
 pub fn lamp_count(report: &[u8]) -> Option<u16> {

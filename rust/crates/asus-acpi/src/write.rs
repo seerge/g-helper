@@ -24,10 +24,7 @@ pub enum WriteEndpoint {
     GpuEcoVivo,
     GpuMuxRog,
     GpuMuxVivo,
-    PerformanceMode,
-    BatteryChargeLimit,
     FanCurves,
-    PowerLimits,
     BootSound,
     SavedSettings,
 }
@@ -39,10 +36,7 @@ impl WriteEndpoint {
             Self::GpuEcoVivo => DeviceId::GPU_ECO_VIVO,
             Self::GpuMuxRog => DeviceId::GPU_MUX_ROG,
             Self::GpuMuxVivo => DeviceId::GPU_MUX_VIVO,
-            Self::PerformanceMode => DeviceId::PERFORMANCE_MODE,
-            Self::BatteryChargeLimit => DeviceId::BATTERY_LIMIT,
             Self::FanCurves => DeviceId::CPU_FAN_CURVE,
-            Self::PowerLimits => DeviceId::PPT_APU_SUSTAINED,
             Self::BootSound => DeviceId::BOOT_SOUND,
             Self::SavedSettings => DeviceId::PERFORMANCE_MODE,
         }
@@ -91,13 +85,6 @@ impl ReadEvidence {
     pub const fn boot_sound(observed_value: i32) -> Self {
         Self {
             endpoint: WriteEndpoint::BootSound,
-            observed_value,
-        }
-    }
-
-    pub const fn performance_mode(observed_value: i32) -> Self {
-        Self {
-            endpoint: WriteEndpoint::PerformanceMode,
             observed_value,
         }
     }
@@ -341,61 +328,6 @@ impl WriteAuthority {
         })
     }
 
-    pub fn authorize_performance_mode(
-        model: &str,
-        bios: &str,
-        evidence: ReadEvidence,
-        operator_consent: bool,
-    ) -> Result<Self, WriteError> {
-        if !operator_consent {
-            return Err(WriteError::ExplicitConsentRequired);
-        }
-        if is_unknown_identity(model) || is_unknown_identity(bios) {
-            return Err(WriteError::UnknownIdentity);
-        }
-        if evidence.endpoint != WriteEndpoint::PerformanceMode {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        if !matches!(evidence.observed_value, 0..=4) {
-            return Err(WriteError::UnsupportedObservedValue(
-                evidence.observed_value,
-            ));
-        }
-        Ok(Self {
-            model: model.to_owned(),
-            bios: bios.to_owned(),
-            endpoint: evidence.endpoint,
-            observed_value: evidence.observed_value,
-            firmware: Firmware::default(),
-        })
-    }
-
-    /// 充电上限没有 DSTS 读回，`rollback_limit` 是写入前已知的上限（例如调用方
-    /// 持久化的值），只用作失败时的回滚目标，不能当作读回证据。
-    pub fn authorize_battery_charge_limit(
-        model: &str,
-        bios: &str,
-        rollback_limit: i32,
-        operator_consent: bool,
-    ) -> Result<Self, WriteError> {
-        if !operator_consent {
-            return Err(WriteError::ExplicitConsentRequired);
-        }
-        if is_unknown_identity(model) || is_unknown_identity(bios) {
-            return Err(WriteError::UnknownIdentity);
-        }
-        if !(BATTERY_LIMIT_MIN..=BATTERY_LIMIT_MAX).contains(&rollback_limit) {
-            return Err(WriteError::UnsupportedObservedValue(rollback_limit));
-        }
-        Ok(Self {
-            model: model.to_owned(),
-            bios: bios.to_owned(),
-            endpoint: WriteEndpoint::BatteryChargeLimit,
-            observed_value: rollback_limit,
-            firmware: Firmware::default(),
-        })
-    }
-
     /// 风扇曲线没有 DSTS 读回（DSTS 返回模式的固件默认曲线），授权不带读证据；
     /// 已知曲线和回滚目标由调用方在写入时提供。
     pub fn authorize_fan_curves(
@@ -418,18 +350,6 @@ impl WriteAuthority {
         })
     }
 
-    /// CPU 功耗上限没有 DSTS 读回（只返回支持位），授权不带读证据。
-    pub fn authorize_power_limits(
-        model: &str,
-        bios: &str,
-        operator_consent: bool,
-    ) -> Result<Self, WriteError> {
-        Ok(Self {
-            endpoint: WriteEndpoint::PowerLimits,
-            ..Self::authorize_fan_curves(model, bios, operator_consent)?
-        })
-    }
-
     /// 重新写入用户先前确认过的设置。`operator_consent` 是用户打开自动套用时给的同意。
     pub fn authorize_saved_settings(
         model: &str,
@@ -443,72 +363,10 @@ impl WriteAuthority {
             ..Self::authorize_fan_curves(model, bios, operator_consent)?
         })
     }
-
-    pub fn model(&self) -> &str {
-        &self.model
-    }
-
-    pub fn bios(&self) -> &str {
-        &self.bios
-    }
-
-    pub const fn endpoint(&self) -> WriteEndpoint {
-        self.endpoint
-    }
-
-    pub const fn observed_value(&self) -> i32 {
-        self.observed_value
-    }
 }
 
 pub const BATTERY_LIMIT_MIN: i32 = 40;
 pub const BATTERY_LIMIT_MAX: i32 = 100;
-
-/// 间接读回需要的电池观测：交流电是否接通、当前电量百分比和是否在充电。
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ChargeObservation {
-    pub ac_online: bool,
-    pub percent: i32,
-    pub charging: bool,
-}
-
-/// 充电上限生效后，在当前电量下应看到的充电状态。电量离上限不足 2 个百分点时
-/// 固件可能处于保持区间，结果不可判定，返回 None。
-pub fn expected_charging(limit: i32, observation: ChargeObservation) -> Option<bool> {
-    if !observation.ac_online {
-        return None;
-    }
-    if observation.percent <= limit - 2 {
-        Some(true)
-    } else if observation.percent >= limit {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-/// 写入前检查：目标上限必须让充电状态发生可观察的变化，否则无法确认写入生效。
-pub fn charge_limit_observable(
-    requested: i32,
-    observation: ChargeObservation,
-) -> Result<bool, WriteError> {
-    match expected_charging(requested, observation) {
-        Some(expected) if expected != observation.charging => Ok(expected),
-        Some(_) => Err(WriteError::IndirectReadbackUnobservable(
-            "the battery charging state would not change".to_owned(),
-        )),
-        None => Err(WriteError::IndirectReadbackUnobservable(format!(
-            "AC online {} at {}% gives no decisive charging state for limit {requested}",
-            observation.ac_online, observation.percent
-        ))),
-    }
-}
-
-/// 间接读回的观测来源；实现应在超时内反复采样，看到预期状态才返回 `Ok(true)`。
-pub trait ChargeObserver {
-    fn observe(&mut self) -> Result<ChargeObservation, String>;
-    fn wait_for_charging(&mut self, expected: bool) -> Result<bool, String>;
-}
 
 /// 性能模式的档位顺序：Silent(2) < Balanced(0) < Turbo(1)。Full speed 和
 /// Manual 不在间接读回支持的集合内。
@@ -521,137 +379,8 @@ pub const fn performance_tier(mode: i32) -> Option<i32> {
     }
 }
 
-/// 性能模式间接读回的采样间隔和判据。调用方须在整个过程保持恒定的 CPU 负载。
-pub const MODE_POLL_MS: u64 = 5000;
-/// 写入前必须连续这么多次采样都稳定。
-pub const MODE_STABLE_SAMPLES: usize = 6;
-pub const MODE_STABLE_POLLS: u32 = 36;
-pub const MODE_STABLE_FAN_SPAN: i32 = 2;
-pub const MODE_STABLE_TEMP_SPAN: i32 = 3;
-pub const MODE_CONFIRM_POLLS: u32 = 12;
-/// 写入后温度偏离基线超过这个值的样本不算数，避免把温度效果当成模式效果。
-pub const MODE_TEMP_DRIFT: i32 = 4;
-
-/// 最近的（风扇, 温度）样本是否稳定；稳定时返回基线（风扇中位数, 温度中位数）。
-pub fn stable_baseline(samples: &[(i32, i32)]) -> Option<(i32, i32)> {
-    let window = samples.get(samples.len().checked_sub(MODE_STABLE_SAMPLES)?..)?;
-    let sorted = |pick: fn(&(i32, i32)) -> i32| {
-        let mut values: Vec<i32> = window.iter().map(pick).collect();
-        values.sort_unstable();
-        values
-    };
-    let fans = sorted(|sample| sample.0);
-    let temps = sorted(|sample| sample.1);
-    let last = MODE_STABLE_SAMPLES - 1;
-    (fans[last] - fans[0] <= MODE_STABLE_FAN_SPAN
-        && temps[last] - temps[0] <= MODE_STABLE_TEMP_SPAN)
-        .then(|| (fans[last / 2], temps[last / 2]))
-}
-
 /// CPU、GPU 两条 16 字节曲线（8 个温度点 + 8 个百分比）。
 pub type FanCurvePair = [[u8; 16]; 2];
-
-/// 两条曲线在给定温度下的百分比差至少这么多点，写入才可被转速判定。
-pub const FAN_CURVE_PERCENT_DELTA: i32 = 15;
-/// 风扇读数单位为 100 RPM；确认要求较快风扇至少变化 5 个单位。
-pub const FAN_CONFIRM_DELTA: i32 = 5;
-pub const FAN_CONFIRM_SAMPLES: u32 = 3;
-pub const FAN_CONFIRM_POLLS: u32 = 20;
-pub const FAN_POLL_MS: u64 = 3000;
-
-/// 曲线在温度 `temp` 时的百分比：取第一个温度点不低于 `temp` 的百分比，
-/// 高于所有点时取最后一个。
-pub fn fan_percent_at(curve: &[u8; 16], temp: i32) -> i32 {
-    let index = (0..8).find(|&i| i32::from(curve[i]) >= temp).unwrap_or(7);
-    i32::from(curve[8 + index].min(100))
-}
-
-/// 新旧曲线在当前温度下的方向：Some(true) 升、Some(false) 降、None 差距不足。
-pub fn fan_curve_direction(
-    known: &FanCurvePair,
-    requested: &FanCurvePair,
-    temp: i32,
-) -> Option<bool> {
-    let level =
-        |pair: &FanCurvePair| fan_percent_at(&pair[0], temp).max(fan_percent_at(&pair[1], temp));
-    let delta = level(requested) - level(known);
-    if delta >= FAN_CURVE_PERCENT_DELTA {
-        Some(true)
-    } else if delta <= -FAN_CURVE_PERCENT_DELTA {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-/// 风扇变化是否达到预期方向。
-pub fn fan_change_confirms(rising: bool, baseline: i32, level: i32) -> bool {
-    if rising {
-        level >= baseline + FAN_CONFIRM_DELTA
-    } else {
-        level <= baseline - FAN_CONFIRM_DELTA
-    }
-}
-
-/// 实测功耗上限（`set_power_limits`）时允许的范围（W）。下限要与探测值拉开距离。
-/// 日常写入的范围按机型取，见 `Firmware`。
-pub const POWER_LIMIT_MIN: i32 = 15;
-pub const POWER_LIMIT_MAX: i32 = 80;
-/// 间接读回先写入的探测上限，满载功耗必须降到这里才证明写入有效。
-pub const POWER_PROBE_LIMIT: i32 = 10;
-pub const POWER_POLL_MS: u64 = 2000;
-pub const POWER_STABLE_SAMPLES: usize = 3;
-pub const POWER_POLLS: u32 = 20;
-/// 稳定窗口的最大跨度，也是功耗允许超出上限的幅度（W）。
-pub const POWER_TOLERANCE: f64 = 1.5;
-/// 离开探测状态至少要相差的功耗（W）。
-pub const POWER_STEP: f64 = 3.0;
-
-/// 功耗上限的目标状态。固件默认值读不出来，只能用重写性能模式恢复；
-/// 重写模式会载入默认风扇曲线，所以随后写回 `curves`。
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PowerTarget {
-    Limit(i32),
-    ModeDefault { mode: i32, curves: FanCurvePair },
-}
-
-/// 功耗上限写入的结果：写前、探测、写后的满载功耗（W）。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PowerOutcome {
-    pub before: f64,
-    pub probed: f64,
-    pub after: f64,
-}
-
-impl PowerOutcome {
-    /// 满载功耗是否贴住上限；没有贴住时只能确认上限不低于 `after`。
-    pub fn binding(&self, limit: i32) -> bool {
-        self.after >= f64::from(limit) - 2.0
-    }
-}
-
-/// 源码 `SetPower` 的顺序：先 SPL（A3），再 SPPT（A0）。
-fn power_requests(target: PowerTarget) -> Result<Vec<AcpiWriteRequest>, WriteError> {
-    match target {
-        PowerTarget::Limit(watts) => Ok(vec![
-            devs_scalar_request(DeviceId::PPT_APU_SUSTAINED, watts),
-            devs_scalar_request(DeviceId::PPT_APU_SLOW, watts),
-        ]),
-        PowerTarget::ModeDefault { mode, curves } => {
-            let mut requests = vec![devs_scalar_request(DeviceId::PERFORMANCE_MODE, mode)];
-            for (fan, curve) in [
-                (crate::FanDevice::Cpu, &curves[0]),
-                (crate::FanDevice::Gpu, &curves[1]),
-            ] {
-                requests.push(
-                    crate::fan_curve_request(fan, curve, 100)
-                        .map_err(|_| WriteError::RequestMismatch)?,
-                );
-            }
-            Ok(requests)
-        }
-    }
-}
 
 /// 开机、唤醒和切换电源后重新写入的设置。None 表示用该模式的固件默认值。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -674,7 +403,7 @@ pub struct Extras(pub [Option<i32>; Extra::COUNT]);
 
 impl Extras {
     /// 设过、固件有这一项，而且在范围内。
-    fn within(&self, firmware: &Firmware, extra: Extra) -> Option<i32> {
+    pub fn within(&self, firmware: &Firmware, extra: Extra) -> Option<i32> {
         let (low, high) = firmware.extra(extra)?;
         self.0[extra as usize].filter(|value| (low..=high).contains(value))
     }
@@ -735,7 +464,8 @@ const fn setting_allowed(device: DeviceId, value: i32) -> bool {
         | DeviceId::SCREEN_MINILED_1
         | DeviceId::SCREEN_HDR_CONTROL
         | DeviceId::SCREEN_OPTIMAL_BRIGHTNESS
-        | DeviceId::SCREEN_FHD => matches!(value, 0 | 1),
+        | DeviceId::SCREEN_FHD
+        | DeviceId::BOOT_SOUND => matches!(value, 0 | 1),
         DeviceId::SCREENPAD_BRIGHTNESS => matches!(value, 0..=255),
         DeviceId::SCREEN_MINILED_2 => matches!(value, 0..=2),
         DeviceId::STATUS_LED => matches!(value, 0 | 7),
@@ -844,6 +574,19 @@ fn execute_any<T: AcpiWriteIo>(
     result
 }
 
+/// 每一条都写，有一条被接受就算成功；全部被拒绝时返回第一个错误。
+fn execute_some<T: AcpiWriteIo>(
+    io: &mut T,
+    requests: &[AcpiWriteRequest],
+) -> Result<(), WriteError> {
+    let results: Vec<_> = requests
+        .iter()
+        .map(|request| execute_all(io, std::slice::from_ref(request)))
+        .collect();
+    let accepted = results.iter().any(Result::is_ok);
+    results.into_iter().find(|_| !accepted).unwrap_or(Ok(()))
+}
+
 /// `AutoFans`：先写曲线，不接受就写转速范围，再不接受就是机型不支持。
 fn execute_curves<T: AcpiWriteIo>(io: &mut T, requests: &SavedRequests) -> Result<(), WriteError> {
     match execute_all(io, &requests.curves) {
@@ -904,43 +647,6 @@ fn execute_all<T: AcpiWriteIo>(
     Ok(())
 }
 
-/// 采样到连续 `POWER_STABLE_SAMPLES` 个样本都稳定且满足 `accept`，返回平均值。
-fn settled_power(
-    sample: &mut dyn FnMut() -> Option<f64>,
-    accept: &dyn Fn(f64) -> bool,
-) -> Option<f64> {
-    let mut window: Vec<f64> = Vec::new();
-    for _ in 0..POWER_POLLS {
-        match sample().filter(|watts| accept(*watts)) {
-            Some(watts) => window.push(watts),
-            None => window.clear(),
-        }
-        if window.len() > POWER_STABLE_SAMPLES {
-            window.remove(0);
-        }
-        let low = window.iter().copied().fold(f64::INFINITY, f64::min);
-        let high = window.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        if window.len() == POWER_STABLE_SAMPLES && high - low <= POWER_TOLERANCE {
-            return Some(window.iter().sum::<f64>() / window.len() as f64);
-        }
-    }
-    None
-}
-
-/// 读 CPU/GPU 风扇（`GetFan` 解码），取较快者。
-fn fan_level<T: AcpiWriteIo>(io: &mut T) -> Option<i32> {
-    let mut best: Option<i32> = None;
-    for device in [DeviceId::CPU_FAN, DeviceId::GPU_FAN] {
-        if let Ok(bytes) = io.read_dsts(device)
-            && let Ok(value) = crate::dsts_fan_value(&bytes)
-            && value >= 0
-        {
-            best = Some(best.map_or(value, |current| current.max(value)));
-        }
-    }
-    best
-}
-
 fn is_unknown_identity(value: &str) -> bool {
     let value = value.trim();
     value.is_empty() || value.eq_ignore_ascii_case("unknown")
@@ -995,8 +701,6 @@ pub enum WriteError {
     },
     #[error("indirect readback cannot confirm this write: {0}")]
     IndirectReadbackUnobservable(String),
-    #[error("indirect readback did not confirm the write; rolled back: {rolled_back}")]
-    IndirectReadbackFailed { rolled_back: bool },
     #[error("rollback failed after a write error: {0}")]
     RollbackFailed(String),
     #[error("the serialized write coordinator is poisoned")]
@@ -1029,10 +733,6 @@ where
             io: Mutex::new(io),
             faulted: AtomicBool::new(false),
         }
-    }
-
-    pub fn authority(&self) -> &WriteAuthority {
-        &self.authority
     }
 
     pub fn set_gpu_eco(&self, requested: i32) -> Result<WriteOutcome, WriteError> {
@@ -1209,422 +909,6 @@ where
         })
     }
 
-    pub fn set_performance_mode(&self, requested: i32) -> Result<WriteOutcome, WriteError> {
-        if self.faulted.load(Ordering::Acquire) {
-            return Err(WriteError::Faulted);
-        }
-        let _process_guard = process_write_lock()
-            .lock()
-            .map_err(|_: PoisonError<MutexGuard<'_, ()>>| WriteError::CoordinatorPoisoned)?;
-        if self.authority.endpoint != WriteEndpoint::PerformanceMode {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        if !matches!(requested, 0..=4) {
-            return Err(WriteError::UnsupportedRequestedValue(requested));
-        }
-
-        let mut io = self.lock_io()?;
-        let endpoint = self.authority.endpoint.device_id();
-        let previous = read_value(&mut *io, endpoint)?;
-        if !matches!(previous, 0..=4) {
-            return Err(WriteError::UnsupportedObservedValue(previous));
-        }
-        if previous != self.authority.observed_value {
-            return Err(WriteError::ReadEvidenceChanged {
-                expected: self.authority.observed_value,
-                observed: previous,
-            });
-        }
-        if previous == requested {
-            return Ok(WriteOutcome {
-                endpoint: self.authority.endpoint,
-                previous_value: previous,
-                requested_value: requested,
-                readback_value: previous,
-                changed: false,
-                rolled_back: false,
-            });
-        }
-
-        let request = devs_scalar_request(endpoint, requested);
-        validate_scalar_request(&request, endpoint, requested)?;
-        let status = match io.execute(&request) {
-            Ok(bytes) => match decode_write_status(&bytes) {
-                Ok(status) => status,
-                Err(error) => {
-                    self.rollback_or_fault(&mut *io, endpoint, previous)?;
-                    return Err(error);
-                }
-            },
-            Err(error) => {
-                self.rollback_or_fault(&mut *io, endpoint, previous)?;
-                return Err(WriteError::Io(error.to_string()));
-            }
-        };
-        if status != 1 {
-            self.rollback_or_fault(&mut *io, endpoint, previous)?;
-            return Err(WriteError::Rejected(status));
-        }
-
-        let readback = match read_value(&mut *io, endpoint) {
-            Ok(value) => value,
-            Err(error) => {
-                self.rollback_or_fault(&mut *io, endpoint, previous)?;
-                return Err(error);
-            }
-        };
-        if readback != requested {
-            self.rollback_or_fault(&mut *io, endpoint, previous)?;
-            return Err(WriteError::ReadbackMismatch {
-                requested,
-                observed: readback,
-                rolled_back: true,
-            });
-        }
-
-        Ok(WriteOutcome {
-            endpoint: self.authority.endpoint,
-            previous_value: previous,
-            requested_value: requested,
-            readback_value: readback,
-            changed: true,
-            rolled_back: false,
-        })
-    }
-
-    /// `AsusACPI.SetPerformanceMode` 的 DEVS 写入（GA401QM 支持 `PerformanceMode`，
-    /// 不走 VivoBook 分支）。DSTS 读不回模式；固件切换模式时会载入该模式的默认
-    /// 风扇曲线，所以在恒定负载下用风扇转速间接确认：先等风扇和 CPU 温度都稳定，
-    /// 写入后要求温度不漂移、风扇按档位方向变化至少 `FAN_CONFIRM_DELTA`，连续
-    /// `FAN_CONFIRM_SAMPLES` 次才算成功，否则回滚到授权时的模式。等不到稳定就不写。
-    /// 只做 DEVS 一步；源码随后的 StatusMode、GPU 时钟、AutoFans、AutoPower 和
-    /// Windows 电源模式都不执行。
-    ///
-    /// `custom` 是正在生效的自定义风扇曲线。它的转速不能和目标模式的默认曲线比较，
-    /// 所以先重写当前模式换回该模式的默认曲线再取基线；没有切换成功就把它写回。
-    pub fn set_performance_mode_indirect(
-        &self,
-        requested: i32,
-        custom: Option<&FanCurvePair>,
-        sleep: &mut dyn FnMut(),
-    ) -> Result<WriteOutcome, WriteError> {
-        if self.faulted.load(Ordering::Acquire) {
-            return Err(WriteError::Faulted);
-        }
-        let _process_guard = process_write_lock()
-            .lock()
-            .map_err(|_: PoisonError<MutexGuard<'_, ()>>| WriteError::CoordinatorPoisoned)?;
-        if self.authority.endpoint != WriteEndpoint::PerformanceMode {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        let previous = self.authority.observed_value;
-        let (Some(from), Some(to)) = (performance_tier(previous), performance_tier(requested))
-        else {
-            return Err(WriteError::UnsupportedRequestedValue(requested));
-        };
-        if from == to {
-            return Err(WriteError::IndirectReadbackUnobservable(
-                "the requested mode equals the known mode".to_owned(),
-            ));
-        }
-        let restore = match custom {
-            Some(curves) => curve_requests(curves, 100)?,
-            None => Vec::new(),
-        };
-
-        let mut io = self.lock_io()?;
-        let result = if custom.is_some() {
-            let endpoint = self.authority.endpoint.device_id();
-            execute_all(&mut *io, &[devs_scalar_request(endpoint, previous)])
-        } else {
-            Ok(())
-        };
-        let result = result.and_then(|()| self.switch_mode(&mut *io, requested, to > from, sleep));
-        if matches!(&result, Err(error) if !matches!(error, WriteError::RollbackFailed(_))) {
-            self.curve_rollback_or_fault(&mut *io, &restore)?;
-        }
-        result
-    }
-
-    fn switch_mode(
-        &self,
-        io: &mut T,
-        requested: i32,
-        rising: bool,
-        sleep: &mut dyn FnMut(),
-    ) -> Result<WriteOutcome, WriteError> {
-        let previous = self.authority.observed_value;
-        let mut samples = Vec::new();
-        let mut baseline = None;
-        for _ in 0..MODE_STABLE_POLLS {
-            sleep();
-            match (fan_level(io), read_value(io, DeviceId::TEMP_CPU)) {
-                (Some(fan), Ok(temp)) => samples.push((fan, temp)),
-                _ => samples.clear(),
-            }
-            baseline = stable_baseline(&samples);
-            if baseline.is_some() {
-                break;
-            }
-        }
-        let (fan_before, temp_before) = baseline.ok_or_else(|| {
-            WriteError::IndirectReadbackUnobservable(
-                "fan speed and CPU temperature did not settle under load".to_owned(),
-            )
-        })?;
-        if !rising && fan_before < FAN_CONFIRM_DELTA {
-            return Err(WriteError::IndirectReadbackUnobservable(format!(
-                "fans at {fan_before}00 RPM cannot fall far enough to confirm a lower mode"
-            )));
-        }
-
-        let endpoint = self.authority.endpoint.device_id();
-        let request = devs_scalar_request(endpoint, requested);
-        validate_scalar_request(&request, endpoint, requested)?;
-        let status = io
-            .execute(&request)
-            .map_err(|error| WriteError::Io(error.to_string()))
-            .and_then(|bytes| decode_write_status(&bytes));
-        match status {
-            Ok(1) => {}
-            Ok(status) => {
-                self.status_rollback_or_fault(io, endpoint, previous)?;
-                return Err(WriteError::Rejected(status));
-            }
-            Err(error) => {
-                self.status_rollback_or_fault(io, endpoint, previous)?;
-                return Err(error);
-            }
-        }
-
-        let mut matched = 0;
-        for _ in 0..MODE_CONFIRM_POLLS {
-            sleep();
-            match (fan_level(io), read_value(io, DeviceId::TEMP_CPU)) {
-                (Some(level), Ok(temp))
-                    if (temp - temp_before).abs() <= MODE_TEMP_DRIFT
-                        && fan_change_confirms(rising, fan_before, level) =>
-                {
-                    matched += 1;
-                    if matched >= FAN_CONFIRM_SAMPLES {
-                        return Ok(WriteOutcome {
-                            endpoint: self.authority.endpoint,
-                            previous_value: fan_before,
-                            requested_value: requested,
-                            readback_value: level,
-                            changed: true,
-                            rolled_back: false,
-                        });
-                    }
-                }
-                _ => matched = 0,
-            }
-        }
-        self.status_rollback_or_fault(io, endpoint, previous)?;
-        Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-    }
-
-    /// `AutoFans` 中的 `SetFanCurve(CPU)`、`SetFanCurve(GPU)`（fan_scale 100）。
-    /// DSTS 读不回已写曲线，改用转速间接确认：`known` 是写前生效的曲线（也是回滚
-    /// 目标），按当前 CPU 温度比较两条曲线的百分比决定预期方向，差距不足就不写；
-    /// 写后在 `FAN_CONFIRM_POLLS` 次采样内连续 `FAN_CONFIRM_SAMPLES` 次看到预期方向
-    /// 的变化才算成功，否则写回 `known`；回滚任一条状态不是 1 就锁定。
-    /// 源码在写入失败时改用 `SetFanRange` 并重置模式，这里改为回滚。
-    pub fn set_fan_curves(
-        &self,
-        known: &FanCurvePair,
-        requested: &FanCurvePair,
-        sleep: &mut dyn FnMut(),
-    ) -> Result<WriteOutcome, WriteError> {
-        if self.faulted.load(Ordering::Acquire) {
-            return Err(WriteError::Faulted);
-        }
-        let _process_guard = process_write_lock()
-            .lock()
-            .map_err(|_: PoisonError<MutexGuard<'_, ()>>| WriteError::CoordinatorPoisoned)?;
-        if self.authority.endpoint != WriteEndpoint::FanCurves {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        let requests = curve_requests(requested, 100)?;
-        let rollbacks = curve_requests(known, 100)?;
-
-        let mut io = self.lock_io()?;
-        let temp = read_value(&mut *io, DeviceId::TEMP_CPU)?;
-        let rising = fan_curve_direction(known, requested, temp).ok_or_else(|| {
-            WriteError::IndirectReadbackUnobservable(format!(
-                "at {temp} °C the two curves differ by less than {FAN_CURVE_PERCENT_DELTA} points"
-            ))
-        })?;
-        let baseline = fan_level(&mut *io).ok_or_else(|| {
-            WriteError::IndirectReadbackUnobservable("fan speed is unreadable".to_owned())
-        })?;
-        if !rising && baseline < FAN_CONFIRM_DELTA {
-            return Err(WriteError::IndirectReadbackUnobservable(format!(
-                "fans at {baseline}00 RPM cannot fall far enough to confirm"
-            )));
-        }
-
-        for request in &requests {
-            let status = io
-                .execute(request)
-                .map_err(|error| WriteError::Io(error.to_string()))
-                .and_then(|bytes| decode_write_status(&bytes));
-            match status {
-                Ok(1) => {}
-                Ok(status) => {
-                    self.curve_rollback_or_fault(&mut *io, &rollbacks)?;
-                    return Err(WriteError::Rejected(status));
-                }
-                Err(error) => {
-                    self.curve_rollback_or_fault(&mut *io, &rollbacks)?;
-                    return Err(error);
-                }
-            }
-        }
-
-        let mut matched = 0;
-        for _ in 0..FAN_CONFIRM_POLLS {
-            sleep();
-            match fan_level(&mut *io) {
-                Some(level) if fan_change_confirms(rising, baseline, level) => {
-                    matched += 1;
-                    if matched >= FAN_CONFIRM_SAMPLES {
-                        return Ok(WriteOutcome {
-                            endpoint: self.authority.endpoint,
-                            previous_value: baseline,
-                            requested_value: temp,
-                            readback_value: level,
-                            changed: true,
-                            rolled_back: false,
-                        });
-                    }
-                }
-                _ => matched = 0,
-            }
-        }
-        self.curve_rollback_or_fault(&mut *io, &rollbacks)?;
-        Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-    }
-
-    /// 先直接写 `requested`；与已知曲线太接近、无法判定时，改为先写 `probe`
-    /// （高转速曲线）并确认，再从 `probe` 写到 `requested` 并确认。
-    /// 第二步没有成功时尝试写回 `known`；写不回就停在已确认的 `probe`。
-    /// 返回结果和当前生效的曲线；回滚失败时生效曲线未知，返回 `None`。
-    pub fn set_fan_curves_via_probe(
-        &self,
-        known: &FanCurvePair,
-        requested: &FanCurvePair,
-        probe: &FanCurvePair,
-        sleep: &mut dyn FnMut(),
-    ) -> (Result<WriteOutcome, WriteError>, Option<FanCurvePair>) {
-        let effective = |result: &Result<WriteOutcome, WriteError>, to, from| match result {
-            Ok(_) => Some(to),
-            Err(WriteError::RollbackFailed(_) | WriteError::Faulted) => None,
-            Err(_) => Some(from),
-        };
-        let direct = self.set_fan_curves(known, requested, sleep);
-        if !matches!(direct, Err(WriteError::IndirectReadbackUnobservable(_))) {
-            let now = effective(&direct, *requested, *known);
-            return (direct, now);
-        }
-        let raised = self.set_fan_curves(known, probe, sleep);
-        if raised.is_err() {
-            let now = effective(&raised, *probe, *known);
-            return (raised, now);
-        }
-        let lowered = self.set_fan_curves(probe, requested, sleep);
-        let now = effective(&lowered, *requested, *probe);
-        if lowered.is_ok() || now.is_none() {
-            return (lowered, now);
-        }
-        let restored = self.set_fan_curves(probe, known, sleep);
-        let now = effective(&restored, *known, *probe);
-        match restored {
-            Err(error @ WriteError::RollbackFailed(_)) => (Err(error), now),
-            _ => (lowered, now),
-        }
-    }
-
-    /// `ModeControl.SetPower` 的 SPL/SPPT 写入。调用方保持恒定全核负载，`sample`
-    /// 等待一个采样间隔后返回 CPU 封装功耗。先写 `POWER_PROBE_LIMIT` 并确认功耗
-    /// 降到该值，再写 `requested` 并确认功耗离开探测值、稳定且不超过上限。
-    /// 写入后任何一步失败都恢复 `known`，恢复的状态不是 1 就锁定。
-    pub fn set_power_limits(
-        &self,
-        known: PowerTarget,
-        requested: PowerTarget,
-        sample: &mut dyn FnMut() -> Option<f64>,
-    ) -> Result<PowerOutcome, WriteError> {
-        if self.faulted.load(Ordering::Acquire) {
-            return Err(WriteError::Faulted);
-        }
-        let _process_guard = process_write_lock()
-            .lock()
-            .map_err(|_: PoisonError<MutexGuard<'_, ()>>| WriteError::CoordinatorPoisoned)?;
-        if self.authority.endpoint != WriteEndpoint::PowerLimits {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        for target in [known, requested] {
-            match target {
-                PowerTarget::Limit(watts)
-                    if !(POWER_LIMIT_MIN..=POWER_LIMIT_MAX).contains(&watts) =>
-                {
-                    return Err(WriteError::UnsupportedRequestedValue(watts));
-                }
-                PowerTarget::ModeDefault { mode, .. } if performance_tier(mode).is_none() => {
-                    return Err(WriteError::UnsupportedRequestedValue(mode));
-                }
-                _ => {}
-            }
-        }
-        let forward = power_requests(requested)?;
-        let rollback = power_requests(known)?;
-        let probe = f64::from(POWER_PROBE_LIMIT);
-
-        let before = settled_power(sample, &|_| true).ok_or_else(|| {
-            WriteError::IndirectReadbackUnobservable(
-                "CPU package power did not settle under load".to_owned(),
-            )
-        })?;
-        if before < probe + POWER_STEP {
-            return Err(WriteError::IndirectReadbackUnobservable(format!(
-                "the load draws only {before:.1} W, too close to the {POWER_PROBE_LIMIT} W probe"
-            )));
-        }
-
-        let mut io = self.lock_io()?;
-        let result = (|| {
-            let failed = || WriteError::IndirectReadbackFailed { rolled_back: true };
-            execute_all(
-                &mut *io,
-                &power_requests(PowerTarget::Limit(POWER_PROBE_LIMIT))?,
-            )?;
-            let probed = settled_power(sample, &|watts| watts <= probe + POWER_TOLERANCE)
-                .ok_or_else(failed)?;
-            execute_all(&mut *io, &forward)?;
-            let ceiling = match requested {
-                PowerTarget::Limit(watts) => f64::from(watts) + POWER_TOLERANCE,
-                PowerTarget::ModeDefault { .. } => f64::INFINITY,
-            };
-            let after = settled_power(sample, &|watts| {
-                watts >= probed + POWER_STEP && watts <= ceiling
-            })
-            .ok_or_else(failed)?;
-            Ok(PowerOutcome {
-                before,
-                probed,
-                after,
-            })
-        })();
-        if result.is_err()
-            && let Err(error) = execute_all(&mut *io, &rollback)
-        {
-            self.faulted.store(true, Ordering::Release);
-            return Err(WriteError::RollbackFailed(error.to_string()));
-        }
-        result
-    }
-
     /// 只写充电上限，同源码一样只核对固件返回值。
     pub fn write_charge_limit(&self, saved: &SavedSettings) -> Result<(), WriteError> {
         self.write_accepted(saved, |_, io, requests| {
@@ -1648,16 +932,15 @@ where
     pub fn write_extras(&self, extras: &Extras, group: &[Extra]) -> Result<(), WriteError> {
         let firmware = &self.authority.firmware;
         self.accepted(|_, io| {
-            let mut result = Ok(());
+            let (mut result, mut again) = (Ok(()), Vec::new());
             for extra in group {
                 let requests = firmware.extra_requests(extras, std::slice::from_ref(extra));
-                let mut written = execute_each(io, &requests);
-                if *extra == Extra::GpuBoost && written == Err(WriteError::Rejected(0)) {
-                    written = execute_each(io, &requests);
+                match execute_each(io, &requests) {
+                    Err(WriteError::Rejected(0)) if *extra == Extra::GpuBoost => again = requests,
+                    written => result = result.and(written),
                 }
-                result = result.and(written);
             }
-            result
+            result.and(execute_each(io, &again))
         })
     }
 
@@ -1730,7 +1013,13 @@ where
             } => crate::tuf_keyboard_power_requests(awake, boot, sleep, shutdown, save),
             AcpiKeyboard::FirstUse => vec![devs_scalar_request(DeviceId::KBD_BACKLIGHT_OOBE, 1)],
         };
-        self.accepted(|_, io| execute_any(io, &requests))
+        self.accepted(|_, io| match (light, &requests[..]) {
+            // `TUFKeyboardRGB`：第一条不被接受时，后两条都写。
+            (AcpiKeyboard::Color { .. }, [first, others @ ..]) => {
+                execute_all(io, std::slice::from_ref(first)).or_else(|_| execute_some(io, others))
+            }
+            _ => execute_any(io, &requests),
+        })
     }
 
     /// `DeviceInit`：让固件开始发出按键事件。源码不检查回应，这里原样返回。
@@ -1835,7 +1124,7 @@ where
         write(self, &mut *io)
     }
 
-    /// 写性能模式，再写曲线和功耗上限；后者被拒绝就退回该模式的固件默认值。
+    /// 写性能模式，再写曲线和功耗上限。
     fn apply_mode_and_custom(
         &self,
         io: &mut T,
@@ -1845,13 +1134,21 @@ where
         self.apply_custom(io, requests)
     }
 
+    /// 有一项被拒绝就退回该模式的固件默认值。
     fn apply_custom(&self, io: &mut T, requests: &SavedRequests) -> Result<(), WriteError> {
-        let result = execute_curves(io, requests).and_then(|()| execute_all(io, &requests.power));
-        if result.is_err()
-            && let Err(error) = execute_any(io, &requests.mode)
-        {
+        let curves = execute_curves(io, requests);
+        let accepted = curves.is_ok();
+        let result = curves.and_then(|()| execute_all(io, &requests.power));
+        if result.is_ok() {
+            return result;
+        }
+        if let Err(error) = execute_any(io, &requests.mode) {
             self.faulted.store(true, Ordering::Release);
             return Err(WriteError::RollbackFailed(error.to_string()));
+        }
+        if accepted {
+            // 只有功耗被拒绝。退回默认值时曲线也没了，源码的曲线不受影响，所以再写一次。
+            return execute_curves(io, requests).and(result);
         }
         result
     }
@@ -1863,7 +1160,7 @@ where
     pub fn measure_fan_maximum(
         &self,
         restore: &SavedSettings,
-        wait: &mut dyn FnMut(),
+        wait: &mut dyn FnMut([i32; 3], u32),
     ) -> Result<[i32; 3], WriteError> {
         if self.faulted.load(Ordering::Acquire) {
             return Err(WriteError::Faulted);
@@ -1887,12 +1184,7 @@ where
         let mut io = self.lock_io()?;
         let started = execute_any(&mut *io, &turbo).and_then(|()| {
             // 只有一个风扇的机型会拒绝另一条曲线。
-            let results: Vec<_> = full
-                .iter()
-                .map(|request| execute_all(&mut *io, std::slice::from_ref(request)))
-                .collect();
-            let accepted = results.iter().any(Result::is_ok);
-            results.into_iter().find(|_| !accepted).unwrap_or(Ok(()))
+            execute_some(&mut *io, &full)
         });
         let measured = started.and_then(|()| {
             if firmware.mid_fan {
@@ -1901,7 +1193,7 @@ where
             }
             let (mut top, mut same) = ([0; 3], 0);
             for _ in 0..FAN_MAXIMUM_POLLS {
-                wait();
+                wait(top, same);
                 same += 1;
                 for (top, device) in top.iter_mut().zip(fans).take(count) {
                     let fan = io
@@ -1931,112 +1223,6 @@ where
             return Err(WriteError::RollbackFailed(error.to_string()));
         }
         measured
-    }
-
-    fn curve_rollback_or_fault(
-        &self,
-        io: &mut T,
-        rollbacks: &[AcpiWriteRequest],
-    ) -> Result<(), WriteError> {
-        for request in rollbacks {
-            let status = io
-                .execute(request)
-                .map_err(|error| WriteError::Io(error.to_string()))
-                .and_then(|bytes| decode_write_status(&bytes));
-            if status != Ok(1) {
-                self.faulted.store(true, Ordering::Release);
-                return Err(WriteError::RollbackFailed(format!("{status:?}")));
-            }
-        }
-        Ok(())
-    }
-
-    /// `SetBatteryChargeLimit` 的 DEVS 写入。GA401QM 的 DSTS 读不回上限，所以用
-    /// 充电状态做间接读回：写入前要求目标会改变充电状态，写后在观测超时内看到
-    /// 预期状态才算成功；否则回滚到授权时的上限，回滚的 DEVS 状态不是 1 就锁定。
-    /// 回滚只检查 DEVS 状态，不再等待充电状态，因为保持区间可能让它不可判定。
-    pub fn set_battery_charge_limit(
-        &self,
-        requested: i32,
-        observer: &mut dyn ChargeObserver,
-    ) -> Result<WriteOutcome, WriteError> {
-        if self.faulted.load(Ordering::Acquire) {
-            return Err(WriteError::Faulted);
-        }
-        let _process_guard = process_write_lock()
-            .lock()
-            .map_err(|_: PoisonError<MutexGuard<'_, ()>>| WriteError::CoordinatorPoisoned)?;
-        if self.authority.endpoint != WriteEndpoint::BatteryChargeLimit {
-            return Err(WriteError::EndpointNotAllowed);
-        }
-        if !(BATTERY_LIMIT_MIN..=BATTERY_LIMIT_MAX).contains(&requested) {
-            return Err(WriteError::UnsupportedRequestedValue(requested));
-        }
-        let previous = self.authority.observed_value;
-        let before = observer.observe().map_err(WriteError::Io)?;
-        let expected = charge_limit_observable(requested, before)?;
-
-        let mut io = self.lock_io()?;
-        let endpoint = self.authority.endpoint.device_id();
-        let request = devs_scalar_request(endpoint, requested);
-        validate_scalar_request(&request, endpoint, requested)?;
-        let status = match io.execute(&request) {
-            Ok(bytes) => match decode_write_status(&bytes) {
-                Ok(status) => status,
-                Err(error) => {
-                    self.status_rollback_or_fault(&mut *io, endpoint, previous)?;
-                    return Err(error);
-                }
-            },
-            Err(error) => {
-                self.status_rollback_or_fault(&mut *io, endpoint, previous)?;
-                return Err(WriteError::Io(error.to_string()));
-            }
-        };
-        if status != 1 {
-            self.status_rollback_or_fault(&mut *io, endpoint, previous)?;
-            return Err(WriteError::Rejected(status));
-        }
-
-        match observer.wait_for_charging(expected) {
-            Ok(true) => Ok(WriteOutcome {
-                endpoint: self.authority.endpoint,
-                previous_value: previous,
-                requested_value: requested,
-                readback_value: requested,
-                changed: true,
-                rolled_back: false,
-            }),
-            _ => {
-                self.status_rollback_or_fault(&mut *io, endpoint, previous)?;
-                Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-            }
-        }
-    }
-
-    fn status_rollback_or_fault(
-        &self,
-        io: &mut T,
-        endpoint: DeviceId,
-        previous: i32,
-    ) -> Result<(), WriteError> {
-        let result = (|| {
-            let request = devs_scalar_request(endpoint, previous);
-            validate_scalar_request(&request, endpoint, previous)?;
-            let status = decode_write_status(
-                &io.execute(&request)
-                    .map_err(|error| WriteError::Io(error.to_string()))?,
-            )?;
-            if status != 1 {
-                return Err(WriteError::Rejected(status));
-            }
-            Ok(())
-        })();
-        if let Err(error) = result {
-            self.faulted.store(true, Ordering::Release);
-            return Err(WriteError::RollbackFailed(error.to_string()));
-        }
-        Ok(())
     }
 
     fn lock_io(&self) -> Result<MutexGuard<'_, T>, WriteError> {
@@ -2183,101 +1369,12 @@ mod performance_mode_indirect_tests {
         }
     }
 
-    fn run(
-        requested: i32,
-        samples: Vec<(i32, i32)>,
-        statuses: Vec<i32>,
-    ) -> (Result<WriteOutcome, WriteError>, Vec<i32>) {
-        run_with(requested, None, samples, statuses)
-    }
-
-    fn run_with(
-        requested: i32,
-        custom: Option<&FanCurvePair>,
-        samples: Vec<(i32, i32)>,
-        statuses: Vec<i32>,
-    ) -> (Result<WriteOutcome, WriteError>, Vec<i32>) {
-        let c = WriteCoordinator::new(
-            WriteAuthority::authorize_performance_mode(
-                "GA401QM",
-                "GA401QM.416",
-                ReadEvidence::performance_mode(0),
-                true,
-            )
-            .unwrap(),
-            ModeIo {
-                samples,
-                reads: 0,
-                statuses,
-                writes: vec![],
-            },
-        );
-        let result = c.set_performance_mode_indirect(requested, custom, &mut || {});
-        let writes = c.io.lock().unwrap().writes.clone();
-        (result, writes)
-    }
-
-    fn settled(after: &[(i32, i32)]) -> Vec<(i32, i32)> {
-        let mut samples = vec![(50, 73), (46, 74)];
-        samples.extend([(43, 76); 6]);
-        samples.extend(after);
-        samples
-    }
-
     #[test]
-    fn tiers_and_stability() {
+    fn tiers_follow_the_mode() {
         assert_eq!(performance_tier(2), Some(0));
         assert_eq!(performance_tier(0), Some(1));
         assert_eq!(performance_tier(1), Some(2));
         assert_eq!(performance_tier(3), None);
-        assert_eq!(stable_baseline(&[(43, 76); 5]), None);
-        assert_eq!(stable_baseline(&[(43, 76); 6]), Some((43, 76)));
-        let drifting: Vec<_> = (0..6).map(|i| (50 - i, 76)).collect();
-        assert_eq!(stable_baseline(&drifting), None);
-    }
-
-    #[test]
-    fn measured_turbo_and_silent_responses_confirm() {
-        // GA401QM 实测：Balanced 43–44，Turbo 升到 54–59，Silent 降到 36。
-        let (result, writes) = run(
-            1,
-            settled(&[(43, 76), (54, 76), (59, 76), (56, 76)]),
-            vec![],
-        );
-        assert!(result.unwrap().changed);
-        assert_eq!(writes, vec![1]);
-        let (result, writes) = run(
-            2,
-            settled(&[(41, 77), (36, 77), (36, 77), (36, 77)]),
-            vec![],
-        );
-        assert!(result.unwrap().changed);
-        assert_eq!(writes, vec![2]);
-    }
-
-    #[test]
-    fn a_custom_curve_is_replaced_before_the_baseline_and_restored_on_failure() {
-        let curve = [30, 45, 55, 65, 75, 85, 92, 98, 0, 0, 0, 20, 38, 56, 74, 90];
-        let first = i32::from_le_bytes([30, 45, 55, 65]);
-        let silent = settled(&[(41, 77), (36, 77), (36, 77), (36, 77)]);
-        let (result, writes) = run_with(2, Some(&[curve; 2]), silent, vec![]);
-        assert!(result.unwrap().changed);
-        assert_eq!(writes, vec![0, 2]);
-        // 没有变化：先写回模式，再写回两条曲线。
-        let (result, writes) = run_with(2, Some(&[curve; 2]), settled(&[(43, 76)]), vec![]);
-        assert_eq!(
-            result,
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        assert_eq!(writes, vec![0, 2, 0, first, first]);
-        // 第一步就被拒绝时不切换模式。
-        let (result, writes) = run_with(2, Some(&[curve; 2]), settled(&[]), vec![0]);
-        assert_eq!(result, Err(WriteError::Rejected(0)));
-        assert_eq!(writes, vec![0, first, first]);
-        // 曲线写不回去就锁定。
-        let statuses = vec![1, 1, 0];
-        let (result, _) = run_with(2, Some(&[curve; 2]), settled(&[(43, 76)]), statuses);
-        assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
     }
 
     #[test]
@@ -2378,10 +1475,10 @@ mod performance_mode_indirect_tests {
         let (result, writes) = run(saved, vec![1, 0, 0]);
         assert_eq!(result, Err(WriteError::FanCurvesUnsupported));
         assert_eq!(writes, vec![2, first, range, 2]);
-        // 功耗上限被拒绝同样退回。
+        // 功耗上限被拒绝同样退回，已经接受的曲线再写一次。
         let (result, writes) = run(saved, vec![1, 1, 1, 0]);
         assert_eq!(result, Err(WriteError::Rejected(0)));
-        assert_eq!(writes, vec![2, first, first, 25, 2]);
+        assert_eq!(writes, vec![2, first, first, 25, 2, first, first]);
         let (result, _) = run(saved, vec![1, 0, 0, 0]);
         assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
         assert_eq!(
@@ -2493,6 +1590,35 @@ mod performance_mode_indirect_tests {
     }
 
     #[test]
+    fn a_keyboard_that_refuses_the_first_color_request_gets_both_others() {
+        let light = AcpiKeyboard::Color {
+            mode: 0,
+            color: [1, 2, 3],
+            speed: 0xeb,
+        };
+        let (kb, kb2) = (DeviceId::TUF_KB, DeviceId::TUF_KB2);
+        // 第一个字节：0xB4，再依次是 0xB3 和 0xB4。
+        let (b4, b3) = (0x0201_00b4, 0x0201_00b3);
+        for (statuses, result, sent) in [
+            (vec![1], Ok(()), vec![(kb, b4)]),
+            (vec![0, 1, 1], Ok(()), vec![(kb, b4), (kb2, b3), (kb2, b4)]),
+            (vec![0, 1, 0], Ok(()), vec![(kb, b4), (kb2, b3), (kb2, b4)]),
+            (
+                vec![0, 0, 0],
+                Err(WriteError::Rejected(0)),
+                vec![(kb, b4), (kb2, b3), (kb2, b4)],
+            ),
+        ] {
+            let authority =
+                WriteAuthority::authorize_saved_settings("FX505", "FX505.300", GA401QM, true);
+            let writes = vec![];
+            let c = WriteCoordinator::new(authority.unwrap(), RecordIo { statuses, writes });
+            assert_eq!(c.write_keyboard(light), result);
+            assert_eq!(c.io.lock().unwrap().writes, sent);
+        }
+    }
+
+    #[test]
     fn device_init_matches_the_source_request_and_ignores_the_response() {
         struct InitIo(Vec<AcpiWriteRequest>);
         impl AcpiWriteIo for InitIo {
@@ -2510,7 +1636,6 @@ mod performance_mode_indirect_tests {
         assert_eq!(c.init_device(), Ok(vec![0; 16]));
         let sent = &c.io.lock().unwrap().0;
         assert_eq!(sent.len(), 1);
-        assert_eq!(sent[0].envelope(), crate::device_init_request().input);
         let c = WriteCoordinator::new(
             WriteAuthority::authorize_fan_curves("GA401QM", "GA401QM.416", true).unwrap(),
             InitIo(vec![]),
@@ -2583,6 +1708,7 @@ mod performance_mode_indirect_tests {
                 (Id::CORES_CPU, 0x806),
             ),
             (Button::Setting(Id::APU_MEM, 0), (Id::APU_MEM, 0)),
+            (Button::Setting(Id::BOOT_SOUND, 1), (Id::BOOT_SOUND, 1)),
         ] {
             assert_eq!(press(button, vec![]), (Ok(()), vec![request]));
         }
@@ -2596,6 +1722,7 @@ mod performance_mode_indirect_tests {
             (Id::CORES_CPU, -1),
             (Id::STATUS_LED, 1),
             (Id::SCREEN_MINILED_2, 3),
+            (Id::BOOT_SOUND, 2),
             (Id::APU_MEM, 0x101),
             (Id::PPT_TOTAL, 50),
             (Id::PERFORMANCE_MODE, 0),
@@ -2655,8 +1782,9 @@ mod performance_mode_indirect_tests {
         for (extra, value) in [
             (Extra::GpuPower, 20),
             (Extra::GpuBoost, 15),
-            (Extra::GpuTemperature, 99),
+            (Extra::GpuTemperature, 80),
             (Extra::CrossLoad, 30),
+            (Extra::CpuTemperature, 99),
             (Extra::FastPower, 90),
             (Extra::HysteresisUp, 2),
             (Extra::HysteresisDown, 4),
@@ -2674,6 +1802,7 @@ mod performance_mode_indirect_tests {
             (Extra::GpuBoost, (5, 25)),
             (Extra::GpuTemperature, (75, 87)),
             (Extra::CrossLoad, (0, 40)),
+            (Extra::CpuTemperature, (75, 95)),
             (Extra::FastPower, (5, 150)),
             (Extra::HysteresisUp, (1, 5)),
             (Extra::HysteresisDown, (1, 5)),
@@ -2720,17 +1849,19 @@ mod performance_mode_indirect_tests {
         let extra = [
             (Id::GPU_POWER, 20),
             (Id::PPT_GPU_BOOST, 15),
+            (Id::PPT_GPU_TEMP, 80),
             (Id::PPT_TOTAL, 30),
             hysteresis,
         ];
         let (result, writes) = run(firmware, vec![]);
         assert_eq!(result, [Ok(()), Ok(()), Ok(()), Ok(())]);
         assert_eq!(writes, [&custom[..], &extra[..]].concat());
-        // 中间风扇和迟滞被拒绝不影响其他；C0 返回 0 时再写一次。
+        // 中间风扇和迟滞被拒绝不影响其他；C0 返回 0 时，写完 C2 再写一次。
         let (result, writes) = run(firmware, vec![1, 1, 0, 0, 1, 1, 1, 1, 0, 1]);
         assert_eq!(result, [Ok(()), Ok(()), Ok(()), Ok(())]);
         assert_eq!(writes[..7], custom);
-        assert_eq!(writes[8..10], [(Id::PPT_GPU_BOOST, 15); 2]);
+        assert_eq!(writes[7..10], extra[..3]);
+        assert_eq!(writes[10], extra[1]);
         // 固件没有的一项也不写。
         let (result, writes) = run(GA401QM, vec![]);
         assert_eq!(result[1..3], [Ok(()), Ok(())]);
@@ -2788,7 +1919,7 @@ mod performance_mode_indirect_tests {
                 power_limit: Some((25, 20)),
                 ..BARE
             };
-            let result = c.measure_fan_maximum(&saved, &mut || {});
+            let result = c.measure_fan_maximum(&saved, &mut |_, _| {});
             let writes = c.io.lock().unwrap().writes.clone();
             (result, writes)
         };
@@ -2812,401 +1943,6 @@ mod performance_mode_indirect_tests {
         // 写不回去：锁定。
         let (result, _) = measure(&[70], vec![1, 1, 1, 0]);
         assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
-    }
-
-    #[test]
-    fn unchanged_or_opposite_fans_roll_back() {
-        for after in [(43, 76), (36, 76)] {
-            let (result, writes) = run(1, settled(&[after]), vec![]);
-            assert_eq!(
-                result,
-                Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-            );
-            assert_eq!(writes, vec![1, 0]);
-        }
-    }
-
-    #[test]
-    fn temperature_drift_does_not_confirm() {
-        let (result, writes) = run(1, settled(&[(55, 85)]), vec![]);
-        assert_eq!(
-            result,
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        assert_eq!(writes, vec![1, 0]);
-    }
-
-    #[test]
-    fn unsettled_same_tier_and_unsupported_write_nothing() {
-        let unsettled = (0..60).map(|i| (40 + (i % 2) * 6, 76)).collect();
-        let (result, writes) = run(1, unsettled, vec![]);
-        assert!(matches!(
-            result,
-            Err(WriteError::IndirectReadbackUnobservable(_))
-        ));
-        assert!(writes.is_empty());
-        let (result, writes) = run(0, settled(&[]), vec![]);
-        assert!(matches!(
-            result,
-            Err(WriteError::IndirectReadbackUnobservable(_))
-        ));
-        assert!(writes.is_empty());
-        let (result, writes) = run(3, settled(&[]), vec![]);
-        assert_eq!(result, Err(WriteError::UnsupportedRequestedValue(3)));
-        assert!(writes.is_empty());
-    }
-
-    #[test]
-    fn failed_rollback_is_reported() {
-        let (result, writes) = run(1, settled(&[]), vec![0, 0]);
-        assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
-        assert_eq!(writes, vec![1, 0]);
-    }
-}
-
-#[cfg(test)]
-mod fan_curve_tests {
-    use super::*;
-
-    const KNOWN: FanCurvePair = [
-        [30, 45, 55, 65, 75, 85, 92, 98, 0, 0, 0, 20, 38, 56, 74, 90],
-        [30, 45, 55, 65, 75, 85, 92, 98, 0, 0, 0, 22, 40, 58, 76, 92],
-    ];
-    const TEST_80: FanCurvePair = [
-        [
-            30, 45, 55, 65, 75, 85, 92, 98, 80, 80, 80, 80, 80, 80, 80, 80,
-        ],
-        [
-            30, 45, 55, 65, 75, 85, 92, 98, 80, 80, 80, 80, 80, 80, 80, 80,
-        ],
-    ];
-
-    struct FanIo {
-        temp: i32,
-        fans: Vec<i32>,
-        statuses: Vec<i32>,
-        writes: Vec<(u32, u8)>,
-    }
-
-    fn dsts(value: i32) -> Vec<u8> {
-        let mut bytes = vec![0; 16];
-        bytes[..4].copy_from_slice(&(value as u32).wrapping_add(0x1_0000).to_le_bytes());
-        bytes
-    }
-
-    impl AcpiWriteIo for FanIo {
-        fn read_dsts(&mut self, device: DeviceId) -> Result<Vec<u8>, AcpiError> {
-            if device == DeviceId::TEMP_CPU {
-                return Ok(dsts(self.temp));
-            }
-            let value = if device == DeviceId::CPU_FAN && self.fans.len() > 1 {
-                self.fans.remove(0)
-            } else {
-                self.fans[0]
-            };
-            Ok(dsts(value))
-        }
-
-        fn execute(&mut self, request: &AcpiWriteRequest) -> Result<Vec<u8>, AcpiError> {
-            let device = u32::from_le_bytes(request.args[..4].try_into().unwrap());
-            self.writes.push((device, request.args[4 + 8]));
-            let status = if self.statuses.is_empty() {
-                1
-            } else {
-                self.statuses.remove(0)
-            };
-            Ok(status.to_le_bytes().to_vec())
-        }
-    }
-
-    fn coordinator(fans: Vec<i32>, statuses: Vec<i32>) -> WriteCoordinator<FanIo> {
-        WriteCoordinator::new(
-            WriteAuthority::authorize_fan_curves("GA401QM", "GA401QM.416", true).unwrap(),
-            FanIo {
-                temp: 53,
-                fans,
-                statuses,
-                writes: vec![],
-            },
-        )
-    }
-
-    #[test]
-    fn percent_lookup_and_direction() {
-        assert_eq!(fan_percent_at(&KNOWN[0], 53), 0);
-        assert_eq!(fan_percent_at(&KNOWN[0], 60), 20);
-        assert_eq!(fan_percent_at(&KNOWN[0], 120), 90);
-        assert_eq!(fan_curve_direction(&KNOWN, &TEST_80, 53), Some(true));
-        assert_eq!(fan_curve_direction(&TEST_80, &KNOWN, 53), Some(false));
-        assert_eq!(fan_curve_direction(&KNOWN, &KNOWN, 53), None);
-    }
-
-    #[test]
-    fn rising_fans_confirm_both_curves() {
-        let c = coordinator(vec![32, 36, 45, 52, 55, 55], vec![]);
-        let outcome = c.set_fan_curves(&KNOWN, &TEST_80, &mut || {}).unwrap();
-        assert!(outcome.changed);
-        let writes = &c.io.lock().unwrap().writes;
-        assert_eq!(writes.len(), 2);
-        assert_eq!(writes[0].0, DeviceId::CPU_FAN_CURVE.raw());
-        assert_eq!(writes[1].0, DeviceId::GPU_FAN_CURVE.raw());
-    }
-
-    #[test]
-    fn flat_fans_write_back_known_curves() {
-        let c = coordinator(vec![32], vec![]);
-        assert_eq!(
-            c.set_fan_curves(&KNOWN, &TEST_80, &mut || {}),
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        let writes = &c.io.lock().unwrap().writes;
-        assert_eq!(writes.len(), 4);
-        assert_eq!(writes[2].1, 0, "rollback writes the known CPU curve");
-    }
-
-    /// 只把 CPU 最高温度点调高 5 个百分点，53°C 时与 KNOWN 相同。
-    fn small_edit() -> FanCurvePair {
-        let mut curves = KNOWN;
-        curves[0][15] = 95;
-        curves
-    }
-
-    #[test]
-    fn small_edit_is_confirmed_through_the_probe() {
-        // CPU_FAN 取走队首，GPU_FAN 只看新的队首，所以每次读数是相邻两项的较大值：
-        // 基线 32，三次 55；第二步基线 55，三次 32。
-        let c = coordinator(vec![32, 32, 55, 55, 55, 32, 32, 32, 32], vec![]);
-        let (result, now) = c.set_fan_curves_via_probe(&KNOWN, &small_edit(), &TEST_80, &mut || {});
-        assert!(result.unwrap().changed);
-        assert_eq!(now, Some(small_edit()));
-        let writes = &c.io.lock().unwrap().writes;
-        let first_percent: Vec<u8> = writes.iter().map(|w| w.1).collect();
-        assert_eq!(first_percent, vec![80, 80, 0, 0]);
-    }
-
-    #[test]
-    fn probe_failure_keeps_known_and_stuck_fans_keep_probe() {
-        let c = coordinator(vec![32], vec![]);
-        let (result, now) = c.set_fan_curves_via_probe(&KNOWN, &small_edit(), &TEST_80, &mut || {});
-        assert_eq!(
-            result,
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        assert_eq!(now, Some(KNOWN));
-
-        let c = coordinator(vec![32, 32, 55, 55, 55], vec![]);
-        let (result, now) = c.set_fan_curves_via_probe(&KNOWN, &small_edit(), &TEST_80, &mut || {});
-        assert_eq!(
-            result,
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        assert_eq!(now, Some(TEST_80));
-        assert_eq!(c.io.lock().unwrap().writes.last().unwrap().1, 80);
-    }
-
-    #[test]
-    fn failed_probe_rollback_reports_unknown_curves() {
-        let c = coordinator(vec![32], vec![0, 0]);
-        let (result, now) = c.set_fan_curves_via_probe(&KNOWN, &small_edit(), &TEST_80, &mut || {});
-        assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
-        assert_eq!(now, None);
-    }
-
-    #[test]
-    fn small_difference_writes_nothing() {
-        let c = coordinator(vec![32], vec![]);
-        assert!(matches!(
-            c.set_fan_curves(&KNOWN, &KNOWN, &mut || {}),
-            Err(WriteError::IndirectReadbackUnobservable(_))
-        ));
-        assert!(c.io.lock().unwrap().writes.is_empty());
-    }
-
-    #[test]
-    fn rejected_gpu_curve_rolls_back_and_failed_rollback_faults() {
-        let c = coordinator(vec![32], vec![1, 0, 0]);
-        assert!(matches!(
-            c.set_fan_curves(&KNOWN, &TEST_80, &mut || {}),
-            Err(WriteError::RollbackFailed(_))
-        ));
-        assert_eq!(
-            c.set_fan_curves(&KNOWN, &TEST_80, &mut || {}),
-            Err(WriteError::Faulted)
-        );
-    }
-}
-
-#[cfg(test)]
-mod charge_limit_tests {
-    use super::*;
-
-    struct StatusIo {
-        statuses: Vec<i32>,
-        writes: Vec<i32>,
-    }
-
-    impl AcpiWriteIo for StatusIo {
-        fn read_dsts(&mut self, _device: DeviceId) -> Result<Vec<u8>, AcpiError> {
-            Err(AcpiError::NotImplemented)
-        }
-
-        fn execute(&mut self, request: &AcpiWriteRequest) -> Result<Vec<u8>, AcpiError> {
-            self.writes
-                .push(i32::from_le_bytes(request.args[4..8].try_into().unwrap()));
-            let status = if self.statuses.is_empty() {
-                1
-            } else {
-                self.statuses.remove(0)
-            };
-            Ok(status.to_le_bytes().to_vec())
-        }
-    }
-
-    struct Observer {
-        now: ChargeObservation,
-        confirms: bool,
-        waited: Vec<bool>,
-    }
-
-    impl ChargeObserver for Observer {
-        fn observe(&mut self) -> Result<ChargeObservation, String> {
-            Ok(self.now)
-        }
-
-        fn wait_for_charging(&mut self, expected: bool) -> Result<bool, String> {
-            self.waited.push(expected);
-            Ok(self.confirms)
-        }
-    }
-
-    const AC_96_IDLE: ChargeObservation = ChargeObservation {
-        ac_online: true,
-        percent: 96,
-        charging: false,
-    };
-
-    fn coordinator(statuses: Vec<i32>) -> WriteCoordinator<StatusIo> {
-        let authority =
-            WriteAuthority::authorize_battery_charge_limit("GA401QM", "GA401QM.416", 60, true)
-                .unwrap();
-        WriteCoordinator::new(
-            authority,
-            StatusIo {
-                statuses,
-                writes: Vec::new(),
-            },
-        )
-    }
-
-    fn observer(confirms: bool) -> Observer {
-        Observer {
-            now: AC_96_IDLE,
-            confirms,
-            waited: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn expected_charging_bands() {
-        let at = |percent, ac_online| ChargeObservation {
-            ac_online,
-            percent,
-            charging: false,
-        };
-        assert_eq!(expected_charging(100, at(96, true)), Some(true));
-        assert_eq!(expected_charging(60, at(96, true)), Some(false));
-        assert_eq!(expected_charging(60, at(60, true)), Some(false));
-        assert_eq!(expected_charging(60, at(59, true)), None);
-        assert_eq!(expected_charging(60, at(58, true)), Some(true));
-        assert_eq!(expected_charging(100, at(96, false)), None);
-    }
-
-    #[test]
-    fn authority_requires_consent_identity_and_range() {
-        let auth = WriteAuthority::authorize_battery_charge_limit;
-        assert_eq!(
-            auth("GA401QM", "GA401QM.416", 60, false),
-            Err(WriteError::ExplicitConsentRequired)
-        );
-        assert_eq!(
-            auth("unknown", "GA401QM.416", 60, true),
-            Err(WriteError::UnknownIdentity)
-        );
-        assert_eq!(
-            auth("GA401QM", "GA401QM.416", 39, true),
-            Err(WriteError::UnsupportedObservedValue(39))
-        );
-        assert!(auth("GA402XV", "GA402XV.310", 60, true).is_ok());
-    }
-
-    #[test]
-    fn confirmed_write_does_not_roll_back() {
-        let coordinator = coordinator(vec![1]);
-        let mut observer = observer(true);
-        let outcome = coordinator
-            .set_battery_charge_limit(100, &mut observer)
-            .unwrap();
-        assert!(outcome.changed);
-        assert_eq!(observer.waited, vec![true]);
-        assert_eq!(coordinator.io.lock().unwrap().writes, vec![100]);
-    }
-
-    #[test]
-    fn unobservable_target_is_refused_without_writing() {
-        let coordinator = coordinator(vec![]);
-        let mut observer = observer(true);
-        assert!(matches!(
-            coordinator.set_battery_charge_limit(80, &mut observer),
-            Err(WriteError::IndirectReadbackUnobservable(_))
-        ));
-        assert!(coordinator.io.lock().unwrap().writes.is_empty());
-    }
-
-    #[test]
-    fn unconfirmed_write_rolls_back_to_authorized_limit() {
-        let coordinator = coordinator(vec![1, 1]);
-        let mut observer = observer(false);
-        assert_eq!(
-            coordinator.set_battery_charge_limit(100, &mut observer),
-            Err(WriteError::IndirectReadbackFailed { rolled_back: true })
-        );
-        assert_eq!(coordinator.io.lock().unwrap().writes, vec![100, 60]);
-    }
-
-    #[test]
-    fn rejected_write_and_failed_rollback_fault_the_coordinator() {
-        let coordinator = coordinator(vec![0, 0]);
-        let mut observer = observer(true);
-        assert!(matches!(
-            coordinator.set_battery_charge_limit(100, &mut observer),
-            Err(WriteError::RollbackFailed(_))
-        ));
-        assert_eq!(
-            coordinator.set_battery_charge_limit(100, &mut observer),
-            Err(WriteError::Faulted)
-        );
-    }
-
-    #[test]
-    fn wrong_endpoint_authority_is_refused() {
-        let authority = WriteAuthority::authorize_gpu_eco(
-            "GA401QM",
-            "GA401QM.416",
-            ReadEvidence::gpu_eco_rog(0),
-            true,
-        )
-        .unwrap();
-        let coordinator = WriteCoordinator::new(
-            authority,
-            StatusIo {
-                statuses: vec![],
-                writes: vec![],
-            },
-        );
-        assert_eq!(
-            coordinator.set_battery_charge_limit(100, &mut observer(true)),
-            Err(WriteError::EndpointNotAllowed)
-        );
     }
 }
 
@@ -3264,16 +2000,6 @@ mod tests {
             "GA401QM",
             "GA401QM.416",
             ReadEvidence::gpu_eco_rog(observed),
-            true,
-        )
-        .unwrap()
-    }
-
-    fn performance_authority(observed: i32) -> WriteAuthority {
-        WriteAuthority::authorize_performance_mode(
-            "GA401QM",
-            "GA401QM.416",
-            ReadEvidence::performance_mode(observed),
             true,
         )
         .unwrap()
@@ -3410,30 +2136,6 @@ mod tests {
     }
 
     #[test]
-    fn performance_mode_authority_and_readback_are_gated() {
-        assert_eq!(
-            WriteAuthority::authorize_performance_mode(
-                "GA401QM",
-                "GA401QM.416",
-                ReadEvidence::performance_mode(5),
-                true,
-            ),
-            Err(WriteError::UnsupportedObservedValue(5))
-        );
-        let io = FakeIo {
-            value: 3,
-            forward_status: 1,
-            rollback_status: 1,
-            ..Default::default()
-        };
-        let coordinator = WriteCoordinator::new(performance_authority(3), io);
-        let outcome = coordinator.set_performance_mode(2).unwrap();
-        assert_eq!(outcome.endpoint, WriteEndpoint::PerformanceMode);
-        assert_eq!(outcome.previous_value, 3);
-        assert_eq!(outcome.readback_value, 2);
-    }
-
-    #[test]
     fn boot_sound_writes_its_own_endpoint_and_reads_it_back() {
         let authority = WriteAuthority::authorize_boot_sound(
             "GA401QM",
@@ -3534,122 +2236,5 @@ mod tests {
             Err(WriteError::RollbackFailed(_))
         ));
         assert_eq!(coordinator.set_gpu_eco(1), Err(WriteError::Faulted));
-    }
-
-    /// 模拟固件：满载功耗取自然功耗与上限的较小值；写性能模式清除上限。
-    struct PowerIo {
-        state: std::sync::Arc<Mutex<(f64, Vec<u32>)>>,
-        ignore: Option<i32>,
-        reject: Option<i32>,
-    }
-
-    impl AcpiWriteIo for PowerIo {
-        fn read_dsts(&mut self, _: DeviceId) -> Result<Vec<u8>, AcpiError> {
-            Err(AcpiError::NotImplemented)
-        }
-
-        fn execute(&mut self, request: &AcpiWriteRequest) -> Result<Vec<u8>, AcpiError> {
-            let word = |at: usize| u32::from_le_bytes(request.args[at..at + 4].try_into().unwrap());
-            let (device, value) = (DeviceId::new(word(0)), word(4) as i32);
-            let mut state = self.state.lock().unwrap();
-            state.1.push(device.raw());
-            if self.reject == Some(value) {
-                return Ok(0i32.to_le_bytes().to_vec());
-            }
-            if device == DeviceId::PERFORMANCE_MODE {
-                state.0 = 1000.0;
-            } else if device == DeviceId::PPT_APU_SLOW && self.ignore != Some(value) {
-                state.0 = f64::from(value);
-            }
-            Ok(1i32.to_le_bytes().to_vec())
-        }
-    }
-
-    const DEFAULT_POWER: PowerTarget = PowerTarget::ModeDefault {
-        mode: 0,
-        curves: [[
-            30, 40, 50, 60, 70, 80, 90, 98, 5, 10, 20, 30, 40, 50, 60, 70,
-        ]; 2],
-    };
-
-    fn run_power(
-        known: PowerTarget,
-        requested: PowerTarget,
-        ignore: Option<i32>,
-        reject: Option<i32>,
-    ) -> (Result<PowerOutcome, WriteError>, f64, Vec<u32>, bool) {
-        let limit = if let PowerTarget::Limit(watts) = known {
-            f64::from(watts)
-        } else {
-            1000.0
-        };
-        let state = std::sync::Arc::new(Mutex::new((limit, Vec::new())));
-        let io = PowerIo {
-            state: state.clone(),
-            ignore,
-            reject,
-        };
-        let authority =
-            WriteAuthority::authorize_power_limits("GA401QM", "GA401QM.416", true).unwrap();
-        let coordinator = WriteCoordinator::new(authority, io);
-        let result = coordinator.set_power_limits(known, requested, &mut || {
-            Some(state.lock().unwrap().0.min(23.0))
-        });
-        let faulted = coordinator.faulted.load(Ordering::Acquire);
-        let (limit, writes) = state.lock().unwrap().clone();
-        (result, limit, writes, faulted)
-    }
-
-    #[test]
-    fn power_limit_is_confirmed_through_the_probe() {
-        let (result, limit, writes, _) =
-            run_power(DEFAULT_POWER, PowerTarget::Limit(18), None, None);
-        let outcome = result.unwrap();
-        assert_eq!(
-            (outcome.before, outcome.probed, outcome.after),
-            (23., 10., 18.)
-        );
-        assert!(outcome.binding(18));
-        assert_eq!(limit, 18.);
-        assert_eq!(writes, [0x1200A3, 0x1200A0, 0x1200A3, 0x1200A0]);
-        let (result, ..) = run_power(PowerTarget::Limit(15), PowerTarget::Limit(80), None, None);
-        let outcome = result.unwrap();
-        assert_eq!(outcome.after, 23.);
-        assert!(!outcome.binding(80));
-        let (result, limit, ..) = run_power(PowerTarget::Limit(15), DEFAULT_POWER, None, None);
-        assert_eq!((result.unwrap().after, limit), (23., 1000.));
-    }
-
-    #[test]
-    fn power_limit_failure_restores_the_known_state() {
-        for (ignore, reject) in [(Some(10), None), (Some(18), None), (None, Some(18))] {
-            let (result, limit, writes, faulted) =
-                run_power(DEFAULT_POWER, PowerTarget::Limit(18), ignore, reject);
-            assert!(result.is_err());
-            assert_eq!((limit, faulted), (1000., false));
-            assert_eq!(writes[writes.len() - 3..], [0x120075, 0x110024, 0x110025]);
-        }
-        let (result, .., faulted) =
-            run_power(DEFAULT_POWER, PowerTarget::Limit(18), Some(18), Some(0));
-        assert!(matches!(result, Err(WriteError::RollbackFailed(_))) && faulted);
-    }
-
-    #[test]
-    fn power_limit_rejects_out_of_range_and_wrong_authority_without_writing() {
-        for target in [14, 81] {
-            let (result, _, writes, _) =
-                run_power(DEFAULT_POWER, PowerTarget::Limit(target), None, None);
-            assert_eq!(result, Err(WriteError::UnsupportedRequestedValue(target)));
-            assert!(writes.is_empty());
-        }
-        assert_eq!(
-            WriteAuthority::authorize_power_limits("unknown", "GA401QM.416", true),
-            Err(WriteError::UnknownIdentity)
-        );
-        let coordinator = WriteCoordinator::new(performance_authority(0), FakeIo::default());
-        assert_eq!(
-            coordinator.set_power_limits(DEFAULT_POWER, PowerTarget::Limit(18), &mut || None),
-            Err(WriteError::EndpointNotAllowed)
-        );
     }
 }

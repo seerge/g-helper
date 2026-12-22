@@ -79,6 +79,15 @@ msgstr "Aktivní"
 msgid "BIOS and Driver Updates"
 msgstr "Aktualizace BIOSu a ovladačů"
 
+msgid "Back"
+msgstr "Pozadí"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Časový limit podsvícení na baterii"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Časový limit podsvícení v síti"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Časový limit podsvícení: síť / baterie"
 
@@ -265,6 +274,12 @@ msgstr "Extra nastavení"
 msgid "Factory Defaults"
 msgstr "Výchozí nastavení"
 
+msgid "Fan"
+msgstr "Ventilátor"
+
+msgid "Fan Curves"
+msgstr "Křivky ventilátorů"
+
 msgid "Fans + Power"
 msgstr "Vent. + výkon"
 
@@ -383,7 +398,7 @@ msgid "Lock Screen"
 msgstr "Zamknout obrazovku"
 
 msgid "Low"
-msgstr "Nízké"
+msgstr "Nízký"
 
 msgid "Low Battery Warning at"
 msgstr "Upozornit na vybitou baterii při"
@@ -436,6 +451,9 @@ msgstr "Nikdy"
 msgid "New updates"
 msgstr "Nové aktualizace"
 
+msgid "No"
+msgstr "Ne"
+
 msgid "No new updates"
 msgstr "Žádné nové aktualizace"
 
@@ -462,6 +480,9 @@ msgstr "Jedna zóna"
 
 msgid "One time charge to 100%"
 msgstr "Jednorázově nabít na 100 %"
+
+msgid "Open GHelper_Rust window"
+msgstr "Otevřít okno GHelper_Rustu"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimální jas displeje"
@@ -528,6 +549,9 @@ msgstr "Reaktivní"
 
 msgid "Read Limits"
 msgstr "Načíst limity"
+
+msgid "Rear Light"
+msgstr "Zadní osvětlení"
 
 msgid "Reset"
 msgstr "Obnovit"
@@ -664,6 +688,9 @@ msgstr "Ultimátní"
 msgid "Underglow"
 msgstr "Podsvícení"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Podvoltování je experimentální a riskantní funkce. Pokud jsou nastavené hodnoty pro Váš hardware příliš nízké, může dojít k nestabilitě, vypnutí zařízení nebo poškození dat. Pokud to chcete vyzkoušet, začněte nejprve s nízkými hodnotami, klikněte na „Použít“ a zjistěte, co Vám vyhovuje."
+
 msgid "Update Available"
 msgstr "Aktualizace k dispozici"
 
@@ -706,6 +733,9 @@ msgstr "Zap./vyp. zvuk"
 msgid "Volume Up"
 msgstr "Zvýšit hlasitost"
 
+msgid "Yes"
+msgstr "Ano"
+
 msgid "Zone Mode"
 msgstr "Režim zóny"
 
@@ -715,26 +745,18 @@ msgstr "Výhradně dGPU"
 msgid "iGPU only"
 msgstr "jen iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Napájení"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Střední"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Vypnuto"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Režim"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambientní"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Vlastní"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Vyvážený"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Vlastnosti"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statický"

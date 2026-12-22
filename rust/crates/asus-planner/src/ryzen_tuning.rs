@@ -15,7 +15,8 @@ pub struct RyzenState {
 
 impl RyzenState {
     /// 源码初值：两个降压为 0，温度为 `CpuInfo.DefaultTemp`。
-    pub fn initial(limits: CpuTuningLimits) -> Self {
+    #[cfg(test)]
+    fn initial(limits: CpuTuningLimits) -> Self {
         Self {
             cpu_uv: 0,
             igpu_uv: 0,
@@ -174,38 +175,6 @@ pub fn plan_reset_ryzen(
     steps
 }
 
-/// `ModeControl.AutoRyzen`：非 AMD 什么都不做；套用降压时走 `SetRyzen()`
-/// （不提权），否则走 `ResetRyzen()`。
-#[allow(clippy::too_many_arguments)]
-pub fn plan_auto_ryzen(
-    is_amd: bool,
-    apply_uv: bool,
-    config: &RyzenConfig,
-    support: RyzenSupport,
-    limits: CpuTuningLimits,
-    state: RyzenState,
-    is_admin: bool,
-    smu_available: bool,
-) -> Vec<RyzenStep> {
-    if !is_amd {
-        return Vec::new();
-    }
-    if apply_uv {
-        plan_set_ryzen(
-            config,
-            support,
-            limits,
-            state,
-            is_admin,
-            false,
-            smu_available,
-            apply_uv,
-        )
-    } else {
-        plan_reset_ryzen(support, limits, state)
-    }
-}
-
 /// 定时重新套用是否打开：`reapply_time`（秒）没有设过时，只有会在负载下重设温度上限的
 /// Renoir 和 Mobile 系列才用默认的 30 秒。
 pub fn reapplies(family: CpuFamily, reapply_time: Option<i32>) -> bool {
@@ -218,6 +187,28 @@ pub fn reapplies(family: CpuFamily, reapply_time: Option<i32>) -> bool {
 /// `IsReapplyRyzenRequired`：写完功耗 5 秒后要再写一次调参。
 pub fn retunes_after_power(family: CpuFamily) -> bool {
     family == CpuFamily::Raphael
+}
+
+/// 执行过的步骤，各带 CPU 是否接受。
+pub type Done = Vec<(RyzenStep, Result<(), String>)>;
+
+/// `SetRyzen` 的返回值，每一项一行。`cores`：逐核降压时的 `cpu_uv_cores`。
+pub fn tuning_text(done: &Done, cores: Option<&str>) -> String {
+    let mut lines: Vec<_> = cores
+        .map(|cores| format!("CPU UV cores {cores}"))
+        .into_iter()
+        .collect();
+    for (step, result) in done {
+        let name = match step {
+            RyzenStep::CoAll(value) => format!("CPU UV {value}"),
+            RyzenStep::CoGfx(value) => format!("iGPU UV {value}"),
+            RyzenStep::CpuTemp(limit) => format!("CPU Temp {limit}°C"),
+            _ => continue,
+        };
+        let status = result.as_ref().err().map_or("OK", String::as_str);
+        lines.push(format!("{name}: {status}"));
+    }
+    lines.join("\n")
 }
 
 /// `ReadRyzenLimits` 显示的一行。
@@ -248,6 +239,31 @@ mod tests {
         cpu_uv: true,
         igpu_uv: true,
     };
+
+    #[test]
+    fn the_result_has_one_line_for_each_kind_of_change() {
+        let refused = || Err(String::from("no"));
+        let done = vec![
+            (RyzenStep::CoAll(-5), Ok(())),
+            (RyzenStep::CoGfx(0), refused()),
+            (RyzenStep::CpuTemp(90), Ok(())),
+            (RyzenStep::SetReapplyEnabled(true), Ok(())),
+        ];
+        assert_eq!(
+            tuning_text(&done, None),
+            "CPU UV -5: OK\niGPU UV 0: no\nCPU Temp 90°C: OK"
+        );
+        // 逐核时源码只写出设置，各核的结果在日志里。
+        let cores = vec![(
+            RyzenStep::CoPer {
+                core: 1,
+                value: -10,
+            },
+            refused(),
+        )];
+        assert_eq!(tuning_text(&cores, Some("0-10")), "CPU UV cores 0-10");
+        assert_eq!(tuning_text(&Vec::new(), None), "");
+    }
 
     fn config(cores: Option<&str>) -> RyzenConfig {
         RyzenConfig {
@@ -450,27 +466,6 @@ mod tests {
         assert_eq!(
             plan_reset_ryzen(no_igpu, LIMITS, changed)[1],
             RyzenStep::CpuTemp(96)
-        );
-    }
-
-    #[test]
-    fn auto_ryzen_branches_on_amd_and_apply_uv() {
-        let state = RyzenState {
-            cpu_uv: -20,
-            igpu_uv: 0,
-            cpu_temp: 96,
-        };
-        let cfg = config(None);
-        assert!(plan_auto_ryzen(false, true, &cfg, BOTH, LIMITS, state, true, true).is_empty());
-        assert_eq!(
-            plan_auto_ryzen(true, false, &cfg, BOTH, LIMITS, state, true, true),
-            vec![RyzenStep::CoAll(0), RyzenStep::SetReapplyEnabled(false)]
-        );
-        // AutoRyzen 调用 SetRyzen() 时不提权。
-        assert!(plan_auto_ryzen(true, true, &cfg, BOTH, LIMITS, state, false, true).is_empty());
-        assert_eq!(
-            plan_auto_ryzen(true, true, &cfg, BOTH, LIMITS, state, true, true).last(),
-            Some(&RyzenStep::SetReapplyEnabled(true))
         );
     }
 }

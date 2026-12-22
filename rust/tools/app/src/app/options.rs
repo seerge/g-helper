@@ -1,7 +1,7 @@
 //! 附加设置和不走“改动记录”的按键动作：第二屏、调光、方向键锁、触控屏、Mini LED。
 
 use super::*;
-use crate::extra::{Options, restart_note};
+use crate::extra::Options;
 use crate::screen::{Choice, miniled_name};
 use asus_acpi::DeviceId;
 use asus_planner::display::color_profile::{profile_archive, profile_url};
@@ -123,14 +123,8 @@ impl Core {
             }
             // `ComboAPU_SelectedIndexChanged`：已经写入，再问要不要现在重启。
             Choice::Vram(_) => {
-                self.dialog = Dialog {
-                    open: true,
-                    kind: RESTART,
-                    title: t!("Restart Windows now?", "現在重新啟動嗎？", "现在重启吗？").into(),
-                    body: restart_note().into(),
-                    detail: SharedString::new(),
-                };
-                self.dialog_view = view.unwrap_or_else(|| self.main_view());
+                let view = view.unwrap_or_else(|| self.main_view());
+                self.ask(Question::Restart, view, None);
             }
             Choice::Fhd(_) | Choice::Cores(..) => restart_windows(),
             _ => {}
@@ -156,21 +150,22 @@ impl Core {
         });
     }
 
-    /// `CheckGpuError`，换完显卡再过一会儿看；找不到显卡时一并补救。
-    pub(super) fn check_gpu(&self) {
+    /// `SetGPUEco` 的后半：选刷新率，检查显卡，再重新套用性能模式。
+    /// 固件没有换成时源码也照样做。
+    pub(super) fn settle_gpu(&self) {
+        self.background("keyboard light", Control::refresh_gpu_color);
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
-            while control.gpu_search_wait().is_some() {
+            let settle = control.option("refresh_delay").unwrap_or(500).max(0);
+            std::thread::sleep(Duration::from_millis(settle as u64));
+            post(|core| core.apply_screen(false));
+            check_gpu(&control);
+            if control.option("mode_reapply") == Some(0) {
+                control.write_mode_clocks();
+            } else {
                 std::thread::sleep(Duration::from_secs(1));
+                post(|core| core.apply_mode(core.control.mode()));
             }
-            let problem = crate::care::gpu_problem();
-            post(move |core| {
-                if core.gpu_error != problem {
-                    core.gpu_error = problem;
-                    core.push();
-                }
-            });
-            control.fix_standard_half_state();
         });
     }
 
@@ -228,7 +223,7 @@ impl Core {
     pub(super) fn step_screenpad(&mut self, delta: i32) {
         let (percent, delay) = self.control.step_screenpad(delta);
         let text = if percent < 0 {
-            t!("Screen Pad off", "Screen Pad 關閉", "Screen Pad 关闭")
+            switched("Screen Pad", false)
         } else {
             format!("Screen Pad {percent}%")
         };
@@ -251,12 +246,7 @@ impl Core {
 
     pub(super) fn toggle_screenpad(&mut self) {
         let (on, percent) = self.control.flip_screenpad();
-        let text = if on {
-            t!("Screen Pad on", "Screen Pad 開啟", "Screen Pad 开启")
-        } else {
-            t!("Screen Pad off", "Screen Pad 關閉", "Screen Pad 关闭")
-        };
-        self.toast_icon(text, brightness_icon(on));
+        self.toast_icon(switched("Screen Pad", on), brightness_icon(on));
         self.background("ScreenPad", move |control| control.write_screenpad(percent));
     }
 
@@ -265,12 +255,8 @@ impl Core {
         self.control.set_option("arrow_lock", i32::from(on));
         self.hotkeys
             .set_arrow_lock(on && self.control.model.is_duo());
-        let text = if on {
-            t!("Arrow-Lock on", "方向鍵鎖定開啟", "方向键锁定开启")
-        } else {
-            t!("Arrow-Lock off", "方向鍵鎖定關閉", "方向键锁定关闭")
-        };
-        self.toast_icon(text, ToastIcon::FnLock);
+        let name = t!("Arrow-Lock", "方向鍵鎖定", "方向键锁定");
+        self.toast_icon(switched(&name, on), ToastIcon::FnLock);
         self.push();
     }
 
@@ -285,12 +271,8 @@ impl Core {
                 return Ok(());
             };
             post(move |core| {
-                let text = if on {
-                    t!("Touchscreen on", "觸控螢幕已開啟", "触控屏已开启")
-                } else {
-                    t!("Touchscreen off", "觸控螢幕已關閉", "触控屏已关闭")
-                };
-                core.toast_icon(text, ToastIcon::Touchpad);
+                let name = t!("Touchscreen", "觸控螢幕", "触控屏");
+                core.toast_icon(switched(&name, on), ToastIcon::Touchpad);
             });
             if elevate::run_as_admin(elevate::PLAIN) {
                 return Ok(());
@@ -316,15 +298,9 @@ impl Core {
         });
     }
 
-    /// `ButtonAmdOled_Click`：关掉 AMD 的 OLED 省电，之后画面设置才有作用。
+    /// `ButtonAmdOled_Click`：关掉 AMD 的 OLED 省电，成功后按钮消失。
     pub(super) fn stop_oled_power(&self) {
-        self.background("AMD OLED power optimization", |control| {
-            if crate::oled_power::disable() {
-                control.write_visual()
-            } else {
-                Err("PowerSettingCapabilities".to_owned())
-            }
-        });
+        self.background("AMD OLED power optimization", |_| visual::stop_amd_block());
     }
 
     /// `ButtonACPISend_Click`：调试面板的“发送”。出错只记日志，与源码相同。
@@ -369,14 +345,15 @@ impl Core {
 
     /// `InstallProfile`：用户点了按钮才从 ASUS 网站下载这个机型的色彩配置。
     pub(super) fn install_colors(&mut self) {
-        if !self.control.administrator {
-            return elevate::ask(elevate::COLORS);
-        }
         let Some(url) = profile_url(&self.short_model()) else {
             return;
         };
-        self.toast(t!("Downloading…", "下載中…", "下载中…"));
         self.background("colour profiles", move |_| {
+            // 用户不同意提升权限时，源码仍然接着下载。
+            if elevate::run_as_admin(elevate::COLORS) {
+                return Ok(());
+            }
+            post(|core| core.toast(t!("Downloading…", "下載中…", "下载中…")));
             let result = visual::install_profiles(&url);
             post(|core| {
                 core.find_gamuts();
@@ -385,6 +362,21 @@ impl Core {
             result
         });
     }
+}
+
+/// `CheckGpuError`：等显卡找到，或不再找了才看；找不到时一并补救。
+pub(super) fn check_gpu(control: &Control) {
+    while control.gpu_search_wait().is_some() {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let problem = crate::care::gpu_problem();
+    post(move |core| {
+        if core.gpu_error != problem {
+            core.gpu_error = problem;
+            core.push();
+        }
+    });
+    control.fix_standard_half_state();
 }
 
 fn brightness_icon(up: bool) -> ToastIcon {

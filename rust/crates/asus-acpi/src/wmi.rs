@@ -276,10 +276,6 @@ pub struct WmiEvent {
 }
 
 impl WmiEvent {
-    pub fn object(&self) -> &IWbemClassObject {
-        &self.object
-    }
-
     /// `EventID`; `None` when the event carries no such number.
     pub fn id(&self) -> Option<i32> {
         let mut value = VARIANT::default();

@@ -3,7 +3,7 @@ use super::names::GROUPS;
 use super::page::{BUTTONS, binding_code, binding_items};
 use crate::peripherals::store::Store;
 use asus_model::ModelIdentity;
-use asus_planner::ally::{BIND_A, BINDING_GROUP_CODES, FpsLimitRequest, TdpLimits};
+use asus_planner::ally::{BIND_A, FpsLimitRequest, TdpLimits};
 
 #[derive(Default)]
 struct Fake {
@@ -81,12 +81,21 @@ fn take(engine: &mut Engine<Fake>) -> String {
 const BINDINGS: &str = "02 02 02 02 02 02 02 02 02 0f";
 
 #[test]
-fn names_follow_the_planner_codes() {
-    let codes: Vec<Vec<&str>> = GROUPS
-        .iter()
-        .map(|(_, items)| items.iter().map(|(code, _)| *code).collect())
-        .collect();
-    assert_eq!(codes, BINDING_GROUP_CODES);
+fn binding_items_keep_the_order_of_the_source() {
+    let code = |group: usize, item: usize| GROUPS[group].1[item].0;
+    let sizes: Vec<usize> = GROUPS.iter().map(|(_, items)| items.len()).collect();
+    assert_eq!(sizes, [2, 19, 5, 21, 17, 10, 12, 45, 17]);
+    assert_eq!([code(0, 0), code(0, 1)], ["", "00-00"]);
+    assert_eq!(
+        [16, 17, 18].map(|at| code(1, at)),
+        ["01-13", "02-8F", "02-8E"]
+    );
+    assert_eq!([code(2, 0), code(2, 4)], ["03-01", "03-05"]);
+    assert_eq!(
+        [code(3, 0), code(3, 2)],
+        ["04-04-8C-88-8A-0C", "04-04-8C-88-8A-0B"]
+    );
+    assert_eq!([code(6, 8), code(8, 16)], ["02-01", "02-7D"]);
     // 0 默认、1 停用、2 组名 Controller、3 A。
     assert_eq!(binding_code(0), Some(""));
     assert_eq!(

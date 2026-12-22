@@ -5,7 +5,7 @@
 use crate::registry;
 use asus_model::ModelIdentity;
 use asus_planner::input::hid::{INPUT_ID, LISTEN_ERROR_DELAY_MS, keyboard_event, listen_delay_ms};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -26,8 +26,6 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SC_MONITORPOWER, WM_SYSCOMMAND};
-
-const READ_TIMEOUT_MS: u32 = 60_000;
 
 /// 可以改绑的按键和默认动作。`cc`、`paddle` 只有 ROG Ally 有，`m5` 只有 Strix 有，
 /// `fne` 是 TUF 的 Fn + 数字键盘。
@@ -169,9 +167,17 @@ pub fn rows(model: &ModelIdentity) -> Vec<(&'static str, &'static str)> {
         rows.push(("fnv", if model.is_proart() { "FN+C" } else { "FN+V" }));
     }
     if model.is_fn_numpad() {
-        rows.push(("fne", "FN+Numpad"));
+        rows.push(("fne", "FN+NmEnt"));
     }
     rows
+}
+
+/// 每加一，监听就重新找一次键盘。
+static REOPENED: AtomicU32 = AtomicU32::new(0);
+
+/// 可拆的键盘拆下时，监听打开的可能是主机上的另一个设备；它不会断开，要主动换。
+pub fn reopen() {
+    REOPENED.fetch_add(1, Ordering::Release);
 }
 
 /// 持续读取按键事件；键盘断开后重新打开。每次打开后先调用 `opened`。
@@ -180,19 +186,29 @@ pub fn listen(
     opened: impl Fn() + Send + 'static,
     notify: impl Fn(u8) + Send + 'static,
 ) {
+    // 每等这么久才看一次 `REOPENED`；其他机型不会换键盘，不必常醒。
+    let wait_ms = if model.is_detachable_keyboard() {
+        1_000
+    } else {
+        60_000
+    };
     std::thread::spawn(move || {
         let mut failed = 0;
         loop {
-            if let Some(device) = crate::keyboard_light::open_keys(&model, READ_TIMEOUT_MS) {
+            let current = REOPENED.load(Ordering::Acquire);
+            if let Some(device) = crate::keyboard_light::open_keys(&model, wait_ms) {
                 failed = 0;
                 opened();
                 let mut buffer = [0; 64];
-                while let Ok(length) = device.read_report(&mut buffer, INPUT_ID) {
+                while REOPENED.load(Ordering::Acquire) == current {
+                    let Ok(length) = device.read_report(&mut buffer, INPUT_ID) else {
+                        std::thread::sleep(Duration::from_millis(LISTEN_ERROR_DELAY_MS.into()));
+                        break;
+                    };
                     if let Some(event) = keyboard_event(&buffer[..length], model.is_ally()) {
                         notify(event);
                     }
                 }
-                std::thread::sleep(Duration::from_millis(LISTEN_ERROR_DELAY_MS.into()));
                 continue;
             }
             std::thread::sleep(Duration::from_millis(listen_delay_ms(failed).into()));

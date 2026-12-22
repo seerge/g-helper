@@ -335,8 +335,8 @@ impl Control {
                     Ok(None) => Ok(()),
                     Err(error) => Err(error),
                 },
-                InitStep::Output(message) => write(&keyboards(), &[message]),
-                InitStep::Input(message) => set_feature(INPUT_ID, message),
+                InitStep::Output(message) => accepted([write(&keyboards(), &[message])]),
+                InitStep::Input(message) => accepted([set_feature(INPUT_ID, message)]),
                 // FN-Lock 由 `hotkeys` 处理。
                 InitStep::InitFnLock => Ok(()),
             };
@@ -344,8 +344,12 @@ impl Control {
                 journal::write(&format!("keyboard light start: {error}"));
             }
         }
-        let wheel = known.or_else(|| self.aura.detection());
-        if let Some(message) = wheel_report(wheel.is_some_and(|found| found.wheel)) {
+    }
+
+    /// `ApplyWheel`。
+    pub fn send_wheel(&self) {
+        let wheel = self.aura.detection().is_some_and(|found| found.wheel);
+        if let Some(message) = wheel_report(wheel) {
             let _ = write(&keyboards(), &[&message]);
         }
     }
@@ -353,7 +357,7 @@ impl Control {
     /// `Charge`：登录之前先叫醒 Z13 的键盘。
     pub fn wake_keyboard(&self) {
         let messages: [&[u8]; 2] = [b"]ASUS Tech.Inc.", &[AURA_ID, 0xc0, 0x03, 0x01]];
-        if let Err(error) = write(&keyboards(), &messages) {
+        if let Some(Err(error)) = write(&keyboards(), &messages) {
             journal::write(&format!("keyboard before sign-in: {error}"));
         }
     }
@@ -366,18 +370,14 @@ impl Control {
     /// `DirectBrightness`：依次写 ACPI 和 HID；机型往往只有其中一种，有一种收下就算成功。
     fn direct_level(&self, level: i32) -> Result<(), String> {
         let ally = self.model.is_ally();
-        let results = direct_brightness(level, self.acpi_light(), ally)
-            .into_iter()
-            .map(|step| match step {
-                BrightnessStep::Acpi(level) => {
-                    self.write_acpi_light(AcpiKeyboard::Brightness(level))
-                }
-                BrightnessStep::Input(message) => set_feature(INPUT_ID, &message),
-                BrightnessStep::Aura(message) => set_feature(AURA_ID, &message),
-                BrightnessStep::ApplyAura => Ok(()),
-            })
-            .collect();
-        accepted(results)
+        let steps = direct_brightness(level, self.acpi_light(), ally);
+        accepted(steps.into_iter().map(|step| match step {
+            BrightnessStep::Acpi(level) => {
+                Some(self.write_acpi_light(AcpiKeyboard::Brightness(level)))
+            }
+            BrightnessStep::Input(message) => set_feature(INPUT_ID, &message),
+            BrightnessStep::Aura(message) => set_feature(AURA_ID, &message),
+        }))
     }
 
     /// `ApplyBrightness`。
@@ -410,13 +410,13 @@ impl Control {
             .map(|step| match step {
                 PowerStep::Input(message) => set_feature(INPUT_ID, &message),
                 PowerStep::Output(message) => write(&keyboards(), &[&message]),
-                PowerStep::Acpi(zone) => self.write_acpi_light(AcpiKeyboard::Power {
+                PowerStep::Acpi(zone) => Some(self.write_acpi_light(AcpiKeyboard::Power {
                     awake: zone.awake,
                     boot: zone.boot,
                     sleep: zone.sleep,
                     shutdown: zone.shutdown,
                     save: !model.no_backlight_save(),
-                }),
+                })),
             })
             .collect();
         if model.is_vivo_zen_pro()
@@ -424,7 +424,7 @@ impl Control {
                 .read_scalar(DeviceId::KBD_BACKLIGHT_OOBE)
                 .is_some_and(|value| value >= 0)
         {
-            results.push(self.write_acpi_light(AcpiKeyboard::FirstUse));
+            results.push(Some(self.write_acpi_light(AcpiKeyboard::FirstUse)));
         }
         accepted(results)
     }
@@ -523,21 +523,20 @@ impl Control {
             journal::write(&format!("XG Mobile: {error}"));
         }
         if self.acpi_light() {
-            results.push(self.write_acpi_light(AcpiKeyboard::Color {
+            results.push(Some(self.write_acpi_light(AcpiKeyboard::Color {
                 mode: look.mode as u8,
                 color: look.color(0),
                 speed,
-            }));
+            })));
         }
-        accepted(results)?;
-        // `ApplyRearLight`。
+        // `ApplyRearLight`：背面的灯在主机上，拆下键盘后仍然能写。
         if self.model.is_z13() {
             let color = look.color(2);
             let speed = speed_byte(look.speed, false, 0);
             let reports = mode_reports(look.rear, [color; 2], speed, self.white_light());
-            write(REAR_LIGHT_PIDS, &reports.ordered(false))?;
+            results.push(write(REAR_LIGHT_PIDS, &reports.ordered(false)));
         }
-        Ok(())
+        accepted(results)
     }
 
     /// 用户在设置里指定的颜色。
@@ -701,11 +700,11 @@ impl Control {
         let reports = mode_reports(0, [color; 2], SPEED, self.white_light());
         let mut results = vec![write(&keyboards(), &reports.ordered(true))];
         if self.acpi_light() {
-            results.push(self.write_acpi_light(AcpiKeyboard::Color {
+            results.push(Some(self.write_acpi_light(AcpiKeyboard::Color {
                 mode: 0,
                 color,
                 speed: SPEED,
-            }));
+            })));
         }
         accepted(results)
     }
@@ -937,12 +936,23 @@ fn color(Rgb { r, g, b }: Rgb) -> Color {
     [r, g, b]
 }
 
-/// 有一种收下就算成功，否则返回第一个错误。
-fn accepted(results: Vec<Result<(), String>>) -> Result<(), String> {
-    if results.iter().any(Result::is_ok) {
-        return Ok(());
-    }
-    results.into_iter().next().unwrap_or(Ok(()))
+/// 写了几处，有一处成功就算成功，否则返回第一个错误。None 是没有这种设备：
+/// 源码这时什么也不写，也不报错，例如拆下了键盘。
+pub fn accepted(sent: impl IntoIterator<Item = Option<Result<(), String>>>) -> Result<(), String> {
+    first_success(sent.into_iter().flatten()).unwrap_or(Ok(()))
+}
+
+fn first_success(
+    results: impl IntoIterator<Item = Result<(), String>>,
+) -> Option<Result<(), String>> {
+    let better = |first: Result<(), String>, next| {
+        if first.is_err() && next == Ok(()) {
+            next
+        } else {
+            first
+        }
+    };
+    results.into_iter().reduce(better)
 }
 
 /// `AsusHid.AuraProbe`：只问第一个键盘。
@@ -1024,9 +1034,14 @@ fn keyboards() -> Vec<u16> {
 }
 
 /// `AsusHid.FindDevices`。
+fn find(products: &[u16], report: u8) -> Result<Vec<(u16, WindowsHidProvider)>, String> {
+    WindowsHidProvider::open_by_feature_report(ASUS_ID, products, report, TIMEOUT_MS)
+        .map_err(|error| error.to_string())
+}
+
+/// 至少要有一个。
 fn open(products: &[u16], report: u8) -> Result<Vec<(u16, WindowsHidProvider)>, String> {
-    let found = WindowsHidProvider::open_by_feature_report(ASUS_ID, products, report, TIMEOUT_MS)
-        .map_err(|error| error.to_string())?;
+    let found = find(products, report)?;
     if found.is_empty() {
         return Err(format!("no ASUS keyboard has report {report:02X}"));
     }
@@ -1039,8 +1054,8 @@ pub fn input_found(report: u8) -> bool {
 }
 
 /// `AsusHid.WriteInput`：长度不足时由 hidapi 补零。
-pub fn set_feature(report: u8, message: &[u8]) -> Result<(), String> {
-    any(open(&keyboards(), report)?, |device| device.set(message))
+pub fn set_feature(report: u8, message: &[u8]) -> Option<Result<(), String>> {
+    each(&keyboards(), report, |device| device.set(message))
 }
 
 /// 能改写 M 键的键盘（`MKeyControl.FindDevice`）。
@@ -1084,31 +1099,31 @@ impl MKeyDevice {
     }
 }
 
-/// `AsusHid.Write`。
-fn write(products: &[u16], messages: &[&[u8]]) -> Result<(), String> {
-    any(open(products, AURA_ID)?, |device| {
-        messages
-            .iter()
-            .try_for_each(|message| device.write(message).map(drop))
+/// `AsusHid.Write`：一条写不进去也继续写后面的。
+fn write(products: &[u16], messages: &[&[u8]]) -> Option<Result<(), String>> {
+    each(products, AURA_ID, |device| {
+        let mut result = Ok(());
+        for message in messages {
+            result = result.and(device.write(message).map(drop));
+        }
+        result
     })
 }
 
-/// 发给每个设备；有一个收下就算成功，否则返回第一个错误。
-fn any<E: std::fmt::Display>(
-    devices: Vec<(u16, WindowsHidProvider)>,
+/// 发给每个设备；有一个收下就算成功，否则是第一个错误。没有设备时是 None。
+fn each<E: std::fmt::Display>(
+    products: &[u16],
+    report: u8,
     send: impl Fn(&WindowsHidProvider) -> Result<(), E>,
-) -> Result<(), String> {
+) -> Option<Result<(), String>> {
+    let devices = match find(products, report) {
+        Ok(devices) => devices,
+        Err(error) => return Some(Err(error)),
+    };
     let _bus = bus();
-    let mut results: Vec<_> = devices
-        .iter()
-        .map(|(product, device)| {
-            send(device).map_err(|error| format!("keyboard {product:04X}: {error}"))
-        })
-        .collect();
-    match results.iter().position(Result::is_ok) {
-        Some(index) => results.swap_remove(index),
-        None => results.swap_remove(0),
-    }
+    first_success(devices.iter().map(|(product, device)| {
+        send(device).map_err(|error| format!("keyboard {product:04X}: {error}"))
+    }))
 }
 
 /// `FindHidStream`：个别机型有指定的产品编号。
@@ -1150,6 +1165,18 @@ mod tests {
         assert!(!power.bar.awake);
         let power = lit_when(POWER_ALL & !(POWER_BATTERY << 3), true);
         assert!(power.keyboard.awake && power.bar.awake && !power.lid.awake && !power.rear.awake);
+    }
+
+    #[test]
+    fn a_missing_keyboard_is_not_an_error_and_hides_none() {
+        let failed = |text: &str| Some(Err(text.to_owned()));
+        assert_eq!(accepted([None, None]), Ok(()));
+        assert_eq!(accepted([None, failed("ACPI")]), Err("ACPI".to_owned()));
+        assert_eq!(accepted([failed("HID"), Some(Ok(()))]), Ok(()));
+        assert_eq!(
+            accepted([failed("HID"), failed("ACPI")]),
+            Err("HID".to_owned())
+        );
     }
 
     #[test]

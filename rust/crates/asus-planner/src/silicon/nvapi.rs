@@ -8,7 +8,6 @@
 
 /// `NvAPIWrapper/Native/Helpers/FunctionId.cs`
 pub mod function_id {
-    pub const INITIALIZE: u32 = 0x0150_E828;
     pub const UNLOAD: u32 = 0xD22B_DD7E;
     pub const GET_ERROR_MESSAGE: u32 = 0x6C2D_048C;
     pub const ENUM_PHYSICAL_GPUS: u32 = 0xE5AC_921F;
@@ -239,7 +238,6 @@ mod tests {
 
     #[test]
     fn nvapi_upstream_constants() {
-        assert_eq!(function_id::INITIALIZE, 0x150E828);
         assert_eq!(function_id::UNLOAD, 0xD22BDD7E);
         assert_eq!(function_id::GET_ERROR_MESSAGE, 0x6C2D048C);
         assert_eq!(function_id::ENUM_PHYSICAL_GPUS, 0xE5AC921F);

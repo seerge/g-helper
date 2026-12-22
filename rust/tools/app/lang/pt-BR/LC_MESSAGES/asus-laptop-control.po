@@ -79,6 +79,15 @@ msgstr "Acordado"
 msgid "BIOS and Driver Updates"
 msgstr "Atualizações do BIOS e drivers"
 
+msgid "Back"
+msgstr "Fundo"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Tempo de retroiluminação com bateria"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Tempo de retroiluminação ligado"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Tempo da iluminação plugado / bateria"
 
@@ -259,6 +268,12 @@ msgstr "Configurações adicionais"
 msgid "Factory Defaults"
 msgstr "Padrão de fábrica"
 
+msgid "Fan"
+msgstr "Ventilador"
+
+msgid "Fan Curves"
+msgstr "Curvas de ventilador"
+
 msgid "Fans + Power"
 msgstr "Ventiladores + Energía"
 
@@ -415,6 +430,9 @@ msgstr "Nunca"
 msgid "New updates"
 msgstr "Novas atualizações"
 
+msgid "No"
+msgstr "Não"
+
 msgid "No new updates"
 msgstr "Não há novas atualizações"
 
@@ -438,6 +456,9 @@ msgstr "Uma Zona"
 
 msgid "One time charge to 100%"
 msgstr "Carregar uma vez até 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Abrir GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Brilho ideal da tela"
@@ -498,6 +519,9 @@ msgstr "Sensível"
 
 msgid "Read Limits"
 msgstr "Ler limites"
+
+msgid "Rear Light"
+msgstr "Luz traseira"
 
 msgid "Reset"
 msgstr "Redefinir"
@@ -631,6 +655,9 @@ msgstr "Alternar Touchscreen"
 msgid "Turned off"
 msgstr "Desligado"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "A subvoltagem é um recurso experimental e arriscado. Se os valores aplicados forem muito baixos para seu hardware, ele poderá ficar instável, ser desligado ou causar corrupção de dados. Se quiser experimentar, comece com valores pequenos primeiro, clique em Aplicar e teste o que funciona para você."
+
 msgid "Update Available"
 msgstr "Atualização disponível"
 
@@ -673,32 +700,23 @@ msgstr "Mudo"
 msgid "Volume Up"
 msgstr "Aumentar o volume"
 
+msgid "Yes"
+msgstr "Sim"
+
 msgid "dGPU exclusive"
 msgstr "Exclusivamente dGPU"
 
 msgid "iGPU only"
 msgstr "Só iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Energia"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Médio"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Modo"
-
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambiente"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Personalizado"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Equilibrado"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Desempenho"

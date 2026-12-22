@@ -669,17 +669,17 @@ fn strix_go_energy_settings_encode_seconds_little_endian() {
         ])
     );
     assert_eq!(
-        strix.energy_settings_packet(0, 2),
+        strix.energy_settings_packet_with_prompt(0, 2, true),
         Some(vec![
             0xff, 0x0a, 0, 0xff, 4, 0x12, 0xf1, 5, 0x52, 0x0b, 0x78, 0x00
         ])
     );
     assert_eq!(
-        Headset::new(HeadsetModel::CetraSpeedNova).energy_settings_packet(20, 5),
+        Headset::new(HeadsetModel::CetraSpeedNova).energy_settings_packet_with_prompt(20, 5, true),
         Some(vec![0xcc, 0x51, 0x37, 0, 0, 5, 20, 1])
     );
     assert_eq!(
-        Headset::new(HeadsetModel::Clavis).energy_settings_packet(20, 5),
+        Headset::new(HeadsetModel::Clavis).energy_settings_packet_with_prompt(20, 5, true),
         None
     );
 }

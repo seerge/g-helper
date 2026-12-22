@@ -82,8 +82,17 @@ msgstr "Ébren"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS és illesztőprogram frissítések"
 
+msgid "Back"
+msgstr "Háttér"
+
 msgid "Backlight Down"
 msgstr "Hátvilágítás ki"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Háttérvilágítás időkorlátja akkumulátoros üzemmódban"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Háttérvilágítás időkorlátja hálózati áramról való üzemeléskor"
 
 msgid "Backlight Up"
 msgstr "Hátvilágítás be"
@@ -174,6 +183,9 @@ msgstr "Helyi verzió ellenőrzése sikertelen"
 
 msgid "Charge"
 msgstr "Töltés"
+
+msgid "Chart"
+msgstr "Diagram"
 
 msgid "Clamp to Grid"
 msgstr "Rácshoz"
@@ -295,6 +307,12 @@ msgstr "Extrém alacsony mozgás okozta elmosódás"
 msgid "Factory Defaults"
 msgstr "Gyári alapértékek"
 
+msgid "Fan"
+msgstr "Venti"
+
+msgid "Fan Curves"
+msgstr "Ventilátorgörbe"
+
 msgid "Fans + Power"
 msgstr "Venti + energia"
 
@@ -381,6 +399,9 @@ msgstr "Keystone hang"
 
 msgid "LED Status Indicators"
 msgstr "LED Állapotjelzők"
+
+msgid "Labels"
+msgstr "Címkék"
 
 msgid "Laptop Backlight"
 msgstr "Laptop háttérvilágítás"
@@ -478,6 +499,9 @@ msgstr "Soha"
 msgid "New updates"
 msgstr "Új frissítés"
 
+msgid "No"
+msgstr "Nem"
+
 msgid "No new updates"
 msgstr "Nincs új frissítés"
 
@@ -505,6 +529,9 @@ msgstr "Egy Zóna"
 msgid "One time charge to 100%"
 msgstr "Egyszeri 100%-os feltöltés"
 
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust ablak megnyitása"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimális kijelző fényerő"
 
@@ -519,6 +546,9 @@ msgstr "Túlhajtás"
 
 msgid "Overlay"
 msgstr "Átfedés"
+
+msgid "Overlay only in games"
+msgstr "Csak a játékokban jelenítse meg"
 
 msgid "Performance"
 msgstr "Teljesítmény"
@@ -579,6 +609,9 @@ msgstr "Reagál"
 
 msgid "Read Limits"
 msgstr "Korlátok beolvasása"
+
+msgid "Rear Light"
+msgstr "Hátsó világítás"
 
 msgid "Reset"
 msgstr "Visszaállítás"
@@ -736,6 +769,9 @@ msgstr "Érintőképernyő ki-/bekapcsolása"
 msgid "Transmission"
 msgstr "Átvitel"
 
+msgid "Transparency"
+msgstr "Átlátszóság"
+
 msgid "Turbo"
 msgstr "Turbó"
 
@@ -747,6 +783,9 @@ msgstr "Legjobb"
 
 msgid "Underglow"
 msgstr "Alsó világítás"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Az alacsonyabb feszültségű üzemmód egy kísérleti és kockázatos funkció. Ha a beállított értékek a hardverhez képest túl alacsonyak, a rendszer instabillá válhat, leállhat, vagy az adatok megsérülhetnek. Ha ki szeretné próbálni, kezdjen először alacsony értékekkel, kattintson az „Alkalmaz” gombra, és tesztelje, miként működik."
 
 msgid "Update Available"
 msgstr "Frissítés elérhető"
@@ -793,6 +832,9 @@ msgstr "Némítás"
 msgid "Volume Up"
 msgstr "Hangosítás"
 
+msgid "Yes"
+msgstr "Igen"
+
 msgid "Zone Mode"
 msgstr "Zóna mód"
 
@@ -805,38 +847,34 @@ msgstr "kizárólag dGPU"
 msgid "iGPU only"
 msgstr "Csak iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Energiaellátás"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Közepes"
 
-msgctxt "key"
-msgid "Mode"
-msgstr "Üzemmód"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Ki"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Környezeti"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Egyéni"
-
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Complete"
 msgstr "Befejezve"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Full"
 msgstr "Teljes"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Light"
 msgstr "Világos"
 
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Teljesítmény"
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Üzemmód"
 
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Teljesítmény"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Indítás"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statikus"

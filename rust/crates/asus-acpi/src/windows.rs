@@ -22,9 +22,8 @@ use windows_sys::Win32::System::Threading::{
 };
 
 use crate::{
-    ACPI_CONTROL_CODE, ATKACPI_PATH, AcpiControlRequest, AcpiError, AcpiProbe, AcpiTransport,
-    AcpiWriteIo, AcpiWriteRequest, DSTS_METHOD_ID, DSTS_OUTPUT_SIZE, DeviceId, ReadOnlyAcpi,
-    WriteAuthority,
+    ACPI_CONTROL_CODE, ATKACPI_PATH, AcpiError, AcpiWriteIo, AcpiWriteRequest, DSTS_METHOD_ID,
+    DSTS_OUTPUT_SIZE, DeviceId, ReadOnlyAcpi, WriteAuthority,
 };
 
 fn dsts_request(device: DeviceId, status: u32) -> [u8; 16] {
@@ -236,22 +235,6 @@ impl AcpiWriteIo for WindowsAcpiWriter {
     }
 }
 
-impl AcpiTransport for WindowsAcpiWriter {
-    fn control(&mut self, request: &AcpiControlRequest) -> Result<Vec<u8>, AcpiError> {
-        if request.input.len() < 12 {
-            return Err(AcpiError::DriverUnavailable(
-                "ACPI control input is shorter than a method envelope".to_owned(),
-            ));
-        }
-        let device = DeviceId::new(u32::from_le_bytes(
-            request.input[8..12]
-                .try_into()
-                .expect("checked four-byte device id"),
-        ));
-        self.call_with_output(device, &request.input, request.output_size)
-    }
-}
-
 impl WindowsAcpiWriter {
     fn call(&self, device: DeviceId, input: &[u8]) -> Result<Vec<u8>, AcpiError> {
         self.call_with_output(device, input, DSTS_OUTPUT_SIZE)
@@ -315,17 +298,6 @@ impl Drop for WindowsAcpi {
 }
 
 impl ReadOnlyAcpi for WindowsAcpi {
-    fn probe(&self) -> Result<AcpiProbe, AcpiError> {
-        Ok(AcpiProbe {
-            device_path: ATKACPI_PATH,
-            available: true,
-            write_enabled: false,
-            notes: vec![String::from(
-                "Opened ATKACPI with GENERIC_READ; only DSTS reads are enabled",
-            )],
-        })
-    }
-
     fn read_dsts(&self, device: DeviceId) -> Result<Vec<u8>, AcpiError> {
         self.read_dsts_with_status(device, 0)
     }
@@ -346,34 +318,6 @@ impl ReadOnlyAcpi for WindowsAcpi {
         // Port of upstream DeviceGetLarge(DeviceID, extraIn=8, outSize=64).
         let input = dsts_large_request(device, extra_input_len);
         self.call_read(device, &input, output_size)
-    }
-}
-
-impl AcpiTransport for WindowsAcpi {
-    fn control(&mut self, request: &AcpiControlRequest) -> Result<Vec<u8>, AcpiError> {
-        if !matches!(
-            request.control_code,
-            ACPI_CONTROL_CODE | crate::LISTENER_REGISTER_CODE | crate::LISTENER_POLL_CODE
-        ) {
-            return Err(AcpiError::DriverUnavailable(
-                "read-only transport rejected an unsupported control code".to_owned(),
-            ));
-        }
-        let device = if request.input.len() >= 12 {
-            DeviceId::new(u32::from_le_bytes(
-                request.input[8..12]
-                    .try_into()
-                    .expect("checked four-byte device id"),
-            ))
-        } else {
-            DeviceId::new(0)
-        };
-        self.call_control_read(
-            request.control_code,
-            device,
-            &request.input,
-            request.output_size,
-        )
     }
 }
 

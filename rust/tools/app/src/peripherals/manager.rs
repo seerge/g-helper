@@ -103,25 +103,7 @@ impl Devices {
             now,
         };
         std::thread::spawn(move || {
-            Manager {
-                context,
-                allowed,
-                notify: Box::new(notify),
-                slots: Vec::new(),
-                next_id: 1,
-                open: None,
-                listeners: Vec::new(),
-                next_frame: None,
-                lost: true,
-                arion_checked: false,
-                refreshed: 0,
-                started: Instant::now(),
-                sent: Vec::new(),
-                hotkeys: Default::default(),
-                sound,
-                listening: false,
-            }
-            .run(&receiver);
+            Manager::new(context, allowed, Box::new(notify), sound).run(&receiver);
         });
         Self { sender, store }
     }
@@ -176,6 +158,32 @@ struct Manager {
 const LISTENER: &str = "peripherals";
 
 impl Manager {
+    fn new(
+        context: Context,
+        allowed: fn() -> bool,
+        notify: Notify,
+        sound: mpsc::Sender<Command>,
+    ) -> Self {
+        Self {
+            context,
+            allowed,
+            notify,
+            slots: Vec::new(),
+            next_id: 1,
+            open: None,
+            listeners: Vec::new(),
+            next_frame: None,
+            lost: true,
+            arion_checked: false,
+            refreshed: 0,
+            started: Instant::now(),
+            sent: Vec::new(),
+            hotkeys: Default::default(),
+            sound,
+            listening: false,
+        }
+    }
+
     fn run(mut self, receiver: &mpsc::Receiver<Command>) {
         loop {
             let first = match self.wait() {
@@ -245,6 +253,7 @@ impl Manager {
             Command::Set(id, value) => {
                 self.shown(|device, context| device.set(&id, value, context));
                 if id == "aura-sync" {
+                    self.sync_others();
                     // 主窗口上“笔记本键盘”后面的加号跟着变。
                     self.sent.clear();
                 }
@@ -290,6 +299,23 @@ impl Manager {
         for slot in &mut self.slots {
             run(slot, &self.context);
         }
+    }
+
+    /// `SyncKeyboardsWithAura` 和 `SyncHeadsetsWithAura`：勾选同步后，同类的其他设备也跟着变。
+    /// 鼠标在源码里只同步正在设置的这一个。
+    fn sync_others(&mut self) {
+        let open = self.slots.iter().find(|slot| Some(slot.id) == self.open);
+        let Some((id, kind)) = open.map(|slot| (slot.id, slot.device.tile().kind)) else {
+            return;
+        };
+        if !matches!(kind, Kind::Keyboard | Kind::Headset) {
+            return;
+        }
+        self.each(|slot, context| {
+            if slot.id != id && slot.device.tile().kind == kind && synced(slot, context) {
+                slot.device.sync_aura(context);
+            }
+        });
     }
 
     /// 对设置窗口正在显示的设备执行，然后更新窗口。
@@ -990,4 +1016,78 @@ fn now() -> (OledDateTime, String) {
     };
     let pattern = String::from_utf16_lossy(&pattern[..(length.max(1) - 1) as usize]);
     (now, pattern)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fake::context;
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// 只记下同步了几次。
+    struct Stub(Kind, Arc<AtomicU32>);
+
+    impl Device for Stub {
+        fn tile(&self) -> Tile {
+            Tile {
+                kind: self.0,
+                ready: true,
+                ..Tile::default()
+            }
+        }
+        fn page(&self, _: &Context) -> Page {
+            Page::default()
+        }
+        fn synchronize(&mut self, _: &Context) {}
+        fn read_battery(&mut self, _: &Context) {}
+        fn set(&mut self, id: &str, value: i32, context: &Context) {
+            let key = match self.0 {
+                Kind::Keyboard => "keyboard_aura_sync",
+                Kind::Headset => "headset_aura_sync",
+                _ => "mouse_aura_sync",
+            };
+            assert_eq!(id, "aura-sync");
+            context.store.set_int(key, value);
+        }
+        fn sync_aura(&mut self, _: &Context) {
+            self.1.fetch_add(1, Ordering::Relaxed);
+        }
+        fn gone(&self) -> bool {
+            false
+        }
+    }
+
+    /// 第一个设备的窗口里改同步，返回每个设备另外同步了几次。
+    fn synced_after(value: i32, kinds: &[Kind]) -> Vec<u32> {
+        let (sound, _) = mpsc::channel();
+        let mut manager = Manager::new(context(), || true, Box::new(|_| {}), sound);
+        let counts: Vec<Arc<AtomicU32>> = kinds.iter().map(|_| Arc::default()).collect();
+        for (id, (kind, count)) in (1..).zip(kinds.iter().zip(&counts)) {
+            manager.slots.push(Slot {
+                id,
+                product_id: 0,
+                name: String::new(),
+                path: String::new(),
+                canned: true,
+                ready: true,
+                device: Box::new(Stub(*kind, count.clone())),
+            });
+        }
+        manager.open = Some(1);
+        manager.handle(Command::Set("aura-sync".into(), value));
+        counts
+            .iter()
+            .map(|count| count.load(Ordering::Relaxed))
+            .collect()
+    }
+
+    #[test]
+    fn one_checkbox_syncs_every_keyboard_or_headset_but_only_one_mouse() {
+        use Kind::{Headset, Keyboard, Mouse};
+        assert_eq!(synced_after(1, &[Keyboard, Keyboard, Mouse]), [0, 1, 0]);
+        assert_eq!(synced_after(0, &[Keyboard, Keyboard]), [0, 0]);
+        assert_eq!(synced_after(1, &[Headset, Keyboard, Headset]), [0, 0, 1]);
+        assert_eq!(synced_after(1, &[Mouse, Mouse]), [0, 0]);
+    }
 }

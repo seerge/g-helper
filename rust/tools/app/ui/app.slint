@@ -111,7 +111,7 @@ export component Tray inherits SystemTrayIcon {
         MenuItem { title: @tr("Tray icon by performance mode"); checkable: true; checked: root.icon-mode; activated => { root.act("icon-mode", root.icon-mode ? 0 : 1); } }
         MenuSeparator { }
         MenuItem { title: @tr("Overlay"); checkable: true; checked: root.overlay; activated => { root.act("overlay", root.overlay ? 0 : 1); } }
-        MenuItem { title: @tr("Only in games"); checkable: true; checked: root.overlay-games; enabled: root.overlay; activated => { root.act("overlay-games", root.overlay-games ? 0 : 1); } }
+        MenuItem { title: @tr("Overlay only in games"); checkable: true; checked: root.overlay-games; enabled: root.overlay; activated => { root.act("overlay-games", root.overlay-games ? 0 : 1); } }
         MenuItem { title: @tr("Classic view"); checkable: true; checked: root.classic; activated => { root.look(root.classic ? "modern" : "classic"); } }
         MenuItem { title: @tr("Open"); activated => { root.open(); } }
         MenuItem { title: @tr("Quit"); activated => { root.quit(); } }

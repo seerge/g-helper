@@ -15,6 +15,8 @@ use crate::prefs::Memory;
 use crate::screen::Choice;
 use crate::setting_write::SettingError;
 use crate::snapshot::{Reader, boot_times, detected_cpu};
+use crate::status_format::degrees;
+use crate::text::on_or_off;
 use crate::tuning::{Past, past};
 use crate::windows_settings::{
     PlanSetting, PowerMode, on_ac_power, read_plan_setting, read_power_mode, read_refresh_rates,
@@ -31,10 +33,11 @@ use asus_acpi::{
     open_write_coordinator, parse_devs_test, running_foreign_writer, set_battery_charge_limit_wmi,
 };
 use asus_model::ModelIdentity;
-use asus_planner::silicon::nvidia::MAX_CLOCK_MHZ;
+use asus_planner::extra::boot_sound_checkbox;
+use asus_planner::silicon::nvidia::{MAX_CLOCK_MHZ, default_max_gpu_power};
 use asus_planner::silicon::smu::CpuFamily;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::UI::Shell::IsUserAnAdmin;
@@ -46,6 +49,8 @@ const FAN_MAXIMUM_POLL: Duration = Duration::from_secs(1);
 /// `KillSmartDisplayControl`。
 pub const SMART_DISPLAY: &str = "ASUSSmartDisplayControl";
 const BOOT_TRIES: u32 = 20;
+/// 固件读不出开机音效时，上次选的值。
+pub const BOOT_SOUND: &str = "boot_sound";
 
 /// 用户可以要求的改动。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,6 +58,7 @@ pub enum Action {
     /// 0 Standard，1 Eco。
     GpuEco(i32),
     /// 0 独显直连，1 混合输出；写入后立刻重启电脑。
+    /// 换成或离开独显直连，重启后生效：2 为 Ultimate；0、1 是离开时选的模式。
     GpuMux(i32),
     BootSound(bool),
     ChargeLimit(i32),
@@ -94,14 +100,11 @@ pub enum Action {
 /// 成功时返回确认依据。
 type Run = Box<dyn FnOnce(&Control) -> Result<String, String> + Send>;
 
-/// 准备好的写入。与源码一样，多数改动按下就写，不询问。
+/// 准备好的写入。不带确认文字：要先问的几种见 `app::questions`。
 pub struct Proposal {
     pub what: String,
     pub before: String,
     pub after: String,
-    pub title: String,
-    pub body: String,
-    pub detail: String,
     /// 撤销时重新提出的改动。
     pub undo: Option<Action>,
     pub run: Run,
@@ -132,6 +135,15 @@ pub struct Known {
     fan_max: Option<[i32; 3]>,
 }
 
+/// 源码直接写进标签的结果。
+#[derive(Default)]
+pub struct Results {
+    /// `labelFansResult`。
+    pub fans: String,
+    /// `labelRisky`。
+    pub tuning: String,
+}
+
 /// 写入状态。本进程确认过的值留在这里，界面只读取。
 pub struct Control {
     pub model: ModelIdentity,
@@ -158,6 +170,10 @@ pub struct Control {
     gpu_search: Mutex<Option<(Instant, VecDeque<Duration>)>>,
     /// `nvRestartPending`。
     pub nvidia_pending: AtomicBool,
+    /// 正在等着重启 NVIDIA 服务。
+    pub nvidia_restarting: AtomicBool,
+    /// `labelFansResult`：曲线图下面的一行说明。
+    results: Mutex<Results>,
     /// 有 XG Mobile 的 HID 接口。
     pub(crate) xgm: AtomicBool,
     pub aura: Aura,
@@ -165,6 +181,8 @@ pub struct Control {
     /// `forceVisual`：用户点开了 HDR 时隐藏的色彩设置。
     pub force_visual: AtomicBool,
     pub(crate) mkeys: Mutex<MKeys>,
+    /// `GetMaxGPUPower`：独显的总功耗（瓦）。独显在用时才问得到，之前是机型的默认值。
+    pub gpu_total: AtomicI32,
     /// 任一回滚失败后置位，直到重启应用都不再允许写入。协调器每次写入新建，
     /// 它自己的锁定状态不会跨越两次写入。
     faulted: AtomicBool,
@@ -187,6 +205,7 @@ impl std::ops::Deref for Writer {
 impl Control {
     pub fn new(model: ModelIdentity, memory: Memory) -> Self {
         let cpu = detected_cpu();
+        let gpu_total = default_max_gpu_power(&model.model).into();
         let control = Self {
             model,
             cpu,
@@ -204,11 +223,14 @@ impl Control {
             shows_gpu_power: AtomicBool::new(false),
             gpu_search: Mutex::new(None),
             nvidia_pending: AtomicBool::new(false),
+            nvidia_restarting: AtomicBool::new(false),
+            results: Mutex::default(),
             xgm: AtomicBool::new(false),
             aura: Aura::default(),
             fn_lock: OnceLock::new(),
             force_visual: AtomicBool::new(false),
             mkeys: Mutex::default(),
+            gpu_total,
             faulted: AtomicBool::new(false),
         };
         let limits = control.tuning_limits();
@@ -326,27 +348,22 @@ impl Control {
         !self.locked() && self.firmware().is_some()
     }
 
+    pub fn results(&self) -> MutexGuard<'_, Results> {
+        self.results.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// 记录写入错误；回滚失败会锁定后续所有写入。
     pub(crate) fn write_error(&self, error: &WriteError) -> String {
         if matches!(error, WriteError::RollbackFailed(_) | WriteError::Faulted) {
             self.faulted.store(true, Ordering::Release);
         }
         match error {
-            WriteError::IndirectReadbackFailed { .. } => t!(
-                "The laptop did not respond as expected. The previous value was written back.",
-                "筆電沒有出現預期的反應，已寫回先前的值。",
-                "笔记本没有出现预期的反应，已写回先前的值。"
-            ),
             WriteError::IndirectReadbackUnobservable(reason) => t!(
                 "Nothing was written, because the result could not be checked: {reason}",
                 "沒有寫入，因為無法判斷結果：{reason}",
                 "没有写入，因为无法判断结果：{reason}"
             ),
-            WriteError::FanCurvesUnsupported => t!(
-                "This model does not accept custom fan curves.",
-                "這個型號不接受自訂風扇曲線。",
-                "这个型号不接受自定义风扇曲线。"
-            ),
+            WriteError::FanCurvesUnsupported => curves_unsupported(),
             WriteError::RollbackFailed(reason) => t!(
                 "The previous value could not be written back ({reason}). Writing stays locked until this app restarts.",
                 "無法寫回先前的值（{reason}）。在重新啟動本程式之前，不能再寫入。",
@@ -460,7 +477,7 @@ impl Control {
         self.gate()?;
         match action {
             Action::GpuEco(eco) => self.gpu_eco(eco),
-            Action::GpuMux(mux) => self.gpu_mux(mux),
+            Action::GpuMux(mode) => self.gpu_mux(i32::from(mode != 2)),
             Action::BootSound(enabled) => self.boot_sound(enabled),
             Action::ChargeLimit(limit) => self.charge(limit),
             Action::Fans(curves) => self.fan_curves(curves),
@@ -575,28 +592,9 @@ impl Control {
         )
         .map_err(|error| error.to_string())?;
         Ok(Proposal {
-            what: t!("GPU mode", "顯示卡模式", "显卡模式"),
+            what: t!("GPU Mode", "顯示卡模式", "显卡模式"),
             before: name(current),
             after: name(requested),
-            title: t!("Reboot now?", "立即重新啟動？", "现在重启吗？"),
-            body: if requested == 0 {
-                t!(
-                    "Ultimate Mode requires restart",
-                    "獨顯輸出需要重新啟動",
-                    "切换到独显直连需要重启"
-                )
-            } else {
-                t!(
-                    "Switching off Ultimate Mode requires restart",
-                    "關閉獨顯輸出需要重新啟動",
-                    "关闭独显直连需要重启"
-                )
-            },
-            detail: t!(
-                "Open programs are closed without saving.",
-                "開著的程式會直接關閉，不會存檔。",
-                "打开的程序会直接关闭，不会保存。"
-            ),
             undo: None,
             run: Box::new(move |control| {
                 control.wait_for_mode();
@@ -679,29 +677,6 @@ impl Control {
             Vec::new()
         };
         let nvidia = self.administrator && self.nvidia_services.load(Ordering::Relaxed);
-        let effect = if !programs.is_empty() {
-            let mut names: Vec<&str> = programs.iter().map(|(_, name)| name.as_str()).collect();
-            names.sort_unstable();
-            names.dedup();
-            let names = names.join(", ");
-            t!(
-                "The dGPU is switched off. These programs use it and are closed without saving: {names}.",
-                "獨立顯示卡會關閉。以下程式正在使用它，會直接關閉且不存檔：{names}。",
-                "独显会关闭。以下程序正在使用它，会直接关闭且不保存：{names}。"
-            )
-        } else if requested == 1 {
-            t!(
-                "The dGPU is switched off. Close programs that use it first.",
-                "獨立顯示卡會關閉。請先關閉正在使用它的程式。",
-                "独显会关闭。请先关闭正在使用它的程序。"
-            )
-        } else {
-            t!(
-                "The dGPU is switched on.",
-                "獨立顯示卡會開啟。",
-                "独显会开启。"
-            )
-        };
         let authority = WriteAuthority::authorize_gpu_eco(
             &self.model.model,
             &self.model.bios,
@@ -710,14 +685,7 @@ impl Control {
         )
         .map_err(|error| error.to_string())?;
         Ok(Proposal {
-            what: t!("GPU mode", "顯示卡模式", "显卡模式"),
-            title: t!(
-                "Switch the GPU mode from {before} to {after}",
-                "顯示卡模式由{before}改為{after}",
-                "显卡模式由{before}改为{after}"
-            ),
-            body: effect,
-            detail: exact_detail(&before),
+            what: t!("GPU Mode", "顯示卡模式", "显卡模式"),
             before,
             after,
             undo: Some(Action::GpuEco(current)),
@@ -753,40 +721,43 @@ impl Control {
         })
     }
 
+    /// `CheckBootSound_CheckedChanged`。固件读回 0 或 1 的机型核对读回值；
+    /// 读不出开关的机型只写入，画面显示记住的选择。
     fn boot_sound(&self, requested: bool) -> Result<Proposal, String> {
-        let current = read_switch(DeviceId::BOOT_SOUND)?;
-        differs(&current, &i32::from(requested))?;
-        let (before, after) = (on_off(current == 1), on_off(requested));
-        let authority = WriteAuthority::authorize_boot_sound(
-            &self.model.model,
-            &self.model.bios,
-            ReadEvidence::boot_sound(current),
-            true,
-        )
-        .map_err(|error| error.to_string())?;
-        Ok(Proposal {
-            what: t!("Boot sound", "開機音效", "开机音效"),
-            title: t!(
-                "Turn the boot sound {after}",
-                "開機音效改為{after}",
-                "开机音效改为{after}"
-            ),
-            body: t!(
-                "You hear the difference the next time the laptop starts.",
-                "下次開機時生效。",
-                "下次开机时生效。"
-            ),
-            detail: exact_detail(&before),
-            before,
-            after,
-            undo: Some(Action::BootSound(!requested)),
-            run: Box::new(move |control| {
-                Self::coordinator(authority)?
-                    .set_boot_sound(requested)
-                    .map(|_| firmware_proof())
-                    .map_err(|error| control.write_error(&error))
-            }),
-        })
+        let read = self.read_scalar(DeviceId::BOOT_SOUND).unwrap_or(-1);
+        let (shown, current) = boot_sound_checkbox(read, self.option(BOOT_SOUND));
+        if !shown {
+            return Err(not_reported());
+        }
+        differs(&current, &requested)?;
+        let authority = matches!(read, 0 | 1)
+            .then(|| {
+                WriteAuthority::authorize_boot_sound(
+                    &self.model.model,
+                    &self.model.bios,
+                    ReadEvidence::boot_sound(read),
+                    true,
+                )
+            })
+            .transpose()
+            .map_err(|error| error.to_string())?;
+        Ok(immediate(
+            t!("Boot Sound", "開機音效", "开机音效"),
+            on_or_off(current),
+            on_or_off(requested),
+            Some(Action::BootSound(!requested)),
+            move |control| {
+                if let Some(authority) = authority {
+                    Self::coordinator(authority)?
+                        .set_boot_sound(requested)
+                        .map_err(|error| control.write_error(&error))?;
+                } else {
+                    control.write_setting(DeviceId::BOOT_SOUND, i32::from(requested))?;
+                }
+                control.set_option(BOOT_SOUND, i32::from(requested));
+                Ok(firmware_proof())
+            },
+        ))
     }
 
     /// `SetBatteryChargeLimit`：同时取消一次充满。
@@ -841,7 +812,7 @@ impl Control {
             }
         }
         Ok(immediate(
-            t!("Fan curves", "風扇曲線", "风扇曲线"),
+            t!("Fan Curves", "風扇曲線", "风扇曲线"),
             t!("previous curves", "先前的曲線", "先前的曲线"),
             t!("new curves", "新曲線", "新曲线"),
             saved.or(firmware).map(Action::Fans),
@@ -882,7 +853,7 @@ impl Control {
                 .map(|(sustained, slow)| Action::PowerLimit(sustained, slow)),
             move |control| {
                 control.edit_mode(|settings| {
-                    control.push_hidden_fast(settings, requested.0, requested.1);
+                    control.push_fast(settings, requested.0, requested.1);
                     settings.power = Some(requested);
                 });
                 control.ask_for_smu();
@@ -896,14 +867,22 @@ impl Control {
         ))
     }
 
+    /// 滑杆的范围；固件没有这一项时为 None。
+    pub fn extra_range(&self, extra: Extra) -> Option<(i32, i32)> {
+        let (low, high) = self.firmware()?.extra(extra)?;
+        if extra != Extra::GpuPower {
+            return Some((low, high));
+        }
+        // `InitGPUPower`：`high` 按最大的总功耗算，换成这台电脑的。
+        let total = self.gpu_total.load(Ordering::Relaxed);
+        Some((low, (high - (machine::GPU_TOTAL - total)).max(low + 1)))
+    }
+
     /// 没有设过时滑杆的位置：显卡功耗和迟滞是固件现在的值，fPPT 是另外两个值中较大的，
     /// 其余是范围的上限。`stored` 是固件现在的值。
     pub fn extra_value(&self, extra: Extra, stored: Option<i32>) -> i32 {
         let settings = self.settings();
-        let (low, high) = self
-            .firmware()
-            .and_then(|found| found.extra(extra))
-            .unwrap_or_default();
+        let (low, high) = self.extra_range(extra).unwrap_or_default();
         let saved = settings.extras[extra as usize];
         let value = match extra {
             Extra::FastPower => {
@@ -938,8 +917,8 @@ impl Control {
 
     /// 松开滑杆：记在当前模式里，再写该写的部分。
     fn extra(&self, extra: Extra, requested: i32) -> Result<Proposal, String> {
-        let firmware = self.firmware().ok_or_else(no_firmware)?;
-        let (low, high) = firmware.extra(extra).ok_or_else(not_reported)?;
+        self.firmware().ok_or_else(no_firmware)?;
+        let (low, high) = self.extra_range(extra).ok_or_else(not_reported)?;
         if !(low..=high).contains(&requested) {
             return Err(range_error(low, high));
         }
@@ -948,13 +927,20 @@ impl Control {
         if self.settings().extras[extra as usize] == Some(requested) {
             return Err(String::new());
         }
-        // 两个迟滞一起保存和写入。
-        let other = match extra {
-            Extra::HysteresisUp => Some(Extra::HysteresisDown),
-            Extra::HysteresisDown => Some(Extra::HysteresisUp),
-            _ => None,
-        }
-        .map(|other| (other, current(other)));
+        // `trackGPUPower_Scroll` 和 `TrackHysteresis_Scroll`：同组的滑杆一起保存和写入。
+        let group: &[Extra] = match extra {
+            Extra::HysteresisUp | Extra::HysteresisDown => {
+                &[Extra::HysteresisUp, Extra::HysteresisDown]
+            }
+            Extra::GpuPower | Extra::GpuBoost | Extra::GpuTemperature => &Extra::GPU,
+            _ => &[],
+        };
+        let others: Vec<(Extra, i32)> = group
+            .iter()
+            .filter(|other| **other != extra && self.extra_range(**other).is_some())
+            .map(|other| (*other, current(*other)))
+            .collect();
+        let default_power = self.default_power();
         let name = move |value| extra_text(extra, value);
         Ok(immediate(
             extra_name(extra),
@@ -964,11 +950,12 @@ impl Control {
             move |control| {
                 control.edit_mode(|settings| {
                     settings.extras[extra as usize] = Some(requested);
-                    if let Some((other, value)) = other {
+                    for (other, value) in others {
                         settings.extras[other as usize] = Some(value);
                     }
                     // `TrackFast_Scroll`：另外两个值不高于 fPPT。
-                    if let (Extra::FastPower, Some((total, slow))) = (extra, settings.power) {
+                    if extra == Extra::FastPower {
+                        let (total, slow) = settings.power.unwrap_or(default_power);
                         settings.power = Some((total.min(requested), slow.min(requested)));
                     }
                 });
@@ -1001,7 +988,7 @@ impl Control {
     }
 
     /// 固件在切换模式后载入的默认曲线，已经修正。
-    fn firmware_fan_curves(&self, base: i32) -> Option<Curves> {
+    pub(crate) fn firmware_fan_curves(&self, base: i32) -> Option<Curves> {
         let curves = crate::snapshot::firmware_curves(&open_read_only().ok()?, base as u32)?;
         Some(curves.normalized(base, self.clamps_fans()))
     }
@@ -1009,7 +996,7 @@ impl Control {
     fn factory_proposal(&self) -> Proposal {
         let base = self.base();
         immediate(
-            t!("Factory defaults", "恢復預設值", "恢复默认值"),
+            t!("Factory Defaults", "恢復預設值", "恢复默认值"),
             self.mode_name(self.mode()),
             t!("firmware default", "韌體預設", "固件默认"),
             None,
@@ -1025,13 +1012,13 @@ impl Control {
         let current = read_power_mode()?;
         differs(&current, &requested)?;
         let name = |mode| match mode {
-            PowerMode::Efficiency => t!("best power efficiency", "最佳電源效率", "最佳能效"),
-            PowerMode::Balanced => t!("balanced", "平衡", "平衡"),
-            PowerMode::Performance => t!("best performance", "最佳效能", "最佳性能"),
+            PowerMode::Efficiency => t!("Best Power Efficiency", "最佳電源效率", "最佳能效"),
+            PowerMode::Balanced => t!("Balanced", "平衡", "平衡"),
+            PowerMode::Performance => t!("Best Performance", "最佳效能", "最佳性能"),
             PowerMode::HighPerformancePlan => {
-                t!("high performance plan", "高效能計畫", "高性能计划")
+                t!("High Performance Plan", "高效能計畫", "高性能计划")
             }
-            PowerMode::Other => t!("other", "其他", "其他"),
+            PowerMode::Other => t!("Other", "其他", "其他"),
         };
         Ok(immediate(
             t!("Windows power mode", "Windows 電源模式", "Windows 电源模式"),
@@ -1056,11 +1043,15 @@ impl Control {
         restore: impl FnOnce() -> Result<(), String>,
     ) -> Result<T, String> {
         result.map_err(|reason| match restore() {
-            Ok(()) => t!(
-                "{reason} The previous value was written back.",
-                "{reason}已寫回先前的值。",
-                "{reason}已写回先前的值。"
-            ),
+            Ok(()) => {
+                // 有的原因自带句号，有的没有。
+                let reason = reason.trim_end_matches(['.', '。']);
+                t!(
+                    "{reason}. The previous value was written back.",
+                    "{reason}。已寫回先前的值。",
+                    "{reason}。已写回先前的值。"
+                )
+            }
             Err(error) => self.write_error(&WriteError::RollbackFailed(error)),
         })
     }
@@ -1144,6 +1135,7 @@ impl Control {
 
     /// `IsUsedGPU`。
     pub fn gpu_in_use(&self) -> bool {
+        self.wait_for_gpu();
         if self.has_clocks() {
             return self.clocks().is_some_and(|clocks| clocks.in_use());
         }
@@ -1189,6 +1181,7 @@ impl Control {
         // 与源码一样，前一步不成功也继续：有的机型没有亮灯时机，灯效仍然能写。
         let power = self.send_power(self.light_power());
         let level = self.light_level(None);
+        self.send_wheel();
         self.light_effect().and(power).and(level)?;
         self.known().keyboard = true;
         Ok(())
@@ -1248,7 +1241,7 @@ impl Control {
             let zone = (0..4).find(|zone| (previous ^ requested) >> (zone * 3) & 7 != 0);
             match zone {
                 Some(zone) => light_name(KeyboardLight::Power(states >> (zone * 3) & 7)),
-                None => on_off(states & (previous ^ requested) != 0),
+                None => on_or_off(states & (previous ^ requested) != 0),
             }
         };
         Ok(immediate(
@@ -1285,42 +1278,35 @@ impl Control {
     fn calibrate_fans(&self) -> Result<Proposal, String> {
         let saved = self.firmware_settings(&self.settings());
         let authority = self.accepted_authority()?;
-        let mode = self.mode_name(self.mode());
         Ok(Proposal {
             what: t!("Fan top speed", "風扇最高轉速", "风扇最高转速"),
             before: t!("not measured", "未測量", "未测量"),
             after: t!("measured", "已測量", "已测量"),
-            title: t!(
-                "Measure the fans' top speed",
-                "測量風扇最高轉速",
-                "测量风扇最高转速"
-            ),
-            body: t!(
-                "Both fans run at full speed for up to two minutes. It is loud.",
-                "兩個風扇會全速運轉，最長兩分鐘，聲音很大。",
-                "两个风扇会全速运转，最长两分钟，声音很大。"
-            ),
-            detail: t!(
-                "{mode}, your fan curves and your CPU power limit are written back afterwards. The result only changes the speed scale of the curves.",
-                "測完會寫回{mode}模式、你的風扇曲線和 CPU 功耗上限。結果只影響曲線圖的轉速刻度。",
-                "测完会写回{mode}、你的风扇曲线和 CPU 功耗上限。结果只影响曲线图的转速刻度。"
-            ),
             undo: None,
             run: Box::new(move |control| {
                 control.wait_for_mode();
                 let measured = Self::coordinator(authority)?
-                    .measure_fan_maximum(&saved, &mut || {
+                    .measure_fan_maximum(&saved, &mut |top, same| {
+                        let label = t!(
+                            "Measuring Max Speed",
+                            "正在測量最高轉速",
+                            "正在测量最高转速"
+                        );
+                        control.results().fans =
+                            format!("{} ({same}s)", fan_tops(&label, top, true, top[2] > 10));
                         std::thread::sleep(FAN_MAXIMUM_POLL);
                     })
-                    .map_err(|error| control.write_error(&error))?;
+                    .map_err(|error| {
+                        control.results().fans.clear();
+                        control.write_error(&error)
+                    })?;
                 control.known().fan_max = Some(measured);
-                // `FinishCalibration`：只列出测到的风扇。
-                let fans = ["CPU", "GPU", "Mid"].into_iter().zip(measured);
-                let fans: Vec<_> = fans
-                    .filter(|(_, top)| *top > 0)
-                    .map(|(name, top)| format!("{name} {} RPM", top * 100))
-                    .collect();
-                Ok(fans.join(&t!(", ", "，", "，")))
+                let result = {
+                    let label = t!("Measured", "已測量", "已测量");
+                    fan_tops(&label, measured, measured[1] > 0, measured[2] > 0)
+                };
+                control.results().fans.clone_from(&result);
+                Ok(result)
             }),
         })
     }
@@ -1339,28 +1325,14 @@ impl Control {
                 t!("stopped", "已停止", "已停止")
             }
         };
-        let mut proposal = setting(
+        Ok(setting(
             t!("ASUS services", "ASUS 服務", "ASUS 服务"),
             format!("{running}/{installed}"),
             state(run),
             Action::AsusServices(!run),
             windows_proof(),
             move || services::set_asus(run).map_err(SettingError::Failed),
-        );
-        proposal.detail = if run {
-            t!(
-                "They also start with Windows again.",
-                "之後也會隨 Windows 啟動。",
-                "之后也会随 Windows 启动。"
-            )
-        } else {
-            t!(
-                "They are also kept from starting with Windows. Armoury Crate and MyASUS stop working.",
-                "之後不再隨 Windows 啟動。Armoury Crate 和 MyASUS 會無法使用。",
-                "之后不再随 Windows 启动。Armoury Crate 和 MyASUS 会无法使用。"
-            )
-        };
-        Ok(proposal)
+        ))
     }
 
     fn keyboard_light(&self, requested: KeyboardLight) -> Result<Proposal, String> {
@@ -1371,11 +1343,17 @@ impl Control {
             KeyboardLight::Level(value @ 0..=3) => {
                 let previous = KeyboardLight::Level(level);
                 return Ok(light_change(previous, requested, move |control| {
+                    // `SetBacklight` 先存再送：ROG Ally 按存着的亮度调暗颜色。
+                    let save = |level| {
+                        control.remember(|memory| {
+                            std::mem::replace(&mut memory.key_level[power_source()], level)
+                        })
+                    };
+                    let stored = save(Some(value));
                     control.restore_on_error(control.send_level(value), || {
+                        save(stored);
                         control.send_level(level)
-                    })?;
-                    control.remember(|memory| memory.key_level[power_source()] = Some(value));
-                    Ok(())
+                    })
                 }));
             }
             KeyboardLight::Mode(mode) if self.light_modes().contains(&mode) => {
@@ -1433,9 +1411,6 @@ impl Control {
         let (old, new) = (value(previous), value((mode, temperature)));
         Ok(Proposal {
             what: t!("Screen colours", "螢幕色彩", "屏幕色彩"),
-            title: String::new(),
-            body: String::new(),
-            detail: String::new(),
             before,
             after,
             undo: Some(Action::Visual(previous.0, previous.1)),
@@ -1470,9 +1445,9 @@ impl Control {
             error
         };
         Ok(setting(
-            t!("Run on startup", "開機時執行", "开机时运行"),
-            on_off(current),
-            on_off(requested),
+            t!("Run on Startup", "開機時執行", "开机时运行"),
+            on_or_off(current),
+            on_or_off(requested),
             Action::Startup(current),
             windows_proof(),
             move || {
@@ -1495,9 +1470,6 @@ pub(crate) fn immediate(
         what,
         before,
         after,
-        title: String::new(),
-        body: String::new(),
-        detail: String::new(),
         undo,
         run: Box::new(run),
     }
@@ -1511,7 +1483,7 @@ fn apply_tuning() -> Proposal {
         t!("selected values", "選好的值", "选好的值"),
         None,
         |control| {
-            control.write_tuning()?;
+            control.apply_tuning()?;
             Ok(tuning_proof(control))
         },
     )
@@ -1525,8 +1497,8 @@ fn auto_tuning(enabled: bool) -> Proposal {
             "自動套用 CPU 調校",
             "自动套用 CPU 调校"
         ),
-        on_off(!enabled),
-        on_off(enabled),
+        on_or_off(!enabled),
+        on_or_off(enabled),
         Some(Action::AutoTuning(!enabled)),
         move |control| {
             control.edit_mode(|settings| settings.apply_tuning = enabled);
@@ -1550,8 +1522,8 @@ fn tuning_proof(control: &Control) -> String {
 fn charge_full(enabled: bool) -> Proposal {
     immediate(
         t!("Charge to 100% once", "這次充到 100%", "这次充到 100%"),
-        on_off(!enabled),
-        on_off(enabled),
+        on_or_off(!enabled),
+        on_or_off(enabled),
         Some(Action::ChargeFull(!enabled)),
         move |control| {
             control.remember(|memory| memory.charge_full = enabled);
@@ -1559,6 +1531,27 @@ fn charge_full(enabled: bool) -> Proposal {
             Ok(accepted_proof())
         },
     )
+}
+
+pub(crate) fn curves_unsupported() -> String {
+    t!(
+        "Model doesn't support custom fan curves",
+        "這個型號不支援自訂風扇曲線",
+        "这个型号不支持自定义风扇曲线"
+    )
+}
+
+/// 各个风扇的最高转速，读数以百转为单位；`gpu`、`mid` 是列不列出。
+fn fan_tops(label: &str, top: [i32; 3], gpu: bool, mid: bool) -> String {
+    let [cpu_top, gpu_top, mid_top] = top.map(|fan| fan * 100);
+    let mut text = format!("{label} - CPU: {cpu_top}");
+    if gpu {
+        text += &format!(", GPU: {gpu_top}");
+    }
+    if mid {
+        text += &format!(", Mid: {mid_top}");
+    }
+    text
 }
 
 /// 没有打开套用时只记下数值。
@@ -1605,17 +1598,6 @@ fn setting(
     write: impl FnOnce() -> Result<(), SettingError> + Send + 'static,
 ) -> Proposal {
     Proposal {
-        title: t!(
-            "{what}: from {before} to {after}",
-            "{what}由{before}改為{after}",
-            "{what}由{before}改为{after}"
-        ),
-        body: t!(
-            "The value is read back right after the write.",
-            "寫入後立即讀回核對。",
-            "写入后立即读回核对。"
-        ),
-        detail: exact_detail(&before),
         what,
         before,
         after,
@@ -1634,7 +1616,7 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
     let current = read_plan_setting(plan)?;
     differs(&current, &requested)?;
     let what = match plan {
-        PlanSetting::Boost => t!("CPU boost", "CPU 睿頻", "CPU 睿频"),
+        PlanSetting::Boost => t!("CPU Boost", "CPU 睿頻", "CPU 睿频"),
         PlanSetting::PcieLinkState => {
             t!("PCIe power saving", "PCIe 省電", "PCIe 省电")
         }
@@ -1647,7 +1629,7 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
         }
     };
     let value = |value: u32| match (plan, value) {
-        (PlanSetting::HibernateAfter, 0) => t!("never", "從不", "从不"),
+        (PlanSetting::HibernateAfter, 0) => t!("Never", "從不", "从不"),
         (PlanSetting::HibernateAfter, seconds) => {
             let minutes = seconds / 60;
             t!(
@@ -1666,8 +1648,8 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
         (PlanSetting::StandbyNetwork, 2) => {
             t!("managed by Windows", "由 Windows 管理", "由 Windows 管理")
         }
-        (_, 0) => on_off(false),
-        (_, 1) => on_off(true),
+        (_, 0) => on_or_off(false),
+        (_, 1) => on_or_off(true),
         (_, other) => other.to_string(),
     };
     let name = |(ac, dc): (u32, u32)| match plan {
@@ -1725,14 +1707,6 @@ fn range_error(minimum: i32, maximum: i32) -> String {
         "Enter a value from {minimum} to {maximum}.",
         "請輸入 {minimum} 至 {maximum} 之間的值。",
         "请输入 {minimum} 至 {maximum} 之间的值。"
-    )
-}
-
-fn exact_detail(before: &str) -> String {
-    t!(
-        "If the readback differs, {before} is restored.",
-        "讀回不符時恢復為{before}。",
-        "读回不符时恢复为{before}。"
     )
 }
 
@@ -1824,14 +1798,6 @@ pub(crate) fn clocks_need_administrator() -> String {
     )
 }
 
-pub(crate) fn on_off(on: bool) -> String {
-    if on {
-        t!("on", "開啟", "开启")
-    } else {
-        t!("off", "關閉", "关闭")
-    }
-}
-
 /// 内置模式的名称；自定义模式见 `Control::mode_name`。
 pub fn mode_name(mode: i32) -> String {
     match mode {
@@ -1850,7 +1816,7 @@ fn light_change(
         KeyboardLight::Level(_) => t!("Keyboard brightness", "鍵盤亮度", "键盘亮度"),
         KeyboardLight::Speed(_) => t!("Keyboard animation speed", "鍵盤動畫速度", "键盘动画速度"),
         KeyboardLight::Color(2, _) | KeyboardLight::Rear(_) => {
-            t!("Rear light", "背面燈光", "背面灯光")
+            t!("Rear Light", "背面燈光", "背面灯光")
         }
         KeyboardLight::Color(..) => t!("Keyboard colour", "鍵盤顏色", "键盘颜色"),
         _ => t!("Keyboard effect", "鍵盤燈效", "键盘灯效"),
@@ -1893,19 +1859,19 @@ pub fn light_mode_name(mode: i32) -> String {
 
 pub fn light_name(light: KeyboardLight) -> String {
     match light {
-        KeyboardLight::Level(0) => on_off(false),
-        KeyboardLight::Level(1) => t!("low", "低", "低"),
-        KeyboardLight::Level(2) => t!("medium", "中", "中"),
-        KeyboardLight::Level(_) => t!("high", "高", "高"),
-        KeyboardLight::Speed(0) => t!("slow", "慢", "慢"),
-        KeyboardLight::Speed(2) => t!("fast", "快", "快"),
-        KeyboardLight::Speed(_) => t!("normal", "正常", "正常"),
-        KeyboardLight::Power(0) => t!("never", "從不", "从不"),
+        KeyboardLight::Level(0) => on_or_off(false),
+        KeyboardLight::Level(1) => t!("Low", "低", "低"),
+        KeyboardLight::Level(2) => t!("Mid", "中", "中"),
+        KeyboardLight::Level(_) => t!("Max", "高", "高"),
+        KeyboardLight::Speed(0) => t!("Slow", "慢", "慢"),
+        KeyboardLight::Speed(2) => t!("Fast", "快", "快"),
+        KeyboardLight::Speed(_) => t!("Normal", "正常", "正常"),
+        KeyboardLight::Power(0) => t!("Never", "從不", "从不"),
         KeyboardLight::Power(states) => {
             let mut names = Vec::new();
             for (bit, name) in [
-                (POWER_AWAKE, t!("awake", "使用中", "使用中")),
-                (POWER_SLEEP, t!("asleep", "睡眠時", "睡眠时")),
+                (POWER_AWAKE, t!("Awake", "使用中", "使用中")),
+                (POWER_SLEEP, t!("Sleep", "睡眠時", "睡眠时")),
                 (
                     POWER_BOOT,
                     t!("starting and shutting down", "開關機時", "开关机时"),
@@ -1956,11 +1922,11 @@ pub(crate) fn not_reported() -> String {
 
 fn extra_name(extra: Extra) -> String {
     match extra {
-        Extra::GpuPower => t!("GPU power", "顯示卡功耗", "显卡功耗"),
+        Extra::GpuPower => t!("GPU Power", "顯示卡功耗", "显卡功耗"),
         Extra::GpuBoost => t!("Dynamic Boost", "動態加速", "动态加速"),
         Extra::GpuTemperature => t!("GPU temperature target", "GPU 溫度目標", "GPU 温度目标"),
-        Extra::CrossLoad => String::from("Cross Loading"),
-        Extra::GpuToCpu => String::from("GPU to CPU"),
+        Extra::CrossLoad => String::from("Cross Loading Processor Power"),
+        Extra::GpuToCpu => String::from("GPU to CPU Dynamic Boost"),
         Extra::CpuTemperature => t!("CPU temperature limit", "CPU 溫度上限", "CPU 温度上限"),
         Extra::FastPower => String::from("fPPT"),
         Extra::HysteresisUp | Extra::HysteresisDown => {
@@ -1971,7 +1937,7 @@ fn extra_name(extra: Extra) -> String {
 
 fn extra_text(extra: Extra, value: i32) -> String {
     match extra {
-        Extra::GpuTemperature | Extra::CpuTemperature => format!("{value} °C"),
+        Extra::GpuTemperature | Extra::CpuTemperature => degrees(Some(value)),
         Extra::HysteresisUp => format!("↑ {value}"),
         Extra::HysteresisDown => format!("↓ {value}"),
         // 显示的是在基础功耗之上增加的部分。

@@ -33,7 +33,8 @@ pub struct Rgb {
 }
 
 impl Rgb {
-    pub const RED: Self = Self { r: 255, g: 0, b: 0 };
+    #[cfg(test)]
+    const RED: Self = Self { r: 255, g: 0, b: 0 };
     pub const BLACK: Self = Self { r: 0, g: 0, b: 0 };
 }
 
@@ -1113,14 +1114,6 @@ impl Headset {
             .map(|packet| vec![packet])
     }
 
-    pub fn energy_settings_packet(
-        self,
-        low_battery_warning: u8,
-        sleep_timer_minutes: u8,
-    ) -> Option<Vec<u8>> {
-        self.energy_settings_packet_with_prompt(low_battery_warning, sleep_timer_minutes, true)
-    }
-
     pub fn energy_settings_packet_with_prompt(
         self,
         low_battery_warning: u8,
@@ -1546,7 +1539,7 @@ mod tests {
             })
         );
         assert_eq!(
-            headset.energy_settings_packet(20, 5),
+            headset.energy_settings_packet_with_prompt(20, 5, true),
             Some(vec![0xcc, 0x51, 0x37, 0, 0, 5, 20, 1])
         );
         assert_eq!(headset.apply_lighting_packet(), vec![0xcc, 0x50, 0x55]);

@@ -64,6 +64,15 @@ msgstr "Vågen"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS og driveropdateringer"
 
+msgid "Back"
+msgstr "Baggrund"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Baggrundslys timeout på batteri"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Timeout for baggrundslys når tilsluttet"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Baggrundslys timeout tilsluttet / batteri"
 
@@ -223,6 +232,12 @@ msgstr "Ekstra indstillinger"
 msgid "Factory Defaults"
 msgstr "Gendan standarder"
 
+msgid "Fan"
+msgstr "Blæser"
+
+msgid "Fan Curves"
+msgstr "Blæserkurver"
+
 msgid "Fans + Power"
 msgstr "Blæser + Strøm"
 
@@ -335,7 +350,7 @@ msgid "Max refresh rate for lower latency"
 msgstr "Maks. opdateringshastighed for lavere latenstid"
 
 msgid "Medium"
-msgstr "Middel"
+msgstr "Mellem"
 
 msgid "Memory Clock Offset"
 msgstr "Memory Clock offset"
@@ -373,6 +388,9 @@ msgstr "Aldrig"
 msgid "New updates"
 msgstr "Nye opdateringer"
 
+msgid "No"
+msgstr "Nej"
+
 msgid "No new updates"
 msgstr "Ingen nye opdateringer"
 
@@ -380,7 +398,7 @@ msgid "Noise Reduction"
 msgstr "Støjreduktion"
 
 msgid "Off"
-msgstr "Slukket"
+msgstr "Fra"
 
 msgid "On"
 msgstr "Til"
@@ -396,6 +414,9 @@ msgstr "En zone"
 
 msgid "One time charge to 100%"
 msgstr "Engangsopladning til 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Åbn GHelper_Rust vindue"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimal skærmlysstyrke"
@@ -450,6 +471,9 @@ msgstr "Reager"
 
 msgid "Read Limits"
 msgstr "Læs grænser"
+
+msgid "Rear Light"
+msgstr "Bagbelysning"
 
 msgid "Reset"
 msgstr "Nulstil"
@@ -574,6 +598,9 @@ msgstr "Ultimativ"
 msgid "Underglow"
 msgstr "Underglød"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting er en eksperimentel og risikabel funktion. Hvis de anvendte værdier er for lave for din hardware, kan det blive ustabilt, lukke ned eller forårsage datakorruption. Hvis du ønsker at prøve - start fra små værdier først, klik på Anvend og test hvad der virker for dig."
+
 msgid "Updates"
 msgstr "Opdateringer"
 
@@ -607,28 +634,23 @@ msgstr "Lydløs"
 msgid "Volume Up"
 msgstr "Lydstyrke op"
 
+msgid "Yes"
+msgstr "Ja"
+
 msgid "dGPU exclusive"
 msgstr "dGPU eksklusivt"
 
 msgid "iGPU only"
 msgstr "Kun iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Strøm"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Middel"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Slukket"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Tilstand"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Brugerdefineret"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Balanceret"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Ydelse"

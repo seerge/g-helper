@@ -46,6 +46,7 @@ windows-sys = { workspace = true, features = [
     "Win32_Security_AppLocker",
     "Win32_Storage_FileSystem",
     "Win32_System_Diagnostics_Etw",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_IO",
     "Win32_System_Time",
     "Win32_System_ProcessStatus",
@@ -57,6 +58,13 @@ windows-sys = { workspace = true, features = [
     "Win32_UI_Accessibility",
     "Win32_UI_Controls_Dialogs",
 ] }
+
+# 只给 tests/previews.rs 用，不进程序。
+[target.'cfg(not(windows))'.dev-dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+slint-interpreter = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "bundle-translations"] }
+# 运行时才加载 fontconfig，编译不需要它的开发文件。
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
 
 [build-dependencies]
 slint-build = "1.19.1"

@@ -42,31 +42,14 @@ pub(super) fn fixed_request(name: &str, words: &[u64], output_words: usize) -> E
     execute_request(name, words, output_words).expect("fixed PawnIO request")
 }
 
-/// Copy the available portion of a successful response. Uncovered bytes retain their original output values.
-/// response must contain the bytes actually available in the returned buffer.
-pub fn copy_execute_output(ok: bool, returned: usize, response: &[u8], output: &mut [u64]) {
-    if !ok {
-        return;
-    }
-    for (word, part) in output
-        .iter_mut()
-        .zip(response[..returned.min(response.len())].chunks(8))
-    {
-        let mut bytes = word.to_le_bytes();
-        bytes[..part.len()].copy_from_slice(part);
-        *word = u64::from_le_bytes(bytes);
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ConnectResult {
-    Ok,
+pub enum ConnectError {
     NotInstalled,
     AccessDenied,
     OtherError,
 }
 
-impl ConnectResult {
+impl ConnectError {
     pub fn from_open_failure(error: u32) -> Self {
         match error {
             2 | 3 => Self::NotInstalled,
@@ -78,17 +61,6 @@ impl ConnectResult {
     pub fn is_pawn_installed(self) -> bool {
         self != Self::NotInstalled
     }
-}
-
-pub fn detect_amd(x64: bool, cpuid_supported: bool, ebx: u32, ecx: u32, edx: u32) -> bool {
-    x64 && cpuid_supported
-        && ebx.to_le_bytes() == *b"Auth"
-        && edx.to_le_bytes() == *b"enti"
-        && ecx.to_le_bytes() == *b"cAMD"
-}
-
-pub fn cpu_identity<'a, 'b>(name: Option<&'a str>, caption: Option<&'b str>) -> (&'a str, &'b str) {
-    (name.unwrap_or("").trim(), caption.unwrap_or("").trim())
 }
 
 pub fn supports_cpu_uv(name: &str) -> bool {
@@ -138,7 +110,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn execute_layout_and_partial_copy() {
+    fn execute_layout() {
         let request = execute_request("ioctl_read_msr", &[0x611], 1).unwrap();
         assert_eq!(request.control_code, 0xA1B2_2104);
         assert_eq!(request.output_bytes, 8);
@@ -150,23 +122,13 @@ mod tests {
         );
         let truncated = execute_request("é12345678901234567890123456789012345", &[], 0).unwrap();
         assert_eq!(truncated.input, b"?123456789012345678901234567890\0");
-        let mut out = [0xAABB_CCDD_EEFF_0000, 12];
-        copy_execute_output(false, 2, &[1, 2, 3], &mut out);
-        assert_eq!(out, [0xAABB_CCDD_EEFF_0000, 12]);
-        copy_execute_output(true, 2, &[1, 2, 3], &mut out);
-        assert_eq!(out, [0xAABB_CCDD_EEFF_0201, 12]);
         assert_eq!(load_payload(false, &[1]), None);
         assert_eq!(load_payload(true, &[]), None);
         assert_eq!(load_payload(true, &[1]), Some(&[1][..]));
     }
 
     #[test]
-    fn cpu_identity_features_and_connection_fallback() {
-        let (b, c, d) = (0x6874_7541, 0x444D_4163, 0x6974_6E65);
-        assert!(detect_amd(true, true, b, c, d));
-        assert!(!detect_amd(true, true, b, d, c));
-        assert!(!detect_amd(false, true, b, c, d));
-        assert_eq!(cpu_identity(None, Some(" AMD \t")), ("", "AMD"));
+    fn cpu_features_and_connection_fallback() {
         assert!(supports_cpu_uv("AMD Ryzen AI 9 HX"));
         assert!(!supports_cpu_uv("AMD RYZEN 9"));
         assert!(supports_igpu_uv("AMD Ryzen 7 6900HX"));
@@ -181,11 +143,11 @@ mod tests {
                 default_temp: 96
             }
         );
-        assert!(!ConnectResult::from_open_failure(3).is_pawn_installed());
+        assert!(!ConnectError::from_open_failure(3).is_pawn_installed());
         assert_eq!(
-            ConnectResult::from_open_failure(5),
-            ConnectResult::AccessDenied
+            ConnectError::from_open_failure(5),
+            ConnectError::AccessDenied
         );
-        assert!(ConnectResult::from_open_failure(6).is_pawn_installed());
+        assert!(ConnectError::from_open_failure(6).is_pawn_installed());
     }
 }

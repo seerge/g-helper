@@ -2,13 +2,6 @@
 //! `ScreenCCD.cs` 的 HDR/ACM 判定，及 `DisplayNative.cs` 所用参数。
 //! 枚举、Win32 互操作以及 GDI/CCD 缓冲区的实际分配由调用方负责。
 
-pub const QDC_ONLY_ACTIVE_PATHS: u32 = 2;
-pub const ENUM_CURRENT_SETTINGS: i32 = -1;
-pub const DEFAULT_DEVICE: &str = r"\\.\DISPLAY1";
-pub const CDS_UPDATEREGISTRY: u32 = 1;
-pub const DEVMODE_SIZE: usize = 156;
-const FREQUENCY_OFFSET: usize = 120;
-
 pub const OUTPUT_EMBEDDED_DISPLAYPORT: i32 = 11;
 pub const OUTPUT_INTERNAL: i32 = i32::MIN;
 
@@ -110,16 +103,8 @@ pub struct ColorStatus {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ColorLookupError {
-    BufferSizes,
     TargetName,
     AdvancedColor,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ColorPaths<'a> {
-    BufferSizesFailed,
-    QueryFailed,
-    Active(&'a [ColorPath<'a>]),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -129,14 +114,9 @@ pub struct ColorPath<'a> {
 }
 
 pub fn get_hdr_status(
-    paths: ColorPaths<'_>,
+    paths: &[ColorPath<'_>],
     saved_internal_name: Option<&str>,
 ) -> Result<ColorStatus, ColorLookupError> {
-    let paths = match paths {
-        ColorPaths::BufferSizesFailed => return Err(ColorLookupError::BufferSizes),
-        ColorPaths::QueryFailed => return Ok(ColorStatus::default()),
-        ColorPaths::Active(paths) => paths,
-    };
     for path in paths {
         let target = path.target.ok_or(ColorLookupError::TargetName)?;
         // CCD asks for color info even for an external path.
@@ -146,70 +126,4 @@ pub fn get_hdr_status(
         }
     }
     Ok(ColorStatus::default())
-}
-
-pub fn is_hdr(paths: ColorPaths<'_>, saved_internal_name: Option<&str>) -> bool {
-    get_hdr_status(paths, saved_internal_name).is_ok_and(|status| status.hdr)
-}
-
-/// A CCD device-info header stores LUID low/high halves followed by path ID.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PathId {
-    pub adapter_low: u32,
-    pub adapter_high: i32,
-    pub id: u32,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DeviceInfo {
-    SourceName,
-    TargetName,
-    AdvancedColor,
-}
-
-impl DeviceInfo {
-    pub fn header(self, path: PathId) -> [u8; 20] {
-        let (kind, size): (u32, u32) = match self {
-            Self::SourceName => (1, 84),
-            Self::TargetName => (2, 420),
-            Self::AdvancedColor => (9, 32),
-        };
-        let mut bytes = [0; 20];
-        bytes[0..4].copy_from_slice(&kind.to_le_bytes());
-        bytes[4..8].copy_from_slice(&size.to_le_bytes());
-        bytes[8..12].copy_from_slice(&path.adapter_low.to_le_bytes());
-        bytes[12..16].copy_from_slice(&path.adapter_high.to_le_bytes());
-        bytes[16..20].copy_from_slice(&path.id.to_le_bytes());
-        bytes
-    }
-}
-
-pub fn create_devmode() -> [u8; DEVMODE_SIZE] {
-    let mut bytes = [0; DEVMODE_SIZE];
-    bytes[36..38].copy_from_slice(&(DEVMODE_SIZE as u16).to_le_bytes());
-    bytes
-}
-
-pub fn get_refresh_rate(current_mode: Option<&[u8; DEVMODE_SIZE]>) -> i32 {
-    current_mode.map_or(-1, |mode| {
-        i32::from_le_bytes(
-            mode[FREQUENCY_OFFSET..FREQUENCY_OFFSET + 4]
-                .try_into()
-                .unwrap(),
-        )
-    })
-}
-
-/// Applies the exact DEVMODE field change after a fresh current-mode lookup.
-/// A missing observation or an equal frequency suppresses the change.
-pub fn set_refresh_rate(
-    current_mode: Option<[u8; DEVMODE_SIZE]>,
-    frequency: i32,
-) -> Option<[u8; DEVMODE_SIZE]> {
-    let mut mode = current_mode?;
-    if get_refresh_rate(Some(&mode)) == frequency {
-        return None;
-    }
-    mode[FREQUENCY_OFFSET..FREQUENCY_OFFSET + 4].copy_from_slice(&frequency.to_le_bytes());
-    Some(mode)
 }

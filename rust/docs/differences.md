@@ -4,15 +4,21 @@ Compared with G-Helper commit `ddece35f5cb3`.
 
 ## Missing
 
-Nothing is known to be missing. A review on 2026-12-22 compared about 715 behaviors with the source
-and found about 120 new differences. 0.295.1 and 0.295.2 fix them, apart from the ones below. The
-review read code, so it may have missed some, and most of the fixes need hardware that was not
-available.
+No missing feature is known at the moment. This page said the same before and was wrong, so there may
+be more. Most of the code needs hardware that was not available. These checks were made, and what
+they found is fixed apart from the differences below:
+
+- A review on 2026-12-22 compared about 715 behaviors with the source and found about 120 differences.
+- On 2026-12-23 a script found more, among them that color profiles could not be downloaded. It checks
+  that every setting, model name, message, web address and longer hexadecimal number in G-Helper's
+  source is also in the port. It is `tools/codegen/compare_source.py`, and `skipped.tsv` beside it
+  gives the reason for each exception. It compares names, not behavior.
+- On the same day, a search for ported functions that the program never called led to about 45 more.
 
 ## Different on purpose
 
-- When the firmware rejects a value, the previous one is restored. If that fails, all writes stop
-  until the program restarts.
+- When the firmware rejects a value, the previous one or the default of the performance mode is
+  restored. If that fails, all writes stop until the program restarts.
 - When you edit a fan curve, it ends at 100 °C at most, with points at least 1 °C apart and the last
   one at 60 % or more. A curve from G-Helper that breaks these limits is not taken over. Curves from
   the firmware are written unchanged.
@@ -33,8 +39,12 @@ available.
 - A sleeping NVIDIA GPU is not woken to read its temperature. The value from the firmware is shown.
 - A version of G-Helper that you chose to skip is not skipped here, because the updates differ.
 - After clamshell mode, the lid action you had before comes back, even if it was "do nothing".
+- The windows for accessories, AniMe Matrix, Slash and ROG Ally have G-Helper's controls but share one
+  layout.
 - The tray menu also has **Open** and an entry that switches between the two interfaces.
 - On-screen messages get wider when their text would not fit.
+- Texts that only the new interface has are in English and Chinese. The other 19 languages show them
+  in English, next to G-Helper's translations.
 - The `debug` panel sends nothing while writes are locked. Like G-Helper's, it checks and undoes
   nothing, so a wrong value can change fan or power settings.
 
@@ -66,7 +76,7 @@ cause is not known, so wait a while between changes.
 ## Not tested
 
 - Every other laptop model, and Windows 10
-- The additions in 0.295, 0.295.1 and 0.295.2, apart from the rows above. Most need hardware that the GA401QM lacks.
+- The additions since 0.295, apart from the rows above. Most need hardware that the GA401QM lacks.
 - AMD discrete GPUs, and CPU power on Intel through PawnIO
 - Restarting with administrator rights when Windows asks for them
 - Setting the charge limit through WMI at startup when the ASUS driver does not answer

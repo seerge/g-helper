@@ -76,6 +76,9 @@ msgstr "动画速度"
 msgid "Animations"
 msgstr "动画"
 
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
 msgid "Applied"
 msgstr "已套用"
 
@@ -118,29 +121,26 @@ msgstr "自动化与按键"
 msgid "Awake"
 msgstr "唤醒时"
 
-msgid "BIOS Fan Curves"
-msgstr "BIOS 风扇曲线"
-
 msgid "BIOS and Driver Updates"
 msgstr "BIOS 和驱动更新"
 
-msgid "Background"
+msgid "Back"
 msgstr "背景"
 
 msgid "Backlight Down"
 msgstr "调暗背光"
 
+msgid "Backlight Timeout when on battery"
+msgstr "使用电池时的背光超时"
+
+msgid "Backlight Timeout when plugged"
+msgstr "接通电源时的背光超时"
+
 msgid "Backlight Up"
 msgstr "调亮背光"
 
-msgid "Backlight timeout on battery"
-msgstr "使用电池时的背光超时"
-
 msgid "Backlight timeout plugged / on battery"
 msgstr "背光熄灭时间：插电 / 电池"
-
-msgid "Backlight timeout when plugged in"
-msgstr "接通电源时的背光超时"
 
 msgid "Balanced"
 msgstr "平衡模式"
@@ -238,14 +238,11 @@ msgstr "CPU 核心配置"
 msgid "CPU Fan Profile"
 msgstr "CPU 风扇配置文件"
 
-msgid "CPU Temperature Limit"
+msgid "CPU Temp Limit"
 msgstr "CPU 温度上限"
 
-msgid "CPU Undervolt"
-msgstr "CPU 降压"
-
-msgid "CPU boost"
-msgstr "CPU 睿频"
+msgid "CPU Temperature Limit"
+msgstr "CPU 温度上限"
 
 msgid "CPU power limit"
 msgstr "CPU 功耗上限"
@@ -255,9 +252,6 @@ msgstr "CPU 温度与降压"
 
 msgid "CPU temperature limit"
 msgstr "CPU 温度上限"
-
-msgid "CPU undervolting and the temperature limit need the PawnIO kernel driver."
-msgstr "CPU 降压和温度上限需要 PawnIO 内核驱动。"
 
 msgid "CPU: {0}  Fan: {1}"
 msgstr "CPU：{0}  风扇：{1}"
@@ -276,6 +270,9 @@ msgstr "取消"
 
 msgid "Charge"
 msgstr "电池电量"
+
+msgid "Chart"
+msgstr "图表"
 
 msgid "Check failed"
 msgstr "查询失败"
@@ -300,9 +297,6 @@ msgstr "更改频率需要以管理员身份运行本程序。"
 
 msgid "Clockwise"
 msgstr "顺时针"
-
-msgid "Close"
-msgstr "关闭"
 
 msgid "Close programs that keep the NVIDIA GPU on"
 msgstr "关闭占用 NVIDIA 显卡的程序"
@@ -352,8 +346,8 @@ msgstr "核心频率偏移量"
 msgid "Counterclockwise"
 msgstr "逆时针"
 
-msgid "Cross Loading"
-msgstr "交叉负载"
+msgid "Cross Loading Processor Power"
+msgstr "交叉负载处理器功耗"
 
 msgid "Curve in use"
 msgstr "曲线已套用"
@@ -427,9 +421,6 @@ msgstr "下载颜色配置文件"
 msgid "Download: {0}"
 msgstr "可下载：{0}"
 
-msgid "Drag to move, click to switch mode, scroll to resize, middle-click to reset the size"
-msgstr "拖动移动，点击切换模式，滚轮调整大小，按滚轮键还原大小"
-
 msgid "Drivers and Software"
 msgstr "驱动程序和软件"
 
@@ -482,7 +473,7 @@ msgid "Extra Settings"
 msgstr "更多设置"
 
 msgid "Extreme Low Motion Blur"
-msgstr "极端低速运动模糊"
+msgstr "极低动态模糊"
 
 msgid "Eyecare"
 msgstr "护眼"
@@ -490,14 +481,17 @@ msgstr "护眼"
 msgid "Factory Defaults"
 msgstr "恢复默认设置"
 
+msgid "Fan"
+msgstr "风扇"
+
+msgid "Fan Curves"
+msgstr "风扇曲线"
+
 msgid "Fan curve"
 msgstr "风扇曲线"
 
 msgid "Fan hysteresis"
 msgstr "风扇迟滞"
-
-msgid "Fan speed"
-msgstr "风扇转速"
 
 msgid "Fans + Power"
 msgstr "风扇 + 功率"
@@ -550,14 +544,17 @@ msgstr "GPU 设置"
 msgid "GPU clocks"
 msgstr "GPU 频率"
 
-msgid "GPU to CPU"
-msgstr "GPU 转给 CPU"
+msgid "GPU to CPU Dynamic Boost"
+msgstr "GPU 转给 CPU 的动态加速"
 
 msgid "GPU: {0}  Fan: {1}"
 msgstr "GPU：{0}  风扇：{1}"
 
 msgid "Game Over"
 msgstr "游戏结束"
+
+msgid "HDR Color Control"
+msgstr "HDR 色彩控制"
 
 msgid "Hazard"
 msgstr "命运"
@@ -631,6 +628,9 @@ msgstr "Keystone 声音"
 msgid "LED Status Indicators"
 msgstr "LED 状态指示器"
 
+msgid "Labels"
+msgstr "标签"
+
 msgid "Laptop Backlight"
 msgstr "背光"
 
@@ -679,8 +679,11 @@ msgstr "加载中"
 msgid "Lock Screen"
 msgstr "锁定屏幕"
 
+msgid "Logo"
+msgstr "标志"
+
 msgid "Low"
-msgstr "低亮度"
+msgstr "低"
 
 msgid "Low Battery Warning at"
 msgstr "低于该电量时警告"
@@ -696,9 +699,6 @@ msgstr "更高的刷新率和更低的延迟"
 
 msgid "Maximum"
 msgstr "上限"
-
-msgid "Measure top speed"
-msgstr "测量最高转速"
 
 msgid "Medium"
 msgstr "中"
@@ -751,9 +751,6 @@ msgstr "随音乐变化"
 msgid "Mute Mic"
 msgstr "静音麦克风"
 
-msgid "Names"
-msgstr "名称"
-
 msgid "Needs administrator"
 msgstr "需要管理员"
 
@@ -796,8 +793,11 @@ msgstr "不感兴趣"
 msgid "Now {0}, {1}"
 msgstr "当前 {0}，{1}"
 
+msgid "OK"
+msgstr "确定"
+
 msgid "Off"
-msgstr "背光关闭"
+msgstr "关"
 
 msgid "On"
 msgstr "开"
@@ -814,26 +814,17 @@ msgstr "接电源时才开启"
 msgid "One Zone"
 msgstr "单区"
 
-msgid "One line"
-msgstr "单行"
-
 msgid "One time charge to 100%"
 msgstr "一次性充电至 100%"
-
-msgid "Only in games"
-msgstr "只在游戏中显示"
 
 msgid "Only with an external screen and the charger connected"
 msgstr "只在接上外接屏幕和充电器时有效"
 
-msgid "Opacity"
-msgstr "不透明度"
-
 msgid "Open"
 msgstr "打开窗口"
 
-msgid "Open app window"
-msgstr "打开程序窗口"
+msgid "Open GHelper_Rust window"
+msgstr "打开GHelper_Rust窗口"
 
 msgid "Open log"
 msgstr "打开日志"
@@ -852,6 +843,9 @@ msgstr "超频"
 
 msgid "Overlay"
 msgstr "屏幕叠加"
+
+msgid "Overlay only in games"
+msgstr "只在游戏中显示"
 
 msgid "Performance"
 msgstr "性能"
@@ -886,9 +880,6 @@ msgstr "电源"
 msgid "Power Limits"
 msgstr "功率限制"
 
-msgid "Power chart"
-msgstr "功耗图"
-
 msgid "Preset"
 msgstr "预设组合"
 
@@ -920,7 +911,7 @@ msgid "Rainbow"
 msgstr "彩虹"
 
 msgid "Ramp"
-msgstr "斜切"
+msgstr "斜坡"
 
 msgid "Random"
 msgstr "随机"
@@ -943,7 +934,7 @@ msgstr "由固件读取"
 msgid "Readings over your game"
 msgstr "在游戏上显示读数"
 
-msgid "Rear light"
+msgid "Rear Light"
 msgstr "背面灯光"
 
 msgid "Refresh"
@@ -964,9 +955,6 @@ msgstr "重置"
 msgid "Resolution"
 msgstr "分辨率"
 
-msgid "Restart"
-msgstr "重启"
-
 msgid "Right Stick Deadzones"
 msgstr "右摇杆死区"
 
@@ -986,7 +974,7 @@ msgid "Run on Startup"
 msgstr "开机自启"
 
 msgid "Running Text"
-msgstr "流动文本"
+msgstr "滚动文字"
 
 msgid "Saved, not applied"
 msgstr "已保存，未套用"
@@ -1029,12 +1017,6 @@ msgstr "使用电池时设置为{0}Hz，并在插上电源时恢复"
 
 msgid "Settings"
 msgstr "设置"
-
-msgid "Show or hide"
-msgstr "显示或隐藏"
-
-msgid "Show the overlay"
-msgstr "显示浮层"
 
 msgid "Shown in this preset"
 msgstr "这个组合显示的项目"
@@ -1132,6 +1114,9 @@ msgstr "和鼠标同步"
 msgid "System Default"
 msgstr "系统默认"
 
+msgid "Temp Limit"
+msgstr "温度上限"
+
 msgid "Temperature Target"
 msgstr "温度目标"
 
@@ -1142,7 +1127,7 @@ msgid "Test Layout"
 msgstr "测试布局"
 
 msgid "Text"
-msgstr "文本"
+msgstr "文字"
 
 msgid "Thank You"
 msgstr "谢谢"
@@ -1183,6 +1168,9 @@ msgstr "切换浮层"
 msgid "Transmission"
 msgstr "传动器"
 
+msgid "Transparency"
+msgstr "透明度"
+
 msgid "Tray icon by performance mode"
 msgstr "托盘图标随性能模式变色"
 
@@ -1210,8 +1198,11 @@ msgstr "底灯"
 msgid "Undervolt"
 msgstr "降压"
 
-msgid "Undervolting is experimental. Too much can freeze or restart the laptop. A restart clears it."
-msgstr "降压属于实验功能。降得太多可能让笔记本死机或重启。重新开机会清除降压。"
+msgid "Undervolting"
+msgstr "降压"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "降低电压是实验性的危险功能。 如果对硬件应用的值太低，可能会产生不稳定、关闭现象或造成数据损坏问题。 如果你想要尝试，应先从小值开始，点击应用并测试合适的值。"
 
 msgid "Undo"
 msgstr "撤销"
@@ -1288,14 +1279,8 @@ msgstr "Windows 与固件"
 msgid "Windows power mode"
 msgstr "Windows 电源模式"
 
-msgid "Write and confirm"
-msgstr "写入并确认"
-
 msgid "Writes are locked"
 msgstr "已锁定写入"
-
-msgid "Writing and confirming, {0} s"
-msgstr "正在写入并确认，{0} 秒"
 
 msgid "XG Mobile light"
 msgstr "XG Mobile 灯光"
@@ -1318,23 +1303,61 @@ msgstr "独显直连"
 msgid "iGPU + dGPU"
 msgstr "核显 + 独显"
 
-msgid "iGPU Undervolt"
-msgstr "核显降压"
-
 msgid "iGPU only"
 msgstr "仅限核显"
-
-msgid "off"
-msgstr "关"
-
-msgid "on"
-msgstr "开"
 
 msgid "{0} to {1}"
 msgstr "{0} 改为 {1}"
 
 msgid "{0}Hz refresh rate to save battery"
 msgstr "调整刷新率为{0}Hz以节省电量"
+
+msgid "•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size"
+msgstr "•  Ctrl + Shift + Alt + O - 开关浮层\n•  Ctrl + Shift + Alt + 鼠标拖动 - 移动浮层\n•  Ctrl + Shift + Alt + 鼠标点击 - 切换模式\n•  Ctrl + Shift + Alt + 滚轮 - 调整浮层大小\n•  Ctrl + Shift + Alt + 按下滚轮 - 还原大小"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "中"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "关闭"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "完整"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "详细"
+
+msgctxt "Overlay"
+msgid "Inline"
+msgstr "单行"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "精简"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "性能模式"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "启动"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "恒亮(静态)"
+
+msgctxt "clocks"
+msgid "Clocks"
+msgstr "频率"
+
+msgctxt "clocks"
+msgid "Memory"
+msgstr "显存"
 
 msgctxt "extras"
 msgid "Boost"
@@ -1353,6 +1376,10 @@ msgid "Down"
 msgstr "降速"
 
 msgctxt "extras"
+msgid "GPU to CPU"
+msgstr "GPU 转给 CPU"
+
+msgctxt "extras"
 msgid "Power"
 msgstr "功耗"
 
@@ -1363,10 +1390,6 @@ msgstr "温度目标"
 msgctxt "extras"
 msgid "Up"
 msgstr "升速"
-
-msgctxt "key"
-msgid "Mode"
-msgstr "性能模式"
 
 msgctxt "light"
 msgid "Ambient"
@@ -1420,22 +1443,10 @@ msgctxt "light"
 msgid "Zone Test"
 msgstr "灯区测试"
 
-msgctxt "overlay"
-msgid "Complete"
-msgstr "完整"
-
-msgctxt "overlay"
-msgid "Full"
-msgstr "大"
-
-msgctxt "overlay"
-msgid "Light"
-msgstr "小"
-
 msgctxt "power mode"
 msgid "Balanced"
-msgstr "平衡模式"
+msgstr "平衡"
 
 msgctxt "power mode"
 msgid "Performance"
-msgstr "性能"
+msgstr "最佳性能"

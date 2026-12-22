@@ -544,10 +544,6 @@ impl MouseModel {
         }
     }
 
-    pub fn vendor_id(self) -> u16 {
-        0x0b05
-    }
-
     /// `StrixArion` 由 `QueryDosDevice` 按 SCSI 设备名查找，构造器传入 0x0000，
     /// 因此这里不返回可用于 HID 筛选的产品 ID。
     pub fn product_id(self) -> Option<u16> {
@@ -557,10 +553,6 @@ impl MouseModel {
     /// HID 设备路径中用于筛选接口的片段，例如 `mi_00` 或 `mi_02&col03`。
     pub fn endpoint(self) -> Option<&'static str> {
         self.identity().endpoint
-    }
-
-    pub fn is_wireless(self) -> bool {
-        self.identity().wireless
     }
 
     /// `GetDisplayName()` 的原样返回值；`GladiusII` 在来源中与 `GladiusIIOrigin` 同名。
@@ -1276,21 +1268,7 @@ impl MouseModel {
             _ => 20,
         }
     }
-    pub fn angle_tuning_step(self) -> i32 {
-        match self {
-            Self::HarpeAceMiniWired
-            | Self::HarpeAceMiniOmni
-            | Self::HarpeMiniCore
-            | Self::KerisIIAceWired
-            | Self::KerisAceIIOmni
-            | Self::KerisIIOriginWired
-            | Self::KerisIIOriginOmni
-            | Self::KerisIIOriginKjpWired
-            | Self::KerisIIOriginKjpOmni
-            | Self::StrixImpactIIIWirelessOmni => 5,
-            _ => 1,
-        }
-    }
+
     pub fn low_battery_warning_step(self) -> i32 {
         match self {
             Self::Chakram

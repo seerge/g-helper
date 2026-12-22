@@ -317,7 +317,7 @@ export component DeviceWindow inherits Window {
             padding: 14px;
             padding-right: 0px;
             // `pictureMouseLayout`
-            if Gear.side.length > 0: Rectangle {
+            if Gear.side.length > 0 && !Gear.has-keys: Rectangle {
                 height: 160px;
                 Image { height: 148px; width: 76px; source: @image-url("icons/mouse-layout.png"); colorize: Skin.ink; }
             }
@@ -337,6 +337,14 @@ export component DeviceWindow inherits Window {
             for row in Gear.rows: Line { field: row; pick(row) => { root.picking = row; root.picker-open = true; } }
             if Gear.has-keys: Rectangle {
                 height: root.lines * root.unit + 8px;
+                // `pictureAlly`：只有手柄同时有左栏和按键图。
+                if Gear.side.length > 0: Image {
+                    y: 1 * root.unit;
+                    width: parent.width - 3.8 * root.unit;
+                    height: parent.height - 1.2 * root.unit;
+                    source: @image-url("icons/ally.png");
+                    image-fit: contain;
+                }
                 for key[i] in Gear.keys: Cap {
                     key: key;
                     index: i;

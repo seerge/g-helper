@@ -41,86 +41,9 @@ fn binding_decodes_types_and_distinguishes_parse_from_layout_errors() {
 }
 
 #[test]
-fn binding_catalog_preserves_protocol_codes_and_source_order() {
-    assert_eq!(
-        BINDING_GROUP_CODES
-            .iter()
-            .map(|group| group.len())
-            .collect::<Vec<_>>(),
-        [2, 19, 5, 21, 17, 10, 12, 45, 17]
-    );
-    assert_eq!(BINDING_GROUP_CODES[0], ["", "00-00"]);
-    assert_eq!(&BINDING_GROUP_CODES[1][16..], ["01-13", "02-8F", "02-8E"]);
-    assert_eq!(
-        BINDING_GROUP_CODES[2],
-        ["03-01", "03-02", "03-03", "03-04", "03-05"]
-    );
-    assert_eq!(
-        &BINDING_GROUP_CODES[3][..3],
-        [
-            "04-04-8C-88-8A-0C",
-            "04-04-8C-88-8A-01",
-            "04-04-8C-88-8A-0B"
-        ]
-    );
-    assert_eq!(BINDING_GROUP_CODES[6][8], "02-01");
-    assert_eq!(BINDING_GROUP_CODES[8][16], "02-7D");
-    assert_eq!(BIND_WIN_H, "04-02-82-33");
-}
-
-#[test]
 fn binding_defaults_cover_every_zone_and_only_mouse_is_desktop() {
     use BindingZone::*;
     let config = ControllerConfig::default();
-    // Each tuple carries the independently transcribed primary prefixes.
-    for (zone, gamepad, mouse) in [
-        (
-            DPadUpDown,
-            [[1, 9, 0], [1, 10, 0]],
-            [[2, 0, 0x98], [2, 0, 0x99]],
-        ),
-        (
-            DPadLeftRight,
-            [[1, 11, 0], [1, 12, 0]],
-            [[2, 0, 0x9a], [2, 0, 0x9b]],
-        ),
-        (
-            StickClick,
-            [[1, 7, 0], [1, 8, 0]],
-            [[2, 0, 0x88], [3, 0, 0]],
-        ),
-        (Bumper, [[1, 5, 0], [1, 6, 0]], [[2, 0, 0x0d], [3, 0, 0]]),
-        (AB, [[1, 1, 0], [1, 2, 0]], [[2, 0, 0x5a], [2, 0, 0x76]]),
-        (XY, [[1, 3, 0], [1, 4, 0]], [[2, 0, 0x97], [2, 0, 0x96]]),
-        (
-            ViewMenu,
-            [[1, 0x11, 0], [1, 0x12, 0]],
-            [[1, 0x11, 0], [1, 0x12, 0]],
-        ),
-        (
-            M1M2,
-            [[2, 0, 0x8e], [2, 0, 0x8f]],
-            [[2, 0, 0x8e], [2, 0, 0x8f]],
-        ),
-        (Trigger, [[1, 13, 0], [1, 14, 0]], [[4, 0, 0], [3, 0, 0]]),
-    ] {
-        for mode in [
-            ControllerMode::GAMEPAD,
-            ControllerMode::WASD,
-            ControllerMode::AUTO,
-            ControllerMode::MOUSE,
-        ] {
-            let report = binding_report(zone, mode, &config).unwrap().unwrap();
-            let expected = if mode == ControllerMode::MOUSE {
-                mouse
-            } else {
-                gamepad
-            };
-            assert_eq!(&report[5..8], &expected[0], "{zone:?} {mode:?}");
-            assert_eq!(&report[27..30], &expected[1], "{zone:?} {mode:?}");
-        }
-    }
-
     let mut expected = [0; 50];
     expected[..8].copy_from_slice(&[0x5a, 0xd1, 2, 1, 0x2c, 2, 0, 0x98]);
     expected[16..20].copy_from_slice(&[5, 0, 0, 0x19]);
@@ -248,16 +171,6 @@ fn deadzones_vibration_and_controller_disable_use_exact_payloads() {
 }
 
 #[test]
-fn stick_report_saturates_and_truncates_signed_big_endian_axes() {
-    let mut expected = [0; 64];
-    expected[..10].copy_from_slice(&[0x5a, 0xd1, 0x15, 1, 4, 0, 0x80, 0, 0x7f, 0xff]);
-    assert_eq!(stick_report(1, -2.0, f32::INFINITY), expected);
-    expected[..10].copy_from_slice(&[0x5a, 0xd1, 0x15, 0xff, 4, 0, 0x3f, 0xff, 0xc0, 1]);
-    assert_eq!(stick_report(-1, 0.5, -0.5), expected);
-    assert_eq!(&stick_report(0, -0.99999, -0.0)[6..10], &[0x80, 2, 0, 0]);
-}
-
-#[test]
 fn discovery_keeps_initial_attempt_and_ten_delayed_retries() {
     let auto = ControllerMode::AUTO;
     assert_eq!(
@@ -276,12 +189,10 @@ fn discovery_keeps_initial_attempt_and_ten_delayed_retries() {
         discover_controller(auto, &[false, true]),
         HidDiscovery::Found { attempt: 2 }
     );
-    assert_eq!(discover_controller(auto, &[false, true]).retry_delays(), 1);
     assert_eq!(
         discover_controller(auto, &[false; 10]),
         HidDiscovery::Pending { next_attempt: 11 }
     );
-    assert_eq!(discover_controller(auto, &[false; 10]).retry_delays(), 9);
     let mut observations = [false; 12];
     observations[11] = true;
     assert_eq!(
@@ -293,7 +204,6 @@ fn discovery_keeps_initial_attempt_and_ten_delayed_retries() {
         discover_controller(auto, &observations),
         HidDiscovery::Found { attempt: 11 }
     );
-    assert_eq!(discover_controller(auto, &observations).retry_delays(), 10);
     assert_eq!(HID_RETRY_DELAY_MS, 500);
     assert_eq!(TIMER_INTERVAL_MS, 300);
 }
@@ -350,7 +260,6 @@ fn apply_mode_orders_init_zones_turbo_deadzones_and_delayed_disable() {
             ApplyStep::Report(vec![0x5a, 0xd1, 0x0b, 1, 2]),
         ]
     );
-    assert_eq!(COMMAND_READY, [0x5a, 0xd1, 0x0a, 1]);
 }
 
 #[test]
@@ -463,8 +372,8 @@ fn init_mode_and_toggles_preserve_raw_mode_and_effect_order() {
             SetModeStep::PersistControllerMode(expected)
         );
     }
-    for mode in [ControllerMode::WASD, ControllerMode::from_raw(500)] {
-        state.set_mode(mode, false);
+    for mode in [2, 500] {
+        state.set_mode(ControllerMode::from_raw(mode), false);
         assert_eq!(state.toggle_mode(), None);
     }
     assert_eq!(
@@ -475,13 +384,6 @@ fn init_mode_and_toggles_preserve_raw_mode_and_effect_order() {
     assert_eq!(
         state.toggle_mode_hotkey()[0],
         SetModeStep::PersistControllerMode(3)
-    );
-    assert_eq!(
-        toggle_backlight(),
-        BacklightAdjustment {
-            delta: 4,
-            force: true
-        }
     );
 }
 
@@ -553,7 +455,8 @@ fn controller_auto_honors_three_ticks_missing_usage_and_strict_threshold() {
         state.tick(Telemetry::default(), limits).apply_mode,
         Some(ControllerMode::MOUSE)
     );
-    state.set_mode(ControllerMode::WASD, false);
+    // WASD: neither Auto nor AutoTDP.
+    state.set_mode(ControllerMode::from_raw(2), false);
     assert!(!state.poll_fps());
     assert!(!state.poll_igpu_usage(60.0));
     assert_eq!(
@@ -594,7 +497,6 @@ fn auto_tdp_uses_cached_limit_and_eight_high_ticks_with_strict_power_check() {
     for _ in 0..7 {
         assert_eq!(state.tick(sample(28.0, 14, 0), limits).tdp_change, None);
     }
-    assert_eq!(state.cached_tdp(), Some(15));
     assert_eq!(state.tick(sample(28.0, 15, 0), limits).tdp_change, None);
     let change = state.tick(sample(28.0, 14, 0), limits).tdp_change.unwrap();
     assert_eq!(
@@ -648,7 +550,6 @@ fn auto_tdp_uses_cached_limit_and_eight_high_ticks_with_strict_power_check() {
             restore_performance_mode: true
         }
     );
-    assert_eq!(state.cached_tdp(), None);
 }
 
 #[test]
@@ -669,13 +570,11 @@ fn auto_tdp_clamps_minimum_before_maximum_and_skips_inactive_limits() {
         state.observe_fps_limit(inactive);
         assert!(!state.poll_igpu_power());
         assert_eq!(state.tick(sample(1.0, 0, 90), limits), TickPlan::default());
-        assert_eq!(state.cached_tdp(), None);
     }
     state.observe_fps_limit(Some(120));
     for _ in 0..8 {
         assert_eq!(state.tick(sample(114.0, 0, 90), limits).tdp_change, None);
     }
-    assert_eq!(state.cached_tdp(), Some(6));
     let change = state
         .tick(Telemetry::default(), low_cap)
         .tdp_change
@@ -688,7 +587,6 @@ fn auto_tdp_clamps_minimum_before_maximum_and_skips_inactive_limits() {
     state.observe_fps_limit(Some(1));
     let change = state.tick(sample(0.0, 0, 90), limits).tdp_change;
     assert_eq!(change, None);
-    assert_eq!(state.cached_tdp(), Some(4));
 }
 
 #[test]

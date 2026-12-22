@@ -344,7 +344,6 @@ pub enum BrightnessStep {
     Acpi(i32),
     Input([u8; 5]),
     Aura([u8; 5]),
-    ApplyAura,
 }
 
 pub fn direct_brightness(brightness: i32, acpi: bool, ally: bool) -> Vec<BrightnessStep> {
@@ -373,140 +372,11 @@ pub fn direct_brightness(brightness: i32, acpi: bool, ally: bool) -> Vec<Brightn
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BrightnessState {
-    pub on: bool,
-    pub init_direct: bool,
-}
-
-impl BrightnessState {
-    pub fn apply(
-        &mut self,
-        brightness: i32,
-        acpi: bool,
-        ally: bool,
-        mode: i32,
-    ) -> Vec<BrightnessStep> {
-        if brightness == 0 {
-            self.on = false;
-        }
-        let mut steps = direct_brightness(brightness, acpi, ally);
-        if ally {
-            steps.push(BrightnessStep::ApplyAura);
-        }
-        if brightness > 0 {
-            self.init_direct |= !self.on;
-            self.on = true;
-            if matches!(mode, 24 | 28) {
-                steps.push(BrightnessStep::ApplyAura);
-            }
-        }
-        steps
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DynamicEffect {
     Solid,
     Wave,
     Rainbow,
     Breathing,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AuraApplyInput {
-    pub mode: i32,
-    pub lamp_probing: bool,
-    pub dynamic_only: bool,
-    pub backlight: bool,
-    pub is_ally: bool,
-    pub is_acpi: bool,
-    pub aura_sync: bool,
-    pub refresh_ms: u32,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AuraApplyStep {
-    StopTimer,
-    StopAudio,
-    SetLampMode(i32),
-    ReturnWhileLampProbing,
-    StartAudio,
-    ApplyHeatmap,
-    ApplyBattery,
-    ApplyAmbient,
-    ApplyGradient,
-    ApplyZoneTest,
-    ApplyCustomKeys,
-    ApplyGpuColor,
-    StartTimer(u32),
-    SetDynamicEffect(DynamicEffect),
-    SyncMice,
-    SyncKeyboards,
-    SyncHeadsets,
-    WriteAura,
-    XgmLight,
-    AcpiRgb,
-    ApplyRearLight,
-}
-
-/// Preserve `Aura.ApplyAura`'s mode dispatch and side-effect order. Packet
-/// generation and device calls remain with their platform adapters.
-pub fn aura_apply_plan(input: AuraApplyInput) -> Vec<AuraApplyStep> {
-    let mut steps = vec![AuraApplyStep::StopTimer];
-    if !matches!(input.mode, 26 | 27) {
-        steps.push(AuraApplyStep::StopAudio);
-    }
-    steps.push(AuraApplyStep::SetLampMode(input.mode));
-    if input.lamp_probing {
-        steps.push(AuraApplyStep::ReturnWhileLampProbing);
-        return steps;
-    }
-    match input.mode {
-        26 | 27 => {
-            steps.push(AuraApplyStep::StartAudio);
-        }
-        20 => {
-            steps.extend([
-                AuraApplyStep::ApplyHeatmap,
-                AuraApplyStep::StartTimer(2_000),
-            ]);
-        }
-        23 => {
-            steps.extend([
-                AuraApplyStep::ApplyBattery,
-                AuraApplyStep::StartTimer(30_000),
-            ]);
-        }
-        22 => {
-            steps.extend([
-                AuraApplyStep::ApplyAmbient,
-                AuraApplyStep::StartTimer(input.refresh_ms),
-            ]);
-        }
-        24 => steps.push(AuraApplyStep::ApplyGradient),
-        25 => steps.push(AuraApplyStep::ApplyZoneTest),
-        28 => steps.push(AuraApplyStep::ApplyCustomKeys),
-        21 => steps.push(AuraApplyStep::ApplyGpuColor),
-        _ if input.dynamic_only => {
-            let (effect, ..) = dynamic_effect(input.mode, 0);
-            steps.push(AuraApplyStep::SetDynamicEffect(effect));
-        }
-        _ => {
-            steps.extend([
-                AuraApplyStep::SyncMice,
-                AuraApplyStep::SyncKeyboards,
-                AuraApplyStep::SyncHeadsets,
-                AuraApplyStep::WriteAura,
-                AuraApplyStep::XgmLight,
-            ]);
-            if input.is_acpi {
-                steps.push(AuraApplyStep::AcpiRgb);
-            }
-            steps.push(AuraApplyStep::ApplyRearLight);
-        }
-    }
-    let _ = input.aura_sync;
-    steps
 }
 
 #[cfg(test)]
@@ -519,97 +389,6 @@ mod tests {
         assert!(sleep_turns_light_off(true, Some(false)));
         assert!(sleep_turns_light_off(true, None));
         assert!(sleep_turns_light_off(false, Some(true)));
-    }
-
-    fn apply_input(mode: i32) -> AuraApplyInput {
-        AuraApplyInput {
-            mode,
-            lamp_probing: false,
-            dynamic_only: false,
-            backlight: true,
-            is_ally: false,
-            is_acpi: true,
-            aura_sync: false,
-            refresh_ms: 300,
-        }
-    }
-
-    #[test]
-    fn aura_apply_plan_preserves_special_mode_dispatch_and_intervals() {
-        assert_eq!(
-            aura_apply_plan(apply_input(26)),
-            [
-                AuraApplyStep::StopTimer,
-                AuraApplyStep::SetLampMode(26),
-                AuraApplyStep::StartAudio,
-            ]
-        );
-        // The source sets the lamp mode before the audio branch. Keep this
-        // assertion explicit because it protects the early-return ordering.
-        assert_eq!(
-            aura_apply_plan(apply_input(23)),
-            [
-                AuraApplyStep::StopTimer,
-                AuraApplyStep::StopAudio,
-                AuraApplyStep::SetLampMode(23),
-                AuraApplyStep::ApplyBattery,
-                AuraApplyStep::StartTimer(30_000),
-            ]
-        );
-        assert_eq!(
-            aura_apply_plan(apply_input(22)),
-            [
-                AuraApplyStep::StopTimer,
-                AuraApplyStep::StopAudio,
-                AuraApplyStep::SetLampMode(22),
-                AuraApplyStep::ApplyAmbient,
-                AuraApplyStep::StartTimer(300),
-            ]
-        );
-    }
-
-    #[test]
-    fn aura_apply_plan_handles_lamp_probe_and_dynamic_effects() {
-        let mut input = apply_input(0);
-        input.lamp_probing = true;
-        assert_eq!(
-            aura_apply_plan(input),
-            [
-                AuraApplyStep::StopTimer,
-                AuraApplyStep::StopAudio,
-                AuraApplyStep::SetLampMode(0),
-                AuraApplyStep::ReturnWhileLampProbing,
-            ]
-        );
-        input.lamp_probing = false;
-        input.dynamic_only = true;
-        input.mode = 2;
-        assert_eq!(
-            aura_apply_plan(input),
-            [
-                AuraApplyStep::StopTimer,
-                AuraApplyStep::StopAudio,
-                AuraApplyStep::SetLampMode(2),
-                AuraApplyStep::SetDynamicEffect(DynamicEffect::Rainbow),
-            ]
-        );
-    }
-
-    #[test]
-    fn aura_apply_plan_keeps_peripheral_sync_before_writes() {
-        let plan = aura_apply_plan(apply_input(0));
-        assert_eq!(
-            &plan[3..],
-            &[
-                AuraApplyStep::SyncMice,
-                AuraApplyStep::SyncKeyboards,
-                AuraApplyStep::SyncHeadsets,
-                AuraApplyStep::WriteAura,
-                AuraApplyStep::XgmLight,
-                AuraApplyStep::AcpiRgb,
-                AuraApplyStep::ApplyRearLight,
-            ]
-        );
     }
 
     #[test]
@@ -661,35 +440,6 @@ mod tests {
         assert!(
             matches!(&init(false, true, 64, true, false, false)[0], InitStep::Probe(probe) if probe.read_feature.is_none())
         );
-    }
-
-    #[test]
-    fn brightness_orders_acpi_and_dual_ally_reapply() {
-        let mut state = BrightnessState {
-            on: false,
-            init_direct: false,
-        };
-        assert_eq!(
-            state.apply(3, true, true, 24),
-            [
-                BrightnessStep::Acpi(3),
-                BrightnessStep::Aura([0x5d, 0xba, 0xc5, 0xc4, 3]),
-                BrightnessStep::ApplyAura,
-                BrightnessStep::ApplyAura
-            ]
-        );
-        assert_eq!(
-            state,
-            BrightnessState {
-                on: true,
-                init_direct: true
-            }
-        );
-        assert_eq!(
-            state.apply(0, false, false, 28),
-            [BrightnessStep::Input([0x5a, 0xba, 0xc5, 0xc4, 0])]
-        );
-        assert!(!state.on);
     }
 }
 
@@ -891,24 +641,6 @@ pub struct Power {
     pub bar: ZonePower,
     pub lid: ZonePower,
     pub rear: ZonePower,
-}
-
-pub fn zone_power(
-    saved: [Option<i32>; 4],
-    battery_awake: Option<i32>,
-    use_battery: bool,
-) -> ZonePower {
-    let [boot, awake, sleep, shutdown] = saved;
-    ZonePower {
-        boot: boot != Some(0),
-        awake: (if use_battery {
-            battery_awake.or(awake)
-        } else {
-            awake
-        }) != Some(0),
-        sleep: sleep != Some(0),
-        shutdown: shutdown != Some(0),
-    }
 }
 
 impl ZonePower {
@@ -1170,7 +902,11 @@ mod direct_tests {
 
     #[test]
     fn power_battery_fallback_and_z13_rear_uses_original_lid() {
-        let keyboard = zone_power([None, Some(0), Some(0), Some(0)], Some(1), true);
+        let keyboard = ZonePower {
+            boot: true,
+            awake: true,
+            ..Default::default()
+        };
         let logo = ZonePower {
             awake: true,
             ..Default::default()
@@ -1196,7 +932,6 @@ mod direct_tests {
             apply_power(power, true, true, true),
             [PowerStep::Input([0x5a, 0xd1, 9, 1, 3])]
         );
-        assert_eq!(zone_power([Some(0); 4], None, true), ZonePower::default());
         assert_eq!(
             gradient([90; 3], [0; 3], false),
             [
@@ -1208,10 +943,6 @@ mod direct_tests {
 
 pub fn wheel_report(has_wheel: bool) -> Option<[u8; 4]> {
     has_wheel.then_some([AURA_ID, 0xba, 0xc6, 0x64])
-}
-
-pub fn sleep_brightness(supported: bool, configured: bool) -> Option<i32> {
-    (!supported || !configured).then_some(0)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1258,7 +989,5 @@ mod order_tests {
         );
         assert_eq!(wheel_report(true), Some([0x5d, 0xba, 0xc6, 0x64]));
         assert_eq!(wheel_report(false), None);
-        assert_eq!(sleep_brightness(false, true), Some(0));
-        assert_eq!(sleep_brightness(true, true), None);
     }
 }

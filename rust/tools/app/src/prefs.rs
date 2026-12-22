@@ -160,8 +160,10 @@ pub struct Prefs {
     pub keys: BTreeMap<String, String>,
     /// 动作为 custom 时打开的程序或网址。
     pub custom: BTreeMap<String, String>,
-    /// 无操作多少秒后关键盘灯，接电源和用电池各一个；0 为不关。
-    pub keyboard_timeout: [i32; 2],
+    /// 无操作多少秒后关键盘灯，接电源和用电池各一个，0 为不关。改动其中一个时两个一起存；
+    /// 没有改过时窗口显示 `KEYBOARD_TIMEOUT`，但不计时。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyboard_timeout: Option<[i32; 2]>,
     /// 不检查本程序的新版本。
     pub skip_updates: bool,
     /// 用户选了“否”的版本，不再询问。

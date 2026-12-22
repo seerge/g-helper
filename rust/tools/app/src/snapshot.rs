@@ -8,8 +8,9 @@ use crate::curve_edit::Curves;
 use crate::machine::Cpu;
 use crate::nvidia_reader::{NvidiaClocks, NvidiaReader, NvidiaReading};
 use crate::screen::ScreenState;
-use crate::status_format::{degrees, gpu_mode, percent, rpm};
+use crate::status_format::{charging_name, degrees, gpu_mode, percent, rpm};
 use crate::t;
+use crate::text::on_or_off;
 use crate::windows_sensors::{
     CpuClockReader, CpuPowerReader, CpuTemperatureReader, PowerSources, read_design_capacity,
 };
@@ -38,7 +39,7 @@ use asus_planner::silicon::amd::{DiscreteSensors, IntegratedSensors, should_load
 use asus_planner::silicon::nvidia::GpuState;
 use asus_planner::telemetry::{
     BatteryChargeState, CpuUsageSampler, GpuTemperatureCandidates, NativeBatteryState, RamUsage,
-    battery_rate_watts, select_gpu_temperature,
+    battery_percentage, battery_rate_watts, select_gpu_temperature,
 };
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -316,7 +317,7 @@ impl Reader {
             gpu_mux: self.device(mux),
             xgm: (self.device(DeviceId::GPU_XG_CONNECTED) == Some(1))
                 .then(|| self.device(DeviceId::GPU_XG) == Some(1)),
-            screen: ScreenState::read(|device| self.device(device)),
+            screen: ScreenState::read(&self.control.model, |device| self.device(device)),
             boot_sound: self.device(DeviceId::BOOT_SOUND),
             power_mode: read_power_mode().ok(),
             boost: read_plan_setting(PlanSetting::Boost).ok(),
@@ -389,9 +390,7 @@ impl Snapshot {
 
     pub fn charge_percent(&self) -> Option<f64> {
         let battery = self.sensors.battery?;
-        (battery.max_capacity_mwh > 0).then(|| {
-            f64::from(battery.remaining_capacity_mwh) * 100.0 / f64::from(battery.max_capacity_mwh)
-        })
+        battery_percentage(battery.remaining_capacity_mwh, battery.max_capacity_mwh)
     }
 
     /// “所有读数”页。
@@ -401,7 +400,7 @@ impl Snapshot {
         let peripherals = &self.peripherals;
         let text = |value: &Option<String>| value.clone().unwrap_or_else(|| String::from("—"));
         let mut rows = vec![
-            (t!("Model", "型號", "型号"), self.model.model.clone()),
+            (t!("Model", "型號", "型号"), self.model.short().to_owned()),
             (String::from("BIOS"), self.model.bios.clone()),
             (
                 t!("ACPI driver", "ACPI 驅動", "ACPI 驱动"),
@@ -454,6 +453,7 @@ impl Snapshot {
                 },
             ),
             (t!("Memory", "記憶體", "内存"), ram_label(sensors.ram)),
+            (String::from("VRAM"), vram_label(sensors.gpu.vram_mib)),
             (
                 t!("Battery", "電池", "电池"),
                 percent(self.charge_percent().map(|value| (value * 100.0) as i16)),
@@ -463,7 +463,7 @@ impl Snapshot {
                 battery_power_label(sensors.battery),
             ),
             (
-                t!("Battery health", "電池健康度", "电池健康度"),
+                t!("Battery Health", "電池健康度", "电池健康度"),
                 battery_health_label(sensors.battery_health),
             ),
             (
@@ -631,13 +631,17 @@ fn hid_peripheral_summary(devices: &[asus_hid::HidDeviceSummary]) -> String {
         .map(|device| device.product_id)
         .collect::<Vec<_>>();
     let counts = classify_hid_product_ids(&product_ids);
-    let (keyboards, headsets, mice, other) =
-        (counts.keyboards, counts.headsets, counts.mice, counts.other);
-    t!(
-        "keyboard {keyboards}, headset {headsets}, mouse {mice}, other {other}",
-        "鍵盤 {keyboards}，耳機 {headsets}，滑鼠 {mice}，其他 {other}",
-        "键盘 {keyboards}，耳机 {headsets}，鼠标 {mice}，其他 {other}"
-    )
+    let kinds = [
+        (counts.keyboards, t!("keyboard", "鍵盤", "键盘")),
+        (counts.headsets, t!("headset", "耳機", "耳机")),
+        (counts.mice, t!("mouse", "滑鼠", "鼠标")),
+        (counts.other, t!("other", "其他", "其他")),
+    ];
+    let found = kinds.iter().filter(|(count, _)| *count > 0);
+    let named: Vec<_> = found
+        .map(|(count, name)| format!("{name} {count}"))
+        .collect();
+    named.join(", ")
 }
 
 fn filetime_ticks(time: FILETIME) -> i64 {
@@ -694,8 +698,8 @@ fn battery_power_label(state: Option<NativeBatteryState>) -> String {
     };
     let label = match state.charge_state() {
         BatteryChargeState::Unknown => return t!("no battery", "沒有電池", "没有电池"),
-        BatteryChargeState::Charging => t!("charging", "充電中", "充电中"),
-        BatteryChargeState::Discharging => t!("discharging", "放電中", "放电中"),
+        BatteryChargeState::Charging => charging_name(true),
+        BatteryChargeState::Discharging => charging_name(false),
         BatteryChargeState::Idle => t!("idle", "未充電", "未充电"),
     };
     match battery_rate_watts(state.rate_mw) {
@@ -712,7 +716,7 @@ fn nvidia_activity_label(reading: Option<NvidiaReading>) -> String {
     let state = match reading.state {
         GpuState::Active => t!("active", "運作中", "运行中"),
         GpuState::Asleep => t!("asleep", "休眠", "休眠"),
-        GpuState::Off => t!("off", "關閉", "关闭"),
+        GpuState::Off => on_or_off(false),
     };
     let mut parts = vec![state];
     if let Some(usage) = reading.usage_percent {
@@ -742,13 +746,19 @@ fn gpu_temperature_label(shown: Option<i32>, sensors: &Sensors) -> String {
     format!("{} ({source})", degrees(shown))
 }
 
-/// 当前显卡的使用率、频率、功耗和显存；内显也算。
+fn vram_label(value: Option<(i64, i64)>) -> String {
+    value.map_or_else(
+        || String::from("—"),
+        |(used, total)| format!("{used}/{total} MiB"),
+    )
+}
+
+/// 当前显卡的使用率、频率和功耗；内显也算。
 fn gpu_label(gpu: GpuReading) -> String {
     let parts: Vec<String> = [
         gpu.usage_percent.map(|value| format!("{value}%")),
         gpu.clock_mhz.map(|value| format!("{value} MHz")),
         gpu.power_w.map(|value| format!("{value:.1} W")),
-        (gpu.vram_mib).map(|(used, total)| format!("VRAM {used}/{total} MiB")),
     ]
     .into_iter()
     .flatten()
@@ -761,16 +771,9 @@ fn gpu_label(gpu: GpuReading) -> String {
 }
 
 fn nvidia_power_label(reading: Option<NvidiaReading>) -> String {
-    let Some(reading) = reading else {
-        return String::from("—");
-    };
-    let power = reading
-        .power_w
-        .map_or_else(|| String::from("—"), |watts| format!("{watts:.1} W"));
-    match reading.vram_mib {
-        Some((used, total)) => format!("{power}, VRAM {used}/{total} MiB"),
-        None => power,
-    }
+    reading
+        .and_then(|reading| reading.power_w)
+        .map_or_else(|| String::from("—"), |watts| format!("{watts:.1} W"))
 }
 
 fn cpu_power_label(value: Option<f64>) -> String {

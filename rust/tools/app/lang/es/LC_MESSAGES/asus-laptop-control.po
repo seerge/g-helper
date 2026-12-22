@@ -82,8 +82,17 @@ msgstr "Activa"
 msgid "BIOS and Driver Updates"
 msgstr "Actualizaciones de BIOS y Drivers"
 
+msgid "Back"
+msgstr "Fondo"
+
 msgid "Backlight Down"
 msgstr "Bajar retroiluminación"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Tiempo de retroiluminación con batería"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Tiempo de retroiluminación conectado"
 
 msgid "Backlight Up"
 msgstr "Subir retroiluminación"
@@ -171,6 +180,9 @@ msgstr "No se puede comprobar la versión local"
 
 msgid "Charge"
 msgstr "Carga"
+
+msgid "Chart"
+msgstr "Gráfico"
 
 msgid "Clamp to Grid"
 msgstr "A cuadrícula"
@@ -280,6 +292,9 @@ msgstr "Desenfoque de movimiento bajo"
 msgid "Factory Defaults"
 msgstr "Valores de fábrica"
 
+msgid "Fan Curves"
+msgstr "Curva ventilador"
+
 msgid "Fans + Power"
 msgstr "Ventiladores + Energía"
 
@@ -366,6 +381,9 @@ msgstr "Sonido de Keystone"
 
 msgid "LED Status Indicators"
 msgstr "Indicadores de estado LED"
+
+msgid "Labels"
+msgstr "Etiquetas"
 
 msgid "Laptop Backlight"
 msgstr "Retroiluminación"
@@ -481,6 +499,9 @@ msgstr "Una zona"
 msgid "One time charge to 100%"
 msgstr "Cargar una vez al 100%"
 
+msgid "Open GHelper_Rust window"
+msgstr "Abrir ventana GHelper_Rust"
+
 msgid "Optimal Display Brightness"
 msgstr "Brillo óptimo de pantalla"
 
@@ -492,6 +513,9 @@ msgstr "Otro"
 
 msgid "Overlay"
 msgstr "Interfaz"
+
+msgid "Overlay only in games"
+msgstr "Interfaz superpuesta solo juegos"
 
 msgid "Performance"
 msgstr "Rendimiento"
@@ -552,6 +576,9 @@ msgstr "Sensible"
 
 msgid "Read Limits"
 msgstr "Leer límites"
+
+msgid "Rear Light"
+msgstr "Luz trasera"
 
 msgid "Reset"
 msgstr "Reiniciar"
@@ -709,8 +736,14 @@ msgstr "Alternar pantalla táctil"
 msgid "Transmission"
 msgstr "Transmisión"
 
+msgid "Transparency"
+msgstr "Transparencia"
+
 msgid "Turned off"
 msgstr "Apagado"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting es una característica experimental. Aplicar valores demasiado bajos puede causar inestabilidad en el hardware o corrupción de datos. Si desea probar, empiece con valores pequeños, haga click en Aplicar y pruebe."
 
 msgid "Update Available"
 msgstr "Actualización disponible"
@@ -757,6 +790,9 @@ msgstr "Silenciar volumen"
 msgid "Volume Up"
 msgstr "Subir volumen"
 
+msgid "Yes"
+msgstr "Sí"
+
 msgid "Zone Mode"
 msgstr "Modo zona"
 
@@ -766,38 +802,34 @@ msgstr "Exclusivo dGPU"
 msgid "iGPU only"
 msgstr "Sólo iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Energía"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Medio"
 
-msgctxt "key"
-msgid "Mode"
-msgstr "Modo"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Apagado"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambiente"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Personalizado"
-
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Complete"
 msgstr "Detallada"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Full"
 msgstr "Completa"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Light"
 msgstr "Mínima"
 
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Equilibrado"
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Modo"
 
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Rendimiento"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Comenzar"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Estático"

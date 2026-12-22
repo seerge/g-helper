@@ -1,10 +1,15 @@
-//! 由 Rust 生成的界面文字：英文、繁体中文、简体中文。`.slint` 里的文字走
+//! 由 Rust 生成的界面文字：英文、繁体中文、简体中文；其他语言用 G-Helper 的译文。
+//! 译文按英文原文查找，所以源码已有的文字要照抄，改一个字母就查不到。`.slint` 里的文字走
 //! `lang/` 下的翻译文件。
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
 static LANGUAGE: AtomicU8 = AtomicU8::new(0);
+/// 当前语言在 `WORDS` 里的列；0 是英文原文。
+static COLUMN: AtomicU8 = AtomicU8::new(0);
+/// 由 `lang/generate.py` 生成：第一行是语言，第一列是英文原文。
+const WORDS: &str = include_str!("../lang/words.tsv");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Language {
@@ -37,9 +42,59 @@ impl Language {
             _ => Self::English,
         }
     }
+}
 
-    pub fn select(self) {
-        LANGUAGE.store(self as u8, Ordering::Relaxed);
+/// 译文文件夹的名称，按优先次序；空的跳过。
+pub fn translations(locale: &str) -> [&str; 3] {
+    let language = locale.split('-').next().unwrap_or_default();
+    let regional = match (Language::from_locale(locale), language) {
+        (Language::Traditional, _) => "zh-TW",
+        (Language::Simplified, _) => "zh-CN",
+        (_, "cs") => "cs-CZ",
+        (_, "pt") if locale != "pt-BR" => "pt-PT",
+        _ => "",
+    };
+    [regional, locale, language]
+}
+
+pub fn select(locale: &str) {
+    LANGUAGE.store(Language::from_locale(locale) as u8, Ordering::Relaxed);
+    COLUMN.store(column(locale), Ordering::Relaxed);
+}
+
+fn column(locale: &str) -> u8 {
+    let languages = || WORDS.lines().next().unwrap_or_default().split('\t');
+    let names = translations(locale);
+    let mut names = names.iter().filter(|name| !name.is_empty());
+    let found = names.find_map(|name| languages().position(|language| language == *name));
+    found.map_or(0, |column| column as u8)
+}
+
+/// G-Helper 对这段英文的译文；英文、中文界面和没有译文时为 None。
+pub fn translated(english: &str) -> Option<&'static str> {
+    look_up(COLUMN.load(Ordering::Relaxed), english)
+}
+
+fn look_up(column: u8, english: &str) -> Option<&'static str> {
+    if column == 0 {
+        return None;
+    }
+    let mut rows = WORDS.lines().map(|row| row.split('\t'));
+    let mut row = rows.find_map(|mut row| (row.next() == Some(english)).then_some(row))?;
+    row.nth(usize::from(column) - 1)
+        .filter(|text| !text.is_empty())
+}
+
+/// 源码的提示写法：名称后面接 `Strings.On` 或 `Strings.Off`。
+pub fn switched(name: &str, on: bool) -> String {
+    format!("{name} {}", on_or_off(on))
+}
+
+pub fn on_or_off(on: bool) -> String {
+    if on {
+        crate::t!("On", "開啟", "开启")
+    } else {
+        crate::t!("Off", "關閉", "关闭")
     }
 }
 
@@ -100,7 +155,9 @@ fn decode(bytes: &[u8], code_page: u32) -> String {
 macro_rules! t {
     ($en:literal, $tw:literal, $cn:literal) => {
         match $crate::text::Language::current() {
-            $crate::text::Language::English => format!($en),
+            $crate::text::Language::English => {
+                $crate::text::translated($en).map_or_else(|| format!($en), String::from)
+            }
             $crate::text::Language::Traditional => format!($tw),
             $crate::text::Language::Simplified => format!($cn),
         }
@@ -110,6 +167,24 @@ macro_rules! t {
 #[cfg(test)]
 mod tests {
     use super::Language::{self, *};
+    use super::{WORDS, column, look_up};
+
+    #[test]
+    fn other_languages_use_the_translations_of_the_source() {
+        let shown = |locale: &str, text| look_up(column(locale), text);
+        assert_eq!(shown("de-DE", "Balanced"), Some("Ausbalanciert"));
+        assert_eq!(shown("de-AT", "Unmuted"), Some("Laut"));
+        assert!(shown("pt-BR", "Charging").is_some());
+        assert_ne!(column("pt-BR"), column("pt-PT"));
+        assert_eq!(column("cs"), column("cs-CZ"));
+        for locale in ["en-US", "zh-TW", "zh-CN", "sv-SE"] {
+            assert_eq!(shown(locale, "Balanced"), None, "{locale}");
+        }
+        assert_eq!(shown("de-DE", "not in the source"), None);
+        let columns = |row: &str| row.split('\t').count();
+        let expected = columns(WORDS.lines().next().unwrap());
+        assert!(WORDS.lines().all(|row| columns(row) == expected));
+    }
 
     #[test]
     fn locale_selects_the_script() {

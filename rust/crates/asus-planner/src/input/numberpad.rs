@@ -38,10 +38,6 @@ pub fn decode_get(success: bool, buffer: &[u8]) -> Option<bool> {
     }
 }
 
-pub fn save_after_set(success: bool, enabled: bool) -> Option<i32> {
-    success.then_some(i32::from(enabled))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,7 +71,5 @@ mod tests {
         data[21] = 1;
         assert_eq!(decode_get(true, &data), None);
         assert_eq!(decode_get(true, &data[..23]), None);
-        assert_eq!(save_after_set(false, true), None);
-        assert_eq!(save_after_set(true, false), Some(0));
     }
 }

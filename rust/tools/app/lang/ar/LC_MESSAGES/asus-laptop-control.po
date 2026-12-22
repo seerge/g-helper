@@ -82,6 +82,15 @@ msgstr "نشط"
 msgid "BIOS and Driver Updates"
 msgstr "تحديثات البيوس والتعريفات"
 
+msgid "Back"
+msgstr "الخلفية"
+
+msgid "Backlight Timeout when on battery"
+msgstr "مهلة إضاءة الخلفية عند استخدام البطارية"
+
+msgid "Backlight Timeout when plugged"
+msgstr "مهلة إضاءة الخلفية عند التوصيل بالكهرباء"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "مهلة الإضاءة الخلفية عند التوصيل / على البطارية"
 
@@ -283,6 +292,12 @@ msgstr "إعدادات إضافية"
 msgid "Factory Defaults"
 msgstr "إعدادات المصنع الافتراضية"
 
+msgid "Fan"
+msgstr "المروحة"
+
+msgid "Fan Curves"
+msgstr "منحنيات المروحة"
+
 msgid "Fans + Power"
 msgstr "المراوح + الطاقة"
 
@@ -460,6 +475,9 @@ msgstr "أبدًا"
 msgid "New updates"
 msgstr "تحديثات جديدة"
 
+msgid "No"
+msgstr "لا"
+
 msgid "No new updates"
 msgstr "لا توجد تحديثات جديدة"
 
@@ -486,6 +504,9 @@ msgstr "منطقة واحدة"
 
 msgid "One time charge to 100%"
 msgstr "شحن لمرة واحدة إلى 100٪"
+
+msgid "Open GHelper_Rust window"
+msgstr "فتح نافذة GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "السطوع الأمثل للشاشة"
@@ -558,6 +579,9 @@ msgstr "تفاعل"
 
 msgid "Read Limits"
 msgstr "قراءة الحدود"
+
+msgid "Rear Light"
+msgstr "الضوء الخلفي"
 
 msgid "Reset"
 msgstr "إعادة ضبط"
@@ -709,6 +733,9 @@ msgstr "مستوى عالي"
 msgid "Underglow"
 msgstr "الإضاءة السفلية"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "تقليل الفولتية هي ميزة تجريبية وخطرة. إذا كانت القيم المطبقة منخفضة جدًا لجهازك، فقد يصبح غير مستقر، أو يتوقف أو يتسبب في تلف البيانات. إذا كنت ترغب في التجربة - ابدأ بقيم صغيرة أولاً، انقر على تطبيق واختبر ما يناسبك."
+
 msgid "Update Available"
 msgstr "يتوفر تحديث"
 
@@ -751,6 +778,9 @@ msgstr "كتم الصوت"
 msgid "Volume Up"
 msgstr "رفع الصوت"
 
+msgid "Yes"
+msgstr "نعم"
+
 msgid "Zoom"
 msgstr "تكبير"
 
@@ -763,26 +793,22 @@ msgstr "وحدة معالجة الرسومات المدمجة + المنفصلة
 msgid "iGPU only"
 msgstr "وحدة معالجة الرسومات المدمجة فقط"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "الطاقة"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "متوسط"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "إيقاف"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "وضع"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "محيطي"
+msgctxt "Slash"
+msgid "Start"
+msgstr "بدء"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "مخصص"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "متوازن"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "أداء"
+msgctxt "Slash"
+msgid "Static"
+msgstr "ثابت"

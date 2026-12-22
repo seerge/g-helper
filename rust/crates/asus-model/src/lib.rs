@@ -16,6 +16,15 @@ impl ModelIdentity {
         }
     }
 
+    /// Port of upstream `AppConfig.GetModelShort`. The registry name repeats the
+    /// board name after an underscore, for example `... GA401QM_GA401QM`.
+    pub fn short(&self) -> &str {
+        match self.model.rfind('_') {
+            Some(end) if end > 0 => &self.model[..end],
+            _ => &self.model,
+        }
+    }
+
     /// Port of upstream `AppConfig.ContainsModel`, using ASCII case-insensitive
     /// matching for the model strings exposed by Windows firmware.
     pub fn contains_model(&self, needle: &str) -> bool {
@@ -72,6 +81,14 @@ impl ModelIdentity {
         ["ROG", "TUF", "Vivobook", "Zenbook"]
             .iter()
             .any(|name| self.contains_model(name))
+    }
+
+    /// `AppConfig.NoGpu` without the setting.
+    pub fn no_gpu(&self) -> bool {
+        ["UX540", "UX5606", "M560", "GZ302"]
+            .iter()
+            .any(|name| self.contains_model(name))
+            || self.is_only_ai_max()
     }
 
     pub fn is_only_ai_max(&self) -> bool {
@@ -150,6 +167,11 @@ impl ModelIdentity {
         self.contains_model("Z13")
     }
 
+    /// `IsDetachableKeyboard`.
+    pub fn is_detachable_keyboard(&self) -> bool {
+        self.contains_any(&["Z13", "UX8406", "UX8407"])
+    }
+
     pub fn is_s17(&self) -> bool {
         self.contains_model("S17")
     }
@@ -208,7 +230,7 @@ impl ModelIdentity {
 
     /// F2 to F4 are volume and microphone keys on keyboards without M keys.
     pub fn no_m_keys(&self) -> bool {
-        (self.is_z13() && !self.contains_model("GZ301VIC"))
+        (self.contains_model("Z13") && !self.contains_model("GZ301VIC"))
             || ["FX706", "FA706", "FA506", "FX506", "Duo", "FX505"]
                 .iter()
                 .any(|name| self.contains_model(name))
@@ -272,11 +294,6 @@ impl ModelIdentity {
         self.contains_any(&["FX506HC", "FA808U"])
     }
 
-    /// `IsShutdownReset` 的机型部分。
-    pub fn is_shutdown_reset(&self) -> bool {
-        self.contains_model("FX507Z")
-    }
-
     /// `IsForceSetGPUMode` 的机型部分。
     pub fn is_force_set_gpu_mode(&self) -> bool {
         self.contains_model("503")
@@ -309,11 +326,6 @@ impl ModelIdentity {
         self.contains_any(&["G531", "G731", "G532", "G732", "G533", "G733"])
     }
 
-    /// `IsSleepReset` 的机型部分。
-    pub fn is_sleep_reset(&self) -> bool {
-        self.contains_any(&["GU605MI", "GU605MV", "GU605CR"])
-    }
-
     pub fn media_keys(&self) -> bool {
         (self.contains_model("GA401I") && !self.contains_model("GA401IHR"))
             || self.contains_model("G712L")
@@ -321,45 +333,20 @@ impl ModelIdentity {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub enum EvidenceLevel {
-    SourceInspection,
-    TraceObserved,
-    HardwareVerified,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub enum AccessMode {
-    ReadOnly,
-    WriteCandidate,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct ModelProfile {
-    pub name: String,
-    pub identity: ModelIdentity,
-    pub evidence: EvidenceLevel,
-    pub access: AccessMode,
-    pub notes: Vec<String>,
-}
-
-/// Phase one deliberately returns an unknown read-only profile for every device.
-/// A profile can only graduate after a recorded trace and real-machine evidence.
-pub fn resolve_profile(identity: ModelIdentity) -> ModelProfile {
-    ModelProfile {
-        name: String::from("unknown-read-only"),
-        identity,
-        evidence: EvidenceLevel::SourceInspection,
-        access: AccessMode::ReadOnly,
-        notes: vec![String::from(
-            "No model is write-enabled until its endpoint evidence is recorded",
-        )],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_name_drops_the_repeated_board_name() {
+        let short = |name| ModelIdentity::new(name, "").short().to_owned();
+        assert_eq!(
+            short("ROG Zephyrus G14 GA401QM_GA401QM"),
+            "ROG Zephyrus G14 GA401QM"
+        );
+        assert_eq!(short("NUC15CRKU7"), "NUC15CRKU7");
+        assert_eq!(short("_x"), "_x");
+    }
 
     #[test]
     fn recognises_the_laptop_families() {
@@ -377,20 +364,6 @@ mod tests {
             assert!(model(name).is_sleep_backlight(), "{name}");
         }
         assert!(!model("GA401QM").is_sleep_backlight());
-    }
-
-    #[test]
-    fn unknown_models_are_read_only() {
-        let profile = resolve_profile(ModelIdentity::new("GU605", "unknown"));
-        assert_eq!(profile.access, AccessMode::ReadOnly);
-        assert_eq!(profile.evidence, EvidenceLevel::SourceInspection);
-    }
-
-    #[test]
-    fn identity_is_preserved_verbatim() {
-        let identity = ModelIdentity::new("ROG Zephyrus G14_GA401", "BIOS.123");
-        let profile = resolve_profile(identity.clone());
-        assert_eq!(profile.identity, identity);
     }
 
     #[test]

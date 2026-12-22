@@ -64,10 +64,6 @@ impl CpuClockState {
         }
     }
 
-    pub const fn failed(&self) -> bool {
-        self.failed
-    }
-
     pub fn poll(&mut self) -> CpuClockPoll {
         if self.failed {
             return CpuClockPoll::Failed;
@@ -193,7 +189,6 @@ mod tests {
         assert_eq!(state.poll(), CpuClockPoll::ReadCounter);
         assert_eq!(state.finish_read(Some(110.0)), Some(3_300));
         assert_eq!(state.finish_read(None), None);
-        assert!(state.failed());
         assert_eq!(state.poll(), CpuClockPoll::Failed);
 
         let mut init_fail = CpuClockState::new();

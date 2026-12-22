@@ -6,17 +6,20 @@ use crate::peripherals::canned::Canned;
 use crate::peripherals::manager::HidPort;
 use crate::peripherals::{Kind, Port, bus};
 use crate::services;
+use crate::text::on_or_off;
 use crate::{journal, t};
 use asus_acpi::DeviceId;
 use asus_acpi::write::Button;
 use asus_hid::WindowsHidProvider;
 use asus_planner::fan::default_curve;
-use asus_planner::xgm::{Device, Disable, Feature, Interface, PRODUCTS, Step, toggle};
+use asus_planner::xgm::{BEFORE_DISABLE, Device, Feature, Interface, PRODUCTS, Step, toggle};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 const ASUS_ID: u16 = 0x0b05;
 const REPORT: usize = 300;
+/// 上次打开风扇窗口时有没有 XG Mobile。
+pub const XGM_FAN: &str = "xgm_fan";
 
 impl Control {
     pub fn xgm_test(&self) -> bool {
@@ -118,22 +121,35 @@ impl Control {
             .unwrap_or_else(|| default_curve(self.base(), false))
     }
 
-    /// 写过 XG Mobile 的曲线，并且固件说它接着：`AutoFans` 随后要补写功耗。
+    /// `InitFans`：风扇窗口开着时记下有没有 XG Mobile，并存下窗口里的曲线，不等用户改。
+    pub fn remember_xgm_fan(&self, shown: Option<[u8; 16]>) {
+        if self.is(XGM_FAN) != shown.is_some() {
+            self.set_option(XGM_FAN, i32::from(shown.is_some()));
+        }
+        if shown.is_some() && self.settings().xgm_fan.is_none() {
+            self.edit_mode(|settings| settings.xgm_fan = shown);
+        }
+    }
+
+    /// 套用曲线、记着有 XG Mobile，并且固件说它接着：`AutoFans` 随后要补写功耗。
     pub fn xgm_fan_active(&self) -> bool {
-        let settings = self.settings();
-        self.xgm_found()
-            && settings.apply_fans
-            && settings.xgm_fan.is_some()
-            && self.xgm_state().is_some()
+        self.settings().apply_fans && self.is(XGM_FAN) && self.xgm_state().is_some()
     }
 
     /// `AutoFans` 中的 XG Mobile：套用自己的曲线，或还原。
     pub fn write_xgm_fan(&self) -> Result<(), String> {
-        let settings = self.settings();
-        if !settings.apply_fans {
-            return self.reset_xgm();
+        if !self.settings().apply_fans {
+            self.reset_xgm()
+        } else if self.is(XGM_FAN) {
+            self.send_xgm_curve()
+        } else {
+            Ok(())
         }
-        let Some(curve) = settings.xgm_fan else {
+    }
+
+    /// `XGM.SetFan`：这个模式没有存过曲线时不写。
+    fn send_xgm_curve(&self) -> Result<(), String> {
+        let Some(curve) = self.settings().xgm_fan else {
             return Ok(());
         };
         self.write_found_xgm(|device| device.fan(&curve).into_iter().collect())
@@ -141,7 +157,7 @@ impl Control {
 
     /// `ToggleXGM`。停用前先还原风扇、关掉占用显卡的程序，再问用户。
     pub fn prepare_xgm_stop(&self) {
-        for step in toggle(1, false, Disable::AwaitingConfirmation, false) {
+        for step in BEFORE_DISABLE {
             self.run_xgm_step(step);
         }
     }
@@ -157,37 +173,15 @@ impl Control {
         if active == enable {
             return Err(String::new());
         }
-        let name = |on| {
-            if on {
-                t!("on", "開", "开")
-            } else {
-                t!("off", "關", "关")
-            }
-        };
         Ok(Proposal {
             what: String::from("XG Mobile"),
-            before: name(active),
-            after: name(enable),
-            title: t!("Disabling XG Mobile", "停用 XG Mobile", "停用 XG Mobile"),
-            body: t!(
-                "Did you close all applications running on XG Mobile?",
-                "已關閉所有在 XG Mobile 上執行的程式嗎？",
-                "已关闭所有在 XG Mobile 上运行的程序吗？"
-            ),
-            detail: String::new(),
+            before: on_or_off(active),
+            after: on_or_off(enable),
             undo: None,
             run: Box::new(move |control| {
                 let special = control.is("xgm_special");
                 let settings = control.settings();
-                let steps = toggle(
-                    i32::from(active),
-                    special,
-                    Disable::Confirmed,
-                    settings.apply_fans,
-                );
-                // 还原风扇和关程序在提问之前做过了。
-                let done = if active { 2 } else { 0 };
-                for step in steps.into_iter().skip(done) {
+                for step in toggle(i32::from(active), special, settings.apply_fans) {
                     if let Step::Acpi(request) = &step {
                         control.switch_xgm(i32::from_le_bytes([
                             request.args[4],
@@ -231,7 +225,7 @@ impl Control {
             Step::FanIfConnected => {
                 // 接通时 HID 接口可能晚几秒才出现。
                 self.init_missing_xgm();
-                self.write_xgm_fan()
+                self.send_xgm_curve()
             }
             Step::Recreate => {
                 self.search_gpu(&[0]);
@@ -244,8 +238,8 @@ impl Control {
                 self.search_gpu(&vec![delay_seconds.into(); attempts.into()]);
                 Ok(())
             }
-            // 分别由窗口、`switch_xgm` 和写完后的刷新处理。
-            Step::ConfirmDisable | Step::Acpi(_) | Step::RefreshGpuMode => Ok(()),
+            // 分别由 `switch_xgm` 和写完后的刷新处理。
+            Step::Acpi(_) | Step::RefreshGpuMode => Ok(()),
         };
         if let Err(error) = result {
             journal::write(&format!("XG Mobile: {error}"));

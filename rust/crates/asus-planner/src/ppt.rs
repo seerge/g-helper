@@ -4,7 +4,7 @@
 //! 这里只生成规划。调用方提供配置值和端点支持结果，规划器不读取设备、
 //! 不写入设备，也不授予任何硬件写入权限。
 
-use asus_acpi::{AcpiWriteRequest, DeviceId, devs_scalar_request};
+use asus_acpi::DeviceId;
 use asus_model::ModelIdentity;
 
 /// `AsusACPI` 的功耗常量。`max_gpu_power` 在源码中是可变静态字段，
@@ -54,14 +54,6 @@ pub const DEFAULT_PPT_LIMITS: PptLimits = PptLimits {
     max_cpu_temp: 97,
 };
 
-/// `AppConfig.GetModelShort`：去掉最后一个 `_` 之后的部分。
-fn model_short(model: &ModelIdentity) -> &str {
-    match model.model.rfind('_') {
-        Some(trim) if trim > 0 => &model.model[..trim],
-        _ => &model.model,
-    }
-}
-
 fn contains_any(model: &ModelIdentity, needles: &[&str]) -> bool {
     needles.iter().any(|needle| model.contains_model(needle))
 }
@@ -73,7 +65,7 @@ pub fn is_cpu_light(model: &ModelIdentity) -> bool {
         &[
             "GA402X", "GA605", "GA403", "FA507N", "FA707N", "FA707X", "GZ302", "GU405", "GX651",
         ],
-    ) || model_short(model).contains("FA507X")
+    ) || model.short().contains("FA507X")
 }
 
 pub fn is_intel_hx(model: &ModelIdentity) -> bool {
@@ -165,10 +157,6 @@ pub enum PptStep {
         device: DeviceId,
         value: i32,
     },
-    /// `SetGPUPower` 的回退：前一次 C0 写入返回 0 时，再写一次同一个值。
-    RetryGpuBoostIfZero {
-        value: i32,
-    },
     /// `SetRyzenPower(true)` 调用 `smu.SetAllLimits(total, fast, slow)`。
     RyzenAllLimits {
         total: i32,
@@ -177,27 +165,6 @@ pub enum PptStep {
     },
     /// `ProcessHelper.RunAsAdmin(argument)`，之后当前方法立即返回。
     RunAsAdmin(&'static str),
-    /// `AutoPower` 中的 `Thread.Sleep(milliseconds)`。
-    Wait(u32),
-    /// `AutoPower` 在只套用功耗、不套用风扇但型号要求风扇时先调用 `AutoFans(true)`。
-    AutoFans,
-    /// `AutoPower` 末尾的 `AutoRyzen`。
-    AutoRyzen,
-    /// 需要时在指定毫秒后再次 `AutoRyzen` 并 `ReadRyzenLimits`。
-    ReapplyRyzenAfter(u32),
-}
-
-impl PptStep {
-    /// `Set` 步骤对应的 `DEVS` 请求；其他步骤没有 ACPI 请求。
-    pub fn request(self) -> Option<AcpiWriteRequest> {
-        match self {
-            Self::Set { device, value } => Some(devs_scalar_request(device, value)),
-            Self::RetryGpuBoostIfZero { value } => {
-                Some(devs_scalar_request(DeviceId::PPT_GPU_BOOST, value))
-            }
-            _ => None,
-        }
-    }
 }
 
 /// `AppConfig.GetMode` 读到的 CPU 功耗配置。缺失键在源码中读作 -1，
@@ -349,146 +316,6 @@ pub fn smu_power_limits(
 /// 没有保存过时从原来的 SPL 开始。
 pub fn pushed_fast(saved: Option<i32>, previous_total: i32, total: i32, slow: i32) -> i32 {
     saved.unwrap_or(previous_total).max(total).max(slow)
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CrossPowerConfig {
-    pub limit_gpucpu: i32,
-    pub limit_crossload: i32,
-    pub limit_cputemp: i32,
-}
-
-/// `ModeControl.SetCrossPower`：9C、9F、9A、9E 依次检查范围和端点支持。
-pub fn plan_cross_power(
-    config: CrossPowerConfig,
-    limits: PptLimits,
-    supported: impl Fn(DeviceId) -> bool,
-) -> Vec<PptStep> {
-    let cross_ok = in_range(
-        config.limit_crossload,
-        limits.min_cross_load,
-        limits.max_cross_load,
-    );
-    let candidates = [
-        (
-            DeviceId::PPT_GPU_CPU,
-            config.limit_gpucpu,
-            in_range(
-                config.limit_gpucpu,
-                limits.min_gpu_to_cpu,
-                limits.max_gpu_to_cpu,
-            ),
-        ),
-        (DeviceId::PPT_CROSS, config.limit_crossload, cross_ok),
-        (DeviceId::PPT_TOTAL, config.limit_crossload, cross_ok),
-        (
-            DeviceId::PPT_TEMP,
-            config.limit_cputemp,
-            in_range(
-                config.limit_cputemp,
-                limits.min_cpu_temp,
-                limits.max_cpu_temp,
-            ),
-        ),
-    ];
-    candidates
-        .into_iter()
-        .filter(|(device, _, ok)| *ok && supported(*device))
-        .map(|(device, value, _)| PptStep::Set { device, value })
-        .collect()
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct GpuPowerConfig {
-    pub gpu_boost: i32,
-    pub gpu_temp: i32,
-    pub gpu_power: i32,
-}
-
-/// `ModeControl.SetGPUPower`。`boostResult` 初值是 -1，所以 C0 的回退只在
-/// 本次计划实际写过 C0 时才可能发生。
-pub fn plan_gpu_power(
-    config: GpuPowerConfig,
-    limits: PptLimits,
-    supported: impl Fn(DeviceId) -> bool,
-) -> Vec<PptStep> {
-    let mut steps = Vec::new();
-    if in_range(config.gpu_power, limits.min_gpu_power, limits.max_gpu_power)
-        && supported(DeviceId::GPU_POWER)
-    {
-        steps.push(PptStep::Set {
-            device: DeviceId::GPU_POWER,
-            value: config.gpu_power,
-        });
-    }
-    let boost = in_range(config.gpu_boost, limits.min_gpu_boost, limits.max_gpu_boost)
-        && supported(DeviceId::PPT_GPU_BOOST);
-    if boost {
-        steps.push(PptStep::Set {
-            device: DeviceId::PPT_GPU_BOOST,
-            value: config.gpu_boost,
-        });
-    }
-    if in_range(config.gpu_temp, limits.min_gpu_temp, limits.max_gpu_temp)
-        && supported(DeviceId::PPT_GPU_TEMP)
-    {
-        steps.push(PptStep::Set {
-            device: DeviceId::PPT_GPU_TEMP,
-            value: config.gpu_temp,
-        });
-    }
-    if boost {
-        steps.push(PptStep::RetryGpuBoostIfZero {
-            value: config.gpu_boost,
-        });
-    }
-    steps
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AutoPowerOptions {
-    /// `AppConfig.IsApplyPower()`。
-    pub apply_power: bool,
-    /// `AppConfig.IsApplyFans()`。
-    pub apply_fans: bool,
-    /// `AppConfig.IsFanRequired()`。
-    pub fan_required: bool,
-    /// `IsReapplyRyzenRequired()`。
-    pub reapply_ryzen: bool,
-}
-
-/// `ModeControl.AutoPower` 的阶段顺序。`set_power`、`gpu_power` 和 `cross_power`
-/// 是对应规划函数的结果。`SetPower` 走提权分支时会提前返回，但 `AutoPower`
-/// 之后仍继续 GPU 和交叉功耗步骤，这里保留该行为。
-pub fn plan_auto_power(
-    options: AutoPowerOptions,
-    set_power: CpuPowerPlan,
-    gpu_power: Vec<PptStep>,
-    cross_power: Vec<PptStep>,
-) -> CpuPowerPlan {
-    let mut steps = Vec::new();
-    let mut custom_power = 0;
-    if options.apply_power && !options.apply_fans && options.fan_required {
-        steps.push(PptStep::AutoFans);
-        steps.push(PptStep::Wait(500));
-    }
-    if options.apply_power {
-        custom_power = set_power.custom_power;
-        steps.extend(set_power.steps);
-    }
-    steps.push(PptStep::Wait(500));
-    steps.extend(gpu_power);
-    if options.apply_power {
-        steps.extend(cross_power);
-    }
-    steps.push(PptStep::AutoRyzen);
-    if options.reapply_ryzen {
-        steps.push(PptStep::ReapplyRyzenAfter(5_000));
-    }
-    CpuPowerPlan {
-        steps,
-        custom_power,
-    }
 }
 
 #[cfg(test)]

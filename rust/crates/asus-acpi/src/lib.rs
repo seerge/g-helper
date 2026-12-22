@@ -19,16 +19,11 @@ pub use wmi::{WindowsWmi, WindowsWmiEvents, WmiEvent};
 
 pub mod executor;
 pub mod write;
-pub use executor::{
-    AcpiExecutor, AcpiExecutorError, AcpiListener, AcpiTransport, ScanReport,
-    TufKeyboardPowerOptions,
-};
+pub use executor::AcpiExecutorError;
 pub use write::{
-    AcpiKeyboard, AcpiWriteIo, BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, ChargeObservation,
-    ChargeObserver, FAN_POLL_MS, FanCurvePair, Firmware, MODE_POLL_MS, POWER_LIMIT_MAX,
-    POWER_LIMIT_MIN, POWER_POLL_MS, PowerOutcome, PowerTarget, ReadEvidence, WriteAuthority,
-    WriteCoordinator, WriteEndpoint, WriteError, WriteOutcome, charge_limit_observable,
-    expected_charging, fan_curve_direction, performance_tier,
+    AcpiKeyboard, AcpiWriteIo, BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, FanCurvePair, Firmware,
+    ReadEvidence, WriteAuthority, WriteCoordinator, WriteEndpoint, WriteError, WriteOutcome,
+    performance_tier,
 };
 
 #[cfg(windows)]
@@ -62,9 +57,7 @@ pub const ACPI_CONTROL_CODE: u32 = 0x0022_240C;
 pub const DSTS_METHOD_ID: u32 = 0x5354_5344;
 pub const DEVS_METHOD_ID: u32 = 0x5356_4544;
 pub const INIT_METHOD_ID: u32 = 0x5449_4E49;
-pub const WDOG_METHOD_ID: u32 = 0x474F_4457;
-pub const LISTENER_REGISTER_CODE: u32 = 0x0022_2400;
-pub const LISTENER_POLL_CODE: u32 = 0x0022_2408;
+
 pub const DSTS_OUTPUT_SIZE: usize = 16;
 pub const WMI_EVENT_QUERY: &str = "SELECT * FROM AsusAtkWmiEvent";
 
@@ -109,7 +102,6 @@ impl DeviceId {
     pub const GPU_MUX_ROG: Self = Self(0x0009_0016);
     pub const GPU_MUX_VIVO: Self = Self(0x0009_0026);
     pub const STATUS_MODE: Self = Self(0x0009_0031);
-    pub const POWER_SAVING_MODE: Self = Self(0x0009_0032);
     pub const VIVOBOOK_MODE: Self = Self(0x0011_0019);
     pub const TEMP_CPU: Self = Self(0x0012_0094);
     pub const TEMP_GPU: Self = Self(0x0012_0097);
@@ -120,11 +112,8 @@ impl DeviceId {
     pub const PPT_TEMP: Self = Self(0x0012_009E);
     pub const PPT_CROSS: Self = Self(0x0012_009F);
     pub const PPT_APU_SLOW: Self = Self(0x0012_00A0);
-    pub const PPT_EDC: Self = Self(0x0012_00A1);
-    pub const PPT_TDC: Self = Self(0x0012_00A2);
     pub const PPT_APU_SUSTAINED: Self = Self(0x0012_00A3);
     pub const PPT_CPU: Self = Self(0x0012_00B0);
-    pub const PPT_TOTAL_SLOW: Self = Self(0x0012_00B1);
     pub const PPT_GPU_BOOST: Self = Self(0x0012_00C0);
     pub const PPT_APU_FAST: Self = Self(0x0012_00C1);
     pub const PPT_GPU_TEMP: Self = Self(0x0012_00C2);
@@ -147,7 +136,6 @@ impl DeviceId {
     pub const CAMERA_LED: Self = Self(0x0006_0079);
     pub const STATUS_LED: Self = Self(0x0006_00C2);
     pub const BOOT_SOUND: Self = Self(0x0013_0022);
-    pub const SCREEN_INIT: Self = Self(0x0005_0011);
 
     pub const fn new(raw: u32) -> Self {
         Self(raw)
@@ -279,77 +267,6 @@ impl AcpiWriteRequest {
     }
 }
 
-/// A dry-run representation of one `DeviceIoControl` call. It does not hold a
-/// Windows handle and cannot execute by itself.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct AcpiControlRequest {
-    pub control_code: u32,
-    pub input: Vec<u8>,
-    pub output_size: usize,
-}
-
-pub fn call_method_request(method_id: u32, args: &[u8]) -> AcpiControlRequest {
-    AcpiControlRequest {
-        control_code: ACPI_CONTROL_CODE,
-        input: AcpiWriteRequest {
-            method_id,
-            args: args.to_vec(),
-        }
-        .envelope(),
-        output_size: DSTS_OUTPUT_SIZE,
-    }
-}
-
-/// Build the large DSTS request used by the upstream `DeviceGetLarge` helper.
-/// The executor keeps this separate from the fixed 16-byte read path because
-/// VRAM and scan responses use a larger output buffer.
-pub fn device_get_large_request(
-    device: DeviceId,
-    extra_input_len: usize,
-    output_size: usize,
-) -> AcpiControlRequest {
-    let args_len = 4 + extra_input_len;
-    let mut args = vec![0u8; args_len];
-    args[..4].copy_from_slice(&device.raw().to_le_bytes());
-    AcpiControlRequest {
-        control_code: ACPI_CONTROL_CODE,
-        input: AcpiWriteRequest {
-            method_id: DSTS_METHOD_ID,
-            args,
-        }
-        .envelope(),
-        output_size,
-    }
-}
-
-pub fn device_init_request() -> AcpiControlRequest {
-    call_method_request(INIT_METHOD_ID, &[0; 8])
-}
-
-pub fn device_watchdog_request() -> AcpiControlRequest {
-    call_method_request(WDOG_METHOD_ID, &[0; 8])
-}
-
-/// Port of the listener's registration call. The source stores the low 16
-/// bits of the Windows event handle in the first two bytes of an 8-byte input.
-pub fn listener_register_request(event_handle_low16: u16) -> AcpiControlRequest {
-    let mut input = [0u8; 8];
-    input[..2].copy_from_slice(&event_handle_low16.to_le_bytes());
-    AcpiControlRequest {
-        control_code: LISTENER_REGISTER_CODE,
-        input: input.to_vec(),
-        output_size: DSTS_OUTPUT_SIZE,
-    }
-}
-
-pub fn listener_poll_request() -> AcpiControlRequest {
-    AcpiControlRequest {
-        control_code: LISTENER_POLL_CODE,
-        input: Vec::new(),
-        output_size: DSTS_OUTPUT_SIZE,
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub enum ScanHit {
     Scalar { device_id: u32, value: i32 },
@@ -417,16 +334,6 @@ pub fn fan_range_request(fan: FanDevice, curve: &[u8]) -> Result<AcpiWriteReques
     Ok(devs_buffer_request(fan.set_device(), &range))
 }
 
-/// Build the upstream `SetFanCurve` payload without submitting it. Only the
-/// eight fan-percentage bytes are clamped and scaled, matching the C# loop.
-pub fn fan_curve_request(
-    fan: FanDevice,
-    curve: &[u8],
-    fan_scale: u32,
-) -> Result<AcpiWriteRequest, FanCurveError> {
-    fan_curve_request_signed(fan, curve, fan_scale as i32)
-}
-
 /// AppConfig.Get returns a signed Int32, including explicitly negative values.
 pub fn fan_curve_request_signed(
     fan: FanDevice,
@@ -482,10 +389,6 @@ pub fn mute_led_request(muted: bool) -> AcpiWriteRequest {
 
 pub fn mic_mute_led_request(muted: bool) -> AcpiWriteRequest {
     devs_scalar_request(DeviceId::MIC_MUTE_LED, i32::from(muted))
-}
-
-pub fn status_led_request(enabled: bool) -> AcpiWriteRequest {
-    devs_scalar_request(DeviceId::STATUS_LED, if enabled { 7 } else { 0 })
 }
 
 pub fn boot_sound_request(enabled: bool) -> AcpiWriteRequest {
@@ -566,10 +469,6 @@ pub fn optimal_brightness_request(status: i32, online: bool) -> Option<AcpiWrite
         DeviceId::SCREEN_OPTIMAL_BRIGHTNESS,
         status,
     ))
-}
-
-pub fn toggle_fhd_request(current: i32) -> AcpiWriteRequest {
-    devs_scalar_request(DeviceId::SCREEN_FHD, if current == 1 { 0 } else { 1 })
 }
 
 pub fn hdr_control_request(status: i32) -> Option<AcpiWriteRequest> {
@@ -755,10 +654,6 @@ pub const fn vivo_mode_status(mode: i32) -> i32 {
     }
 }
 
-pub fn vivo_mode_request(mode: i32) -> AcpiWriteRequest {
-    devs_scalar_request(DeviceId::VIVOBOOK_MODE, vivo_mode_status(mode))
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PerformanceModePlan {
     Performance {
@@ -842,80 +737,6 @@ pub fn gpu_eco_request(vivo_zen_pro: bool, current: i32, desired: i32) -> Option
     ))
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct GpuModePlan {
-    pub requests: Vec<AcpiWriteRequest>,
-    pub restart_required: bool,
-    pub changed: bool,
-}
-
-/// Port the ACPI portion of `GPUModeControl.SetGPUMode`. Dialogs, process
-/// teardown, sleeps and reboot execution remain outside this pure planner.
-/// Entering Ultimate needs a fresh observation after the 500 ms wait, even
-/// if no Eco request was needed. None means no complete transition is known.
-pub fn gpu_mode_plan(
-    current_mode: i32,
-    target_mode: i32,
-    vivo_zen_pro: bool,
-    mux_supported: bool,
-    eco_current: i32,
-    eco_after_standard: Option<i32>,
-) -> Option<GpuModePlan> {
-    if current_mode == target_mode {
-        return Some(GpuModePlan {
-            requests: Vec::new(),
-            restart_required: false,
-            changed: false,
-        });
-    }
-    if !(0..=2).contains(&target_mode) {
-        return Some(GpuModePlan {
-            requests: Vec::new(),
-            restart_required: false,
-            changed: false,
-        });
-    }
-
-    let mux = if vivo_zen_pro {
-        DeviceId::GPU_MUX_VIVO
-    } else {
-        DeviceId::GPU_MUX_ROG
-    };
-    let mut requests = Vec::new();
-
-    if current_mode == 2 {
-        requests.push(devs_scalar_request(mux, 1));
-        return Some(GpuModePlan {
-            requests,
-            restart_required: true,
-            changed: true,
-        });
-    }
-
-    if target_mode == 2 {
-        if !mux_supported || matches!(eco_after_standard, None | Some(1)) {
-            return None;
-        }
-        requests.extend(gpu_eco_request(vivo_zen_pro, eco_current, 0));
-        requests.push(devs_scalar_request(mux, 0));
-        return Some(GpuModePlan {
-            requests,
-            restart_required: true,
-            changed: true,
-        });
-    }
-
-    let eco = if target_mode == 0 { 1 } else { 0 };
-    if let Some(request) = gpu_eco_request(vivo_zen_pro, eco_current, eco) {
-        requests.push(request);
-    }
-    Some(GpuModePlan {
-        requests,
-        restart_required: false,
-        changed: true,
-    })
-}
-
 pub fn toggle_xgm_request(current: i32, special: bool) -> AcpiWriteRequest {
     let status = if current == 1 {
         0
@@ -942,16 +763,6 @@ fn dsts_head(bytes: &[u8]) -> Result<i32, DstsDecodeError> {
 /// success marker (`0x10000`). Wrapping subtraction matches C# integer behavior.
 pub fn dsts_device_value(bytes: &[u8]) -> Result<i32, DstsDecodeError> {
     Ok(dsts_head(bytes)?.wrapping_sub(0x1_0000))
-}
-
-/// Port of upstream `IsSupported`: a non-negative `DeviceGet` value is usable.
-pub fn dsts_is_supported(bytes: &[u8]) -> Result<bool, DstsDecodeError> {
-    Ok(dsts_device_value(bytes)? >= 0)
-}
-
-/// Port of upstream `IsMidFanSupported`.
-pub fn dsts_mid_fan_supported(bytes: &[u8]) -> Result<bool, DstsDecodeError> {
-    dsts_is_supported(bytes)
 }
 
 /// Port of upstream `GetFan`. The returned value is the firmware fan value;
@@ -1025,11 +836,6 @@ pub fn dsts_external_display_connected(bytes: &[u8]) -> Result<bool, DstsDecodeE
     Ok(status >= 0 && ((status >> 4) & status & 0xF) > 0)
 }
 
-/// Port of upstream `IsOverdriveSupported`.
-pub fn dsts_overdrive_supported(bytes: &[u8]) -> Result<bool, DstsDecodeError> {
-    Ok(dsts_device_value(bytes)? == 1)
-}
-
 /// Port of upstream `GetCores`; `None` means that the endpoint is unsupported.
 pub fn dsts_cores(bytes: &[u8]) -> Result<Option<(i32, i32)>, DstsDecodeError> {
     let value = dsts_device_value(bytes)?;
@@ -1054,11 +860,6 @@ pub const fn is_all_amd_ppt(
 /// supplied by the read-only caller.
 pub const fn is_nvidia_gpu(all_amd_ppt: bool, gpu_eco_supported: bool, is_ally: bool) -> bool {
     !all_amd_ppt && gpu_eco_supported && !is_ally
-}
-
-/// Port of upstream `IsXGConnected`.
-pub fn dsts_xg_connected(bytes: &[u8]) -> Result<bool, DstsDecodeError> {
-    Ok(dsts_device_value(bytes)? == 1)
 }
 
 /// Port of upstream `GetAPUMem`; returns the source menu index.
@@ -1096,6 +897,7 @@ pub fn dsts_battery_discharge_centi(bytes: &[u8]) -> Result<Option<i16>, DstsDec
 
 #[derive(Debug, Error)]
 pub enum AcpiError {
+    #[cfg(not(windows))]
     #[error("ASUS ACPI access is not available on this platform")]
     UnsupportedPlatform,
     #[error("ASUS ACPI probing is not implemented yet; collect a hardware trace first")]
@@ -1201,33 +1003,8 @@ mod foreign_writer_tests {
     }
 }
 
-/// A deliberately read-only probe result. `write_enabled` is hard-coded false
-/// until endpoint evidence and rollback semantics have been established.
-#[derive(Clone, Debug, Serialize)]
-pub struct AcpiProbe {
-    pub device_path: &'static str,
-    pub available: bool,
-    pub write_enabled: bool,
-    pub notes: Vec<String>,
-}
-
-impl AcpiProbe {
-    pub fn unsupported() -> Self {
-        Self {
-            device_path: ATKACPI_PATH,
-            available: false,
-            write_enabled: false,
-            notes: vec![String::from(
-                "Phase-one probe is read-only and does not execute Windows FFI on this build",
-            )],
-        }
-    }
-}
-
-/// Common interface used by the future Windows implementation and by trace-based
-/// tests. No method in this trait writes hardware.
+/// The read-only side of ATKACPI. No method in this trait writes hardware.
 pub trait ReadOnlyAcpi: Send + Sync {
-    fn probe(&self) -> Result<AcpiProbe, AcpiError>;
     fn read_dsts(&self, device: DeviceId) -> Result<Vec<u8>, AcpiError>;
 
     /// Port of upstream `DeviceGetBuffer(DeviceID, Status)`. The default keeps
@@ -1246,11 +1023,6 @@ pub trait ReadOnlyAcpi: Send + Sync {
         self.read_dsts(fan.floor_device())
     }
 
-    /// Port of upstream `GetFanHysteresis`.
-    fn read_fan_hysteresis(&self) -> Result<Vec<u8>, AcpiError> {
-        self.read_dsts(DeviceId::FAN_HYSTERESIS)
-    }
-
     /// Port of the upstream `DeviceGetLarge` read path used by VRAM settings.
     fn read_dsts_large(
         &self,
@@ -1262,96 +1034,41 @@ pub trait ReadOnlyAcpi: Send + Sync {
     }
 }
 
-/// Placeholder backend. It is intentionally safe to construct on every platform.
-#[derive(Default)]
+/// The backend of the platforms without ATKACPI.
+#[cfg(not(windows))]
 pub struct UnavailableAcpi;
 
+#[cfg(not(windows))]
 impl ReadOnlyAcpi for UnavailableAcpi {
-    fn probe(&self) -> Result<AcpiProbe, AcpiError> {
-        Ok(AcpiProbe::unsupported())
-    }
-
     fn read_dsts(&self, _device: DeviceId) -> Result<Vec<u8>, AcpiError> {
         Err(AcpiError::UnsupportedPlatform)
     }
 }
 
-/// The platform-selected backend. Keeping the selection here prevents callers
+/// The backend of this platform. Keeping the selection here prevents callers
 /// from reaching the Windows handle or FFI directly.
-pub enum ReadOnlyBackend {
-    Unavailable(UnavailableAcpi),
-    #[cfg(windows)]
-    Windows(WindowsAcpi),
-}
-
-impl ReadOnlyAcpi for ReadOnlyBackend {
-    fn probe(&self) -> Result<AcpiProbe, AcpiError> {
-        match self {
-            Self::Unavailable(backend) => backend.probe(),
-            #[cfg(windows)]
-            Self::Windows(backend) => backend.probe(),
-        }
-    }
-
-    fn read_dsts(&self, device: DeviceId) -> Result<Vec<u8>, AcpiError> {
-        match self {
-            Self::Unavailable(backend) => backend.read_dsts(device),
-            #[cfg(windows)]
-            Self::Windows(backend) => backend.read_dsts(device),
-        }
-    }
-
-    fn read_dsts_with_status(&self, device: DeviceId, status: u32) -> Result<Vec<u8>, AcpiError> {
-        match self {
-            Self::Unavailable(backend) => backend.read_dsts_with_status(device, status),
-            #[cfg(windows)]
-            Self::Windows(backend) => backend.read_dsts_with_status(device, status),
-        }
-    }
-
-    fn read_dsts_large(
-        &self,
-        device: DeviceId,
-        extra_input_len: usize,
-        output_size: usize,
-    ) -> Result<Vec<u8>, AcpiError> {
-        match self {
-            Self::Unavailable(backend) => {
-                backend.read_dsts_large(device, extra_input_len, output_size)
-            }
-            #[cfg(windows)]
-            Self::Windows(backend) => backend.read_dsts_large(device, extra_input_len, output_size),
-        }
-    }
-}
+#[cfg(windows)]
+pub type ReadOnlyBackend = WindowsAcpi;
+#[cfg(not(windows))]
+pub type ReadOnlyBackend = UnavailableAcpi;
 
 /// Returns the phase-one backend. On Windows this opens ATKACPI with read-only
 /// access; on other platforms it remains an explicit unavailable backend.
 pub fn open_read_only() -> Result<ReadOnlyBackend, AcpiError> {
     #[cfg(windows)]
     {
-        Ok(ReadOnlyBackend::Windows(WindowsAcpi::open_read_only()?))
+        WindowsAcpi::open_read_only()
     }
 
     #[cfg(not(windows))]
     {
-        Ok(ReadOnlyBackend::Unavailable(UnavailableAcpi))
+        Ok(UnavailableAcpi)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn known_ids_are_documented_without_granting_write_access() {
-        let probe = open_read_only()
-            .expect("backend selection must be safe")
-            .probe()
-            .expect("probe must be safe");
-        assert!(!probe.write_enabled);
-        assert_eq!(DeviceId::BATTERY_LIMIT.raw(), 0x0012_0057);
-    }
 
     #[test]
     fn builds_upstream_devs_scalar_and_buffer_shapes_without_io() {
@@ -1370,21 +1087,7 @@ mod tests {
     }
 
     #[test]
-    fn builds_lifecycle_and_listener_shapes_without_io() {
-        let init = device_init_request();
-        assert_eq!(init.control_code, ACPI_CONTROL_CODE);
-        assert_eq!(&init.input[..4], &INIT_METHOD_ID.to_le_bytes());
-        assert_eq!(&init.input[4..8], &8u32.to_le_bytes());
-        assert_eq!(init.input.len(), 16);
-
-        let watchdog = device_watchdog_request();
-        assert_eq!(&watchdog.input[..4], &WDOG_METHOD_ID.to_le_bytes());
-        let register = listener_register_request(0x1234);
-        assert_eq!(register.control_code, LISTENER_REGISTER_CODE);
-        assert_eq!(register.input, [0x34, 0x12, 0, 0, 0, 0, 0, 0]);
-        let poll = listener_poll_request();
-        assert_eq!(poll.control_code, LISTENER_POLL_CODE);
-        assert!(poll.input.is_empty());
+    fn event_query_names_the_class_of_the_source() {
         assert_eq!(WMI_EVENT_QUERY, "SELECT * FROM AsusAtkWmiEvent");
     }
 
@@ -1413,29 +1116,8 @@ mod tests {
     }
 
     #[test]
-    fn entering_ultimate_requires_a_fresh_non_eco_observation() {
-        for previous in [-1, 0, 1] {
-            for blocked in [None, Some(1)] {
-                assert!(gpu_mode_plan(1, 2, false, true, previous, blocked).is_none());
-            }
-            for observed in [0, -1] {
-                let plan = gpu_mode_plan(1, 2, true, true, previous, Some(observed)).unwrap();
-                assert_eq!(plan.requests.len(), 1 + usize::from(previous == 1));
-                assert_eq!(
-                    plan.requests.last().unwrap().args,
-                    [0x26, 0, 9, 0, 0, 0, 0, 0]
-                );
-                assert!(plan.restart_required);
-            }
-        }
-    }
-
-    #[test]
     fn fan_scale_uses_the_signed_unchecked_config_product_before_division() {
         let curve = [100; 16];
-        let request = fan_curve_request(FanDevice::Cpu, &curve, i32::MAX as u32).unwrap();
-        // Unchecked (100 * int.MaxValue) / 100 == -1.
-        assert_eq!(&request.args[12..], &[255; 8]);
         let negative = fan_curve_request_signed(FanDevice::Gpu, &curve, -10).unwrap();
         assert_eq!(&negative.args[12..], &[246; 8]);
     }
@@ -1491,16 +1173,6 @@ mod tests {
                 .args[4..],
             &[80, 0, 0, 0]
         );
-        let standard = gpu_mode_plan(0, 1, false, true, 1, Some(0)).expect("GPU plan");
-        assert_eq!(standard.requests.len(), 1);
-        assert_eq!(standard.requests[0].args[4], 0);
-        let ultimate = gpu_mode_plan(1, 2, false, true, 1, Some(0)).expect("MUX plan");
-        assert_eq!(ultimate.requests.len(), 2);
-        assert!(ultimate.restart_required);
-        assert_eq!(ultimate.requests[1].args[4], 0);
-        assert!(gpu_mode_plan(1, 2, false, false, 0, None).is_none());
-        assert!(!gpu_mode_plan(1, 1, false, false, -1, None).unwrap().changed);
-        assert!(!gpu_mode_plan(1, 3, false, true, 0, None).unwrap().changed);
         assert_eq!(toggle_xgm_request(0, false).args[4], 1);
         assert_eq!(toggle_xgm_request(0, true).args[4..8], [1, 1, 0, 0]);
         assert_eq!(toggle_xgm_request(1, false).args[4], 0);
@@ -1518,7 +1190,6 @@ mod tests {
         );
         assert_eq!(optimal_brightness_request(2, true).unwrap().args[4], 0);
         assert_eq!(optimal_brightness_request(2, false).unwrap().args[4], 1);
-        assert_eq!(toggle_fhd_request(1).args[4], 0);
         assert!(hdr_control_request(-1).is_none());
         assert_eq!(miniled_toggle_target(1, -1), Some(0));
         assert_eq!(miniled_toggle_target(-1, 1), Some(2));
@@ -1534,12 +1205,6 @@ mod tests {
         );
         assert_eq!(&range.args[4..], &[25, 50]);
 
-        let scaled = fan_curve_request(FanDevice::Mid, &curve, 50).expect("valid curve");
-        assert_eq!(
-            &scaled.args[0..4],
-            &DeviceId::MID_FAN_CURVE.raw().to_le_bytes()
-        );
-        assert_eq!(&scaled.args[4 + 8..], &[5, 10, 15, 20, 25, 30, 35, 50]);
         assert_eq!(
             fan_range_request(FanDevice::Cpu, &[0; 16]),
             Err(FanCurveError::Empty)
@@ -1564,7 +1229,6 @@ mod tests {
         );
         assert_eq!(mute_led_request(true).args[4], 1);
         assert_eq!(mic_mute_led_request(false).args[4], 0);
-        assert_eq!(status_led_request(true).args[4], 7);
         assert_eq!(boot_sound_request(false).args[4], 0);
 
         let rgb = tuf_keyboard_rgb_requests(2, [1, 2, 3], 4);
@@ -1583,8 +1247,6 @@ mod tests {
     fn decodes_the_upstream_device_get_status_word() {
         let bytes = [0x03, 0x00, 0x01, 0x00];
         assert_eq!(dsts_device_value(&bytes), Ok(3));
-        assert_eq!(dsts_is_supported(&bytes), Ok(true));
-        assert_eq!(dsts_mid_fan_supported(&bytes), Ok(true));
     }
 
     #[test]
@@ -1648,13 +1310,8 @@ mod tests {
             dsts_external_display_connected(&[0x01, 0x00, 0x01, 0x00]),
             Ok(false)
         );
-        assert_eq!(
-            dsts_overdrive_supported(&[0x01, 0x00, 0x01, 0x00]),
-            Ok(true)
-        );
         assert_eq!(dsts_cores(&[0x04, 0x03, 0x01, 0x00]), Ok(Some((3, 4))));
         assert_eq!(dsts_cores(&[0x00, 0x00, 0x00, 0x00]), Ok(None));
-        assert_eq!(dsts_xg_connected(&[0x01, 0x00, 0x01, 0x00]), Ok(true));
         assert!(is_all_amd_ppt(true, false, false));
         assert!(!is_all_amd_ppt(true, false, true));
         assert!(is_nvidia_gpu(false, true, false));

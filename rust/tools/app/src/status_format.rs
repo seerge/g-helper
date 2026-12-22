@@ -56,7 +56,7 @@ pub fn tray_tip(cpu: (i32, &str), gpu: (i32, &str), rate_mw: i32) -> String {
         let fan = if fan.is_empty() {
             String::new()
         } else {
-            t!("Fan: {fan}", "風扇: {fan}", "风扇: {fan}")
+            format!("{}: {fan}", t!("Fan", "風扇", "风扇"))
         };
         format!("{name}{temp} {fan}")
     };
@@ -65,19 +65,18 @@ pub fn tray_tip(cpu: (i32, &str), gpu: (i32, &str), rate_mw: i32) -> String {
         tip = format!("{tip}\n{}", part("GPU", gpu));
     }
     if rate_mw != 0 {
-        let watts = watts(rate_mw.unsigned_abs());
-        let battery = if rate_mw < 0 {
-            t!(
-                "Discharging: {watts}W",
-                "使用電池中: {watts}W",
-                "正在放电: {watts}W"
-            )
-        } else {
-            t!("Charging: {watts}W", "充電中: {watts}W", "充电中: {watts}W")
-        };
-        tip = format!("{tip}\n{battery}");
+        let (name, watts) = (charging_name(rate_mw > 0), watts(rate_mw.unsigned_abs()));
+        tip = format!("{tip}\n{name}: {watts}W");
     }
     tip
+}
+
+pub fn charging_name(charging: bool) -> String {
+    if charging {
+        t!("Charging", "充電中", "充电中")
+    } else {
+        t!("Discharging", "使用電池中", "正在放电")
+    }
 }
 
 /// `Math.Round((decimal)mW / 1000, 1).ToString()`：取偶舍入，整数瓦不带小数。

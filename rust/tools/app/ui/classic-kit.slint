@@ -71,8 +71,6 @@ export component RButton inherits Rectangle {
     in property <bool> inline-icon: false;
     // 文字只给辅助工具读。
     in property <bool> icon-only: false;
-    // 放不下时换行，不省略。
-    in property <bool> wrapped: false;
     in property <bool> secondary: false;
     in property <bool> active: false;
     in property <bool> enabled: true;
@@ -81,6 +79,7 @@ export component RButton inherits Rectangle {
     callback clicked();
     callback right-clicked();
     out property <bool> hovered: touch.has-hover;
+    forward-focus: focus;
 
     property <color> base: root.secondary ? Classic.second : Classic.button;
     border-radius: 2.5px;
@@ -124,7 +123,8 @@ export component RButton inherits Rectangle {
             text: root.text;
             horizontal-alignment: center;
             overflow: elide;
-            wrap: root.wrapped ? word-wrap : no-wrap;
+            // 与 WinForms 的按钮一样，放不下时换行；高度不够两行时才省略。
+            wrap: root.height > (root.has-icon ? 48px : 32px) ? word-wrap : no-wrap;
             font-size: root.small ? 9.5px : 12px;
             font-weight: root.small ? 700 : 400;
             color: !root.enabled || (root.small && !root.active) ? Classic.muted : Classic.fore;
@@ -147,7 +147,8 @@ export component RButton inherits Rectangle {
     focus := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
+            // 按住不放时，不能连接着出现的问题也一起回答。
+            if (!event.repeat && (event.text == Key.Return || event.text == " ")) {
                 root.clicked();
                 return accept;
             }
@@ -280,6 +281,8 @@ export component Check inherits Rectangle {
     in property <bool> enabled: true;
     // 停在上面时显示的说明。
     in property <string> tip;
+    // 文字放在余下宽度的中间（`TextAlign`）。
+    in property <bool> centered;
     callback toggled(bool);
     height: 18px;
     min-width: layout.preferred-width;
@@ -315,8 +318,10 @@ export component Check inherits Rectangle {
         Label {
             text: root.text;
             color: root.enabled ? Classic.fore : Classic.muted;
+            horizontal-stretch: root.centered ? 1 : 0;
+            horizontal-alignment: root.centered ? center : left;
         }
-        Rectangle { horizontal-stretch: 1; }
+        if !root.centered: Rectangle { horizontal-stretch: 1; }
     }
     focus := FocusScope {
         enabled: root.enabled;
@@ -451,7 +456,7 @@ export component DialogLayer inherits Rectangle {
             box := VerticalLayout {
                 padding: 14px;
                 spacing: 9px;
-                Label {
+                if App.dialog.title != "": Label {
                     text: App.dialog.title;
                     font-weight: 700;
                     font-size: 13px;
@@ -462,26 +467,22 @@ export component DialogLayer inherits Rectangle {
                     wrap: word-wrap;
                     accessible-role: AccessibleRole.text;
                 }
-                if App.dialog.detail != "": Label {
-                    text: App.dialog.detail;
-                    color: Classic.muted;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 7px;
-                    if App.dialog.kind != 1: RButton {
-                        width: 96px;
-                        height: 26px;
-                        text: App.dialog.kind >= 3 ? @tr("No") : @tr("Cancel");
-                        clicked => { App.answer(false); }
-                    }
+                    // 次序和焦点与 `MessageBoxButtons.YesNo` 相同。
                     RButton {
                         width: 96px;
                         height: 26px;
-                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 5 ? @tr("Yes") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Apply");
+                        text: App.dialog.question ? @tr("Yes") : @tr("OK");
                         clicked => { App.answer(true); }
+                        init => { self.focus(); }
+                    }
+                    if App.dialog.question: RButton {
+                        width: 96px;
+                        height: 26px;
+                        text: @tr("No");
+                        clicked => { App.answer(false); }
                     }
                 }
             }

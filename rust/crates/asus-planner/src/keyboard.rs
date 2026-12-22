@@ -148,27 +148,6 @@ pub struct Keyboard {
     pub report_id: u8,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum KeyboardResponseKind {
-    Matched,
-    Error,
-    Other,
-    Truncated,
-}
-
-pub fn classify_response(request: &[u8], response: &[u8]) -> KeyboardResponseKind {
-    let (Some(expected), Some(actual)) = (request.get(1..3), response.get(1..3)) else {
-        return KeyboardResponseKind::Truncated;
-    };
-    if actual == [0xff, 0xaa] {
-        KeyboardResponseKind::Error
-    } else if actual == expected {
-        KeyboardResponseKind::Matched
-    } else {
-        KeyboardResponseKind::Other
-    }
-}
-
 impl Keyboard {
     pub fn new(model: KeyboardModel) -> Self {
         let report_id = match model {
@@ -181,10 +160,6 @@ impl Keyboard {
             _ => 0,
         };
         Self { model, report_id }
-    }
-
-    pub fn vendor_id(self) -> u16 {
-        0x0b05
     }
 
     pub fn product_id(self) -> u16 {
@@ -480,13 +455,6 @@ impl Keyboard {
 
     pub fn max_brightness(self) -> u8 {
         100
-    }
-
-    pub fn supports_animation_speed(self, mode: KeyboardLightingMode) -> bool {
-        !matches!(
-            mode,
-            KeyboardLightingMode::Static | KeyboardLightingMode::Direct
-        )
     }
 
     pub fn led_count(self, key_count: usize) -> usize {
@@ -1017,134 +985,6 @@ pub fn profile_from_event(buffer: &[u8], count: usize, current: usize) -> Option
     (profile != current).then_some(profile)
 }
 
-pub fn short_key_label(name: &str) -> String {
-    name.strip_prefix("Num ")
-        .or_else(|| name.strip_prefix("Right "))
-        .unwrap_or(name)
-        .to_owned()
-}
-
-pub fn culture_layout(culture: &str) -> i32 {
-    match culture {
-        "de" => 3,
-        "en-GB" => 4,
-        "fr" => 5,
-        "hu" => 7,
-        "it" => 8,
-        "nb" | "nn" | "sv" | "da" | "fi" => 11,
-        "pt-PT" => 12,
-        "es" => 15,
-        "tr" => 18,
-        _ => culture
-            .split('-')
-            .next()
-            .map_or(-1, |language| match language {
-                "de" => 3,
-                "fr" => 5,
-                "hu" => 7,
-                "it" => 8,
-                "nb" | "nn" | "sv" | "da" | "fi" => 11,
-                "es" => 15,
-                "tr" => 18,
-                _ => -1,
-            }),
-    }
-}
-
-pub fn regional_key_legend(name: &str, multi_layout: i32) -> String {
-    let legend = match (multi_layout, name) {
-        (3, "Y") => Some("Z"),
-        (3, "Z") => Some("Y"),
-        (3, "`") => Some("^"),
-        (3, "-") => Some("ß"),
-        (3, "=") => Some("´"),
-        (3, "[") => Some("Ü"),
-        (3, "]") => Some("+"),
-        (3, ";") => Some("Ö"),
-        (3, "'") => Some("Ä"),
-        (3, "/") => Some("-"),
-        (3, "Right Alt") => Some("Alt Gr"),
-        (4, "<") => Some("\\"),
-        (5, "Q") => Some("A"),
-        (5, "A") => Some("Q"),
-        (5, "W") => Some("Z"),
-        (5, "Z") => Some("W"),
-        (5, "M") => Some(","),
-        (5, ";") => Some("M"),
-        (5, ",") => Some(";"),
-        (5, ".") => Some(":"),
-        (5, "/") => Some("!"),
-        (5, "`") => Some("²"),
-        (5, "[") => Some("^"),
-        (5, "]") => Some("$"),
-        (5, "'") => Some("ù"),
-        (5, "#") => Some("*"),
-        (5, "-") => Some(")"),
-        (7, "Y") => Some("Z"),
-        (7, "Z") => Some("Y"),
-        (7, "`") => Some("0"),
-        (7, "0") => Some("Ö"),
-        (7, "-") => Some("Ü"),
-        (7, "=") => Some("Ó"),
-        (7, "[") => Some("Ő"),
-        (7, "]") => Some("Ú"),
-        (7, ";") => Some("É"),
-        (7, "'") => Some("Á"),
-        (7, "#") => Some("Ű"),
-        (7, "<") => Some("Í"),
-        (7, "/") => Some("-"),
-        (8, "`") => Some("\\"),
-        (8, "-") => Some("'"),
-        (8, "=") => Some("ì"),
-        (8, "[") => Some("è"),
-        (8, "]") => Some("+"),
-        (8, ";") => Some("ò"),
-        (8, "'") => Some("à"),
-        (8, "#") => Some("ù"),
-        (8, "/") => Some("-"),
-        (11, "`") => Some("|"),
-        (11, "-") => Some("+"),
-        (11, "=") => Some("\\"),
-        (11, "[") => Some("Å"),
-        (11, "]") => Some("¨"),
-        (11, ";") => Some("ÖØ"),
-        (11, "'") => Some("ÄÆ"),
-        (11, "#") => Some("'"),
-        (11, "/") => Some("-"),
-        (12, "`") => Some("\\"),
-        (12, "-") => Some("'"),
-        (12, "=") => Some("«"),
-        (12, "[") => Some("+"),
-        (12, "]") => Some("´"),
-        (12, ";") => Some("Ç"),
-        (12, "'") => Some("º"),
-        (12, "#") => Some("~"),
-        (12, "/") => Some("-"),
-        (15, "`") => Some("º"),
-        (15, "-") => Some("'"),
-        (15, "=") => Some("¡"),
-        (15, "[") => Some("`"),
-        (15, "]") => Some("+"),
-        (15, ";") => Some("Ñ"),
-        (15, "'") => Some("´"),
-        (15, "#") => Some("Ç"),
-        (15, "/") => Some("-"),
-        (18, "`") => Some("\""),
-        (18, "-") => Some("*"),
-        (18, "=") => Some("-"),
-        (18, "[") => Some("Ğ"),
-        (18, "]") => Some("Ü"),
-        (18, ";") => Some("Ş"),
-        (18, "'") => Some("İ"),
-        (18, "#") => Some(","),
-        (18, ",") => Some("Ö"),
-        (18, ".") => Some("Ç"),
-        (18, "/") => Some("."),
-        _ => None,
-    };
-    legend.map_or_else(|| short_key_label(name), str::to_owned)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1233,27 +1073,6 @@ mod tests {
                 charging: true,
                 power_off: None
             })
-        );
-    }
-
-    #[test]
-    fn response_classifier_distinguishes_keyboard_nak_and_command_mismatch() {
-        let request = [0, 0x12, 0x01];
-        assert_eq!(
-            classify_response(&request, &[0, 0x12, 0x01]),
-            KeyboardResponseKind::Matched
-        );
-        assert_eq!(
-            classify_response(&request, &[0, 0xff, 0xaa]),
-            KeyboardResponseKind::Error
-        );
-        assert_eq!(
-            classify_response(&request, &[0, 0x12, 0x02]),
-            KeyboardResponseKind::Other
-        );
-        assert_eq!(
-            classify_response(&request, &[0, 0x12]),
-            KeyboardResponseKind::Truncated
         );
     }
 
@@ -1361,8 +1180,6 @@ mod tests {
         assert_eq!(tuf.supported_lighting_modes().len(), 4);
         assert!(!tuf.has_per_key_rgb());
         assert!(!tuf.supports_color2(KeyboardLightingMode::Breathing));
-        assert!(!tuf.supports_animation_speed(KeyboardLightingMode::Static));
-
         let claymore = Keyboard::new(KeyboardModel::ClaymoreIi);
         assert_eq!(claymore.media_key_count(), 4);
         assert_eq!(claymore.led_count(87), 91);
@@ -1431,17 +1248,5 @@ mod tests {
         assert_eq!(packets[0].len(), 61);
         assert_eq!(&packets[0][..9], &[0, 0xc0, 0x81, 14, 0, 9, 100, 50, 25]);
         assert_eq!(&packets[1], &[0, 0xc0, 0x81, 1, 0, 14, 100, 50, 25]);
-    }
-
-    #[test]
-    fn keyboard_layout_labels_follow_regional_fallback_rules() {
-        assert_eq!(short_key_label("Num Enter"), "Enter");
-        assert_eq!(short_key_label("Right Shift"), "Shift");
-        assert_eq!(culture_layout("en-GB"), 4);
-        assert_eq!(culture_layout("sv-SE"), 11);
-        assert_eq!(culture_layout("en-US"), -1);
-        assert_eq!(regional_key_legend("Y", 3), "Z");
-        assert_eq!(regional_key_legend("Right Alt", 3), "Alt Gr");
-        assert_eq!(regional_key_legend("Num 7", 99), "7");
     }
 }

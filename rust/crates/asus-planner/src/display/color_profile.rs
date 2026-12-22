@@ -5,7 +5,7 @@
 
 /// ASUS hosts the ICC archives below this fixed path in the source snapshot.
 pub const PROFILE_BASE_URL: &str =
-    "https://dlcdn-rogboxbu1.asus.com/pub/ASUS/APService/Gaming/SYS/ROGs/";
+    "https://dlcdn-rogboxbu1.asus.com/pub/ASUS/APService/Gaming/SYS/ROGS/";
 
 /// Exact model-to-archive entries from the fixed upstream source.
 pub static PROFILE_ARCHIVES: &[(&str, &str)] = &[
@@ -2432,55 +2432,6 @@ pub fn profile_url(model: &str) -> Option<String> {
     profile_archive(model).map(|archive| format!("{PROFILE_BASE_URL}{archive}"))
 }
 
-/// Matches `ColorProfileHelper.ProfileExists` after the caller supplies the
-/// model observed from the system.
-pub fn profile_exists(model: Option<&str>) -> bool {
-    model.is_some_and(|model| profile_url(model).is_some())
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum ProfileInstallAction {
-    RunAsAdminColors,
-    Download { url: String },
-    CreateDirectory { path: String },
-    WriteTempZip { path: String },
-    ExtractZipOverwrite { zip_path: String, directory: String },
-    DeleteTempZip { path: String },
-}
-
-/// Plan `InstallProfile` and `DownloadAndExtractZip` without network, process,
-/// archive or file-system side effects. The source starts the elevated color
-/// configuration process before it checks whether the model has an archive.
-pub fn plan_profile_install(model: &str, extract_path: &str) -> Vec<ProfileInstallAction> {
-    let mut actions = vec![ProfileInstallAction::RunAsAdminColors];
-    let Some(url) = profile_url(model) else {
-        return actions;
-    };
-    let zip_path = profile_temp_zip_path(extract_path);
-    actions.extend([
-        ProfileInstallAction::Download { url },
-        ProfileInstallAction::CreateDirectory {
-            path: extract_path.to_owned(),
-        },
-        ProfileInstallAction::WriteTempZip {
-            path: zip_path.clone(),
-        },
-        ProfileInstallAction::ExtractZipOverwrite {
-            zip_path: zip_path.clone(),
-            directory: extract_path.to_owned(),
-        },
-        ProfileInstallAction::DeleteTempZip { path: zip_path },
-    ]);
-    actions
-}
-
-fn profile_temp_zip_path(extract_path: &str) -> String {
-    if extract_path.is_empty() {
-        return String::from("temp.zip");
-    }
-    format!("{}\\temp.zip", extract_path.trim_end_matches(['\\', '/']))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2500,48 +2451,9 @@ mod tests {
         assert_eq!(
             profile_url("FA401EA").as_deref(),
             Some(
-                "https://dlcdn-rogboxbu1.asus.com/pub/ASUS/APService/Gaming/SYS/ROGs/37879-ENJJRB-19f879234964f552541b82e163463c00.zip"
+                "https://dlcdn-rogboxbu1.asus.com/pub/ASUS/APService/Gaming/SYS/ROGS/37879-ENJJRB-19f879234964f552541b82e163463c00.zip"
             )
         );
         assert_eq!(profile_url("FA401EA "), None);
-    }
-
-    #[test]
-    fn profile_exists_matches_optional_model_lookup() {
-        assert!(profile_exists(Some("GA401QM")));
-        assert!(!profile_exists(Some("unknown-model")));
-        assert!(!profile_exists(None));
-    }
-
-    #[test]
-    fn profile_install_plan_preserves_elevation_and_archive_order() {
-        assert_eq!(
-            plan_profile_install("FA401EA", "C:/Profiles"),
-            vec![
-                ProfileInstallAction::RunAsAdminColors,
-                ProfileInstallAction::Download {
-                    url: String::from(
-                        "https://dlcdn-rogboxbu1.asus.com/pub/ASUS/APService/Gaming/SYS/ROGs/37879-ENJJRB-19f879234964f552541b82e163463c00.zip",
-                    ),
-                },
-                ProfileInstallAction::CreateDirectory {
-                    path: String::from("C:/Profiles"),
-                },
-                ProfileInstallAction::WriteTempZip {
-                    path: String::from("C:/Profiles\\temp.zip"),
-                },
-                ProfileInstallAction::ExtractZipOverwrite {
-                    zip_path: String::from("C:/Profiles\\temp.zip"),
-                    directory: String::from("C:/Profiles"),
-                },
-                ProfileInstallAction::DeleteTempZip {
-                    path: String::from("C:/Profiles\\temp.zip"),
-                },
-            ]
-        );
-        assert_eq!(
-            plan_profile_install("unknown-model", "C:/Profiles"),
-            vec![ProfileInstallAction::RunAsAdminColors]
-        );
     }
 }

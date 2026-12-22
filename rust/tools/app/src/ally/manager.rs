@@ -4,7 +4,7 @@ use super::adl::Adl;
 use super::engine::{Engine, Host, State};
 use crate::control::Control;
 use crate::journal;
-use crate::keyboard_light::{input_found, set_feature};
+use crate::keyboard_light::{accepted, input_found, set_feature};
 use crate::peripherals::Page;
 use crate::peripherals::store::Store;
 use asus_planner::ally::{FpsLimitRequest, TIMER_INTERVAL_MS, TdpLimits};
@@ -112,7 +112,7 @@ impl Host for Live {
             let bytes: Vec<String> = report.iter().map(|byte| format!("{byte:02X}")).collect();
             return journal::write(&format!("Ally (Test): {}", bytes.join("-")));
         }
-        log("controller", set_feature(INPUT_ID, report));
+        log("controller", accepted([set_feature(INPUT_ID, report)]));
     }
 
     fn init_input(&mut self) {
@@ -124,6 +124,7 @@ impl Host for Live {
     fn backlight(&mut self) {
         if !self.test {
             log("controller light", self.control.light_level(None));
+            crate::ambient::reset();
         }
     }
 

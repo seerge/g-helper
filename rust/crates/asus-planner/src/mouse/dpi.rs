@@ -96,21 +96,6 @@ impl Mouse {
         })
     }
 
-    pub fn legacy_dpi_profile_packet(self, profile: u8) -> [u8; 6] {
-        [
-            self.report_id,
-            0x51,
-            0x31,
-            10,
-            0,
-            if self.model == MouseModel::TufM3GenII {
-                4
-            } else {
-                profile
-            },
-        ]
-    }
-
     /// 上游 SetDPIProfileCount 只校验 2..=4，按槽重发已填值，最后保存。
     pub fn plan_dpi_count(self, count: u8, slots: &[Option<DpiSetting>]) -> Option<Vec<Vec<u8>>> {
         if !(2..=4).contains(&count) {

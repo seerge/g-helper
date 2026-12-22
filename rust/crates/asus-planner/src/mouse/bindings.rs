@@ -63,24 +63,6 @@ impl ComboBinding {
     }
 }
 
-pub fn label_for_binding(code: u16) -> String {
-    if code == SPEED_SHIFT_CODE {
-        return "Speed Shift".to_owned();
-    }
-    if let Some(combo) = COMBO_BINDINGS.iter().find(|c| c.code == code) {
-        return combo.label.to_owned();
-    }
-    MOUSE_ACTIONS
-        .iter()
-        .chain(MULTIMEDIA_ACTIONS)
-        .chain(KEYBOARD_ACTIONS)
-        .find(|(key, _)| *key == code)
-        .map_or_else(
-            || format!("Unknown (0x{code:04X})"),
-            |(_, label)| (*label).to_owned(),
-        )
-}
-
 pub fn write_only_binding_key(product_id: u16, slot: usize) -> String {
     format!("mouse_binding_{product_id:04X}_{slot}")
 }

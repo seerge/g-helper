@@ -82,6 +82,15 @@ msgstr "Acordado"
 msgid "BIOS and Driver Updates"
 msgstr "Atualizações de Drivers e da BIOS"
 
+msgid "Back"
+msgstr "Fundo"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Desligar o ecrã após (em Bateria)"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Desligar o ecrã após (ligado à corrente)"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Tempo de retroiluminação ligado / bateria"
 
@@ -280,6 +289,9 @@ msgstr "Configurações adicionais"
 msgid "Factory Defaults"
 msgstr "Padrão de fábrica"
 
+msgid "Fan Curves"
+msgstr "Curvas das Ventoinhas"
+
 msgid "Fans + Power"
 msgstr "Ventoinhas + Potência"
 
@@ -454,6 +466,9 @@ msgstr "Nunca"
 msgid "New updates"
 msgstr "Novas atualizações"
 
+msgid "No"
+msgstr "Não"
+
 msgid "No new updates"
 msgstr "Sem novas atualizações"
 
@@ -477,6 +492,9 @@ msgstr "Uma Zona"
 
 msgid "One time charge to 100%"
 msgstr "Carregamento único até 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Abrir GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Brilho ideal do ecrã"
@@ -546,6 +564,9 @@ msgstr "Reagir"
 
 msgid "Read Limits"
 msgstr "Ler limites"
+
+msgid "Rear Light"
+msgstr "Luz Traseira"
 
 msgid "Reset"
 msgstr "Redefinir"
@@ -688,6 +709,9 @@ msgstr "Transmissão"
 msgid "Turned off"
 msgstr "Desligado"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting é uma funcionalidade experimental e arriscada. Se os valores aplicados foram baixos para o hardware, podem existir instabilidades, desligar e causar corrupção de dados. Caso queira, comece por valores pequenos no início, clique em Aplicar e teste o que funciona para o hardware."
+
 msgid "Update Available"
 msgstr "Atualização disponível"
 
@@ -730,6 +754,9 @@ msgstr "Sem som"
 msgid "Volume Up"
 msgstr "Aumentar o volume"
 
+msgid "Yes"
+msgstr "Sim"
+
 msgid "Zoom"
 msgstr "Ampliar"
 
@@ -739,26 +766,22 @@ msgstr "Exclusivamente dGPU"
 msgid "iGPU only"
 msgstr "Só iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Energia"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Médio"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Modo"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambiente"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Começar"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "Personalizado"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Equilibrado"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Desempenho do rato"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Estático"

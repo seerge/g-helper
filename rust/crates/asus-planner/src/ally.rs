@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 const INPUT_ID: u8 = 0x5a;
 const ALLY_COMMAND: u8 = 0xd1;
-pub const COMMAND_READY: [u8; 4] = [INPUT_ID, ALLY_COMMAND, 0x0a, 0x01];
+
 pub const TIMER_INTERVAL_MS: u16 = 300;
 pub const HID_RETRY_DELAY_MS: u16 = 500;
 pub const HID_MAX_RETRIES: usize = 10;
@@ -28,7 +28,6 @@ pub struct ControllerMode(i32);
 impl ControllerMode {
     pub const AUTO: Self = Self(0);
     pub const GAMEPAD: Self = Self(1);
-    pub const WASD: Self = Self(2);
     pub const MOUSE: Self = Self(3);
     pub const SKIP: Self = Self(-1);
 
@@ -115,42 +114,12 @@ pub fn deadzone_reports(config: &ControllerConfig<'_>, xbox_ally: bool) -> Vec<V
     reports
 }
 
-pub fn stick_report(stick: i32, x: f32, y: f32) -> [u8; 64] {
-    let mut report = [0; 64];
-    report[..6].copy_from_slice(&[INPUT_ID, ALLY_COMMAND, 0x15, stick as u8, 4, 0]);
-    report[6..8].copy_from_slice(&stick_axis(x).to_be_bytes());
-    report[8..10].copy_from_slice(&stick_axis(y).to_be_bytes());
-    report
-}
-
-fn stick_axis(value: f32) -> i16 {
-    let value = value.clamp(-1.0, 1.0);
-    if value == -1.0 {
-        i16::MIN
-    } else {
-        (value * 32767.0) as i16
-    }
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HidDiscovery {
     Skipped,
     Pending { next_attempt: usize },
     Missing,
     Found { attempt: usize },
-}
-
-impl HidDiscovery {
-    /// One sleep follows every retry, even the successful one. The first
-    /// attempt (number 1) is immediate.
-    pub const fn retry_delays(self) -> usize {
-        match self {
-            Self::Skipped => 0,
-            Self::Pending { next_attempt } => next_attempt.saturating_sub(2),
-            Self::Missing => HID_MAX_RETRIES,
-            Self::Found { attempt } => attempt.saturating_sub(1),
-        }
-    }
 }
 
 pub fn discover_controller(requested: ControllerMode, stream_found: &[bool]) -> HidDiscovery {

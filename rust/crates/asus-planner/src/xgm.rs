@@ -30,10 +30,6 @@ impl Device {
             .map(|d| Self(d.product))
     }
 
-    pub fn product(self) -> u16 {
-        self.0
-    }
-
     pub fn feature(self, data: &[u8]) -> Option<Feature> {
         let mut bytes = [0; 300];
         bytes.get_mut(..data.len())?.copy_from_slice(data);
@@ -63,10 +59,6 @@ impl Device {
         ]
     }
 
-    pub fn brightness(self, value: i32) -> Feature {
-        self.packet(&[0x5e, 0xba, 0xc5, 0xc4, value as u8])
-    }
-
     /// Consume Aura.AuraMessage's 17-byte result, replacing the report ID only.
     pub fn light_mode(self, mut aura: [u8; 17]) -> [Feature; 3] {
         aura[0] = 0x5e;
@@ -94,19 +86,10 @@ impl Device {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub enum Disable {
-    Silent,
-    AwaitingConfirmation,
-    Confirmed,
-    Declined,
-}
-
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Step {
     ResetIfConnected,
     StopGpuApps,
-    ConfirmDisable,
     Acpi(AcpiWriteRequest),
     InitIfConnected,
     WaitMs(u32),
@@ -116,27 +99,17 @@ pub enum Step {
     RefreshGpuMode,
 }
 
-/// Reset and GPU app cleanup are requested even before the disable prompt.
+/// Requested even before the disable prompt.
+pub const BEFORE_DISABLE: [Step; 2] = [Step::ResetIfConnected, Step::StopGpuApps];
+
 /// The vector describes launch order. Background HID tasks can overlap waits.
-pub fn toggle(current: i32, special: bool, disable: Disable, apply_fans: bool) -> Vec<Step> {
+/// The source does not look for the GPU again when a hotkey disables the dock; this does.
+pub fn toggle(current: i32, special: bool, apply_fans: bool) -> Vec<Step> {
     use Step::*;
     let request = Acpi(toggle_xgm_request(current, special));
     let mut steps = Vec::new();
     if current == 1 {
-        steps.extend([ResetIfConnected, StopGpuApps]);
-        match disable {
-            Disable::AwaitingConfirmation => {
-                steps.push(ConfirmDisable);
-                return steps;
-            }
-            Disable::Declined => {}
-            Disable::Confirmed | Disable::Silent => {
-                steps.extend([request, WaitMs(15_000)]);
-                if disable == Disable::Confirmed {
-                    steps.push(Recreate);
-                }
-            }
-        }
+        steps.extend([request, WaitMs(15_000), Recreate]);
     } else {
         steps.extend([
             request,
@@ -193,7 +166,7 @@ mod tests {
                 VALID,
             ])
             .unwrap();
-            assert_eq!(d.product(), pid);
+            assert_eq!(d.0, pid);
             assert_eq!(d.feature(&[42; 300]), Some([42; 300]));
             assert_eq!(d.feature(&[42; 301]), None);
         }
@@ -211,7 +184,6 @@ mod tests {
         assert_eq!(d.light(false)[1][3], 0);
         assert_eq!(&d.shutdown()[..3], &[94, 228, 1]);
         assert_eq!(&d.reset()[..3], &[94, 209, 2]);
-        assert_eq!(&d.brightness(258)[..5], &[94, 186, 197, 196, 2]);
         let mode = d.light_mode([7; 17]);
         assert_eq!(mode[0][0], 94);
         assert_eq!(&mode[0][1..17], &[7; 16]);
@@ -226,23 +198,13 @@ mod tests {
     }
 
     #[test]
-    fn xg_order_depends_on_confirmation_and_silent_flag() {
+    fn xg_steps_follow_the_source() {
         use Step::*;
-        assert_eq!(
-            toggle(1, true, Disable::AwaitingConfirmation, false),
-            [ResetIfConnected, StopGpuApps, ConfirmDisable]
-        );
-        assert_eq!(
-            toggle(1, true, Disable::Declined, false),
-            [ResetIfConnected, StopGpuApps, RefreshGpuMode]
-        );
-        let silent = toggle(1, true, Disable::Silent, false);
+        let disabled = toggle(1, true, true);
         assert!(
-            matches!(&silent[..],[ResetIfConnected,StopGpuApps,Acpi(r),WaitMs(15000),RefreshGpuMode] if r.args==[25,0,9,0,0,0,0,0])
+            matches!(&disabled[..], [Acpi(r), WaitMs(15000), Recreate, RefreshGpuMode] if r.args==[25,0,9,0,0,0,0,0])
         );
-        let confirmed = toggle(1, false, Disable::Confirmed, true);
-        assert_eq!(&confirmed[3..], &[WaitMs(15000), Recreate, RefreshGpuMode]);
-        let enabled = toggle(0, true, Disable::Silent, true);
+        let enabled = toggle(0, true, true);
         assert!(
             matches!(&enabled[..], [Acpi(r),InitIfConnected,WaitMs(15000),Retry{attempts:6,delay_seconds:5},FanIfConnected,RefreshGpuMode] if r.args==[25,0,9,0,1,1,0,0])
         );

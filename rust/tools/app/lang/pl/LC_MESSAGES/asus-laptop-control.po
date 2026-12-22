@@ -76,8 +76,17 @@ msgstr "Włączone"
 msgid "BIOS and Driver Updates"
 msgstr "Aktualizacje BIOS i sterowników"
 
+msgid "Back"
+msgstr "Tło"
+
 msgid "Backlight Down"
 msgstr "Podświetlenie –"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Czas podświetlenia na baterii"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Czas podświetlenia po podłączeniu"
 
 msgid "Backlight Up"
 msgstr "Podświetlenie +"
@@ -165,6 +174,9 @@ msgstr "Brak informacji"
 
 msgid "Charge"
 msgstr "Naładowanie"
+
+msgid "Chart"
+msgstr "Wykres"
 
 msgid "Clamp to Grid"
 msgstr "Przyciągaj"
@@ -280,6 +292,12 @@ msgstr "ELMB (redukcja rozmycia ruchu)"
 msgid "Factory Defaults"
 msgstr "Ustawienia fabryczne"
 
+msgid "Fan"
+msgstr "Went"
+
+msgid "Fan Curves"
+msgstr "Krzywe wentylatorów"
+
 msgid "Fans + Power"
 msgstr "Dostosuj"
 
@@ -367,6 +385,9 @@ msgstr "Dźwięk Keystone"
 msgid "LED Status Indicators"
 msgstr "Wskaźniki stanu"
 
+msgid "Labels"
+msgstr "Etykiety"
+
 msgid "Laptop Backlight"
 msgstr "Podświetlenie"
 
@@ -404,7 +425,7 @@ msgid "Lock Screen"
 msgstr "Ekran blokady"
 
 msgid "Low"
-msgstr "Niskie"
+msgstr "Niska"
 
 msgid "Low Battery Warning at"
 msgstr "Ostrzeżenie o niskim poziomie baterii"
@@ -416,7 +437,7 @@ msgid "Max refresh rate for lower latency"
 msgstr "Maksymalna częstotliwość odświeżania dla mniejszych opóźnień"
 
 msgid "Medium"
-msgstr "Średni"
+msgstr "Średnia"
 
 msgid "Memory Clock Offset"
 msgstr "Przesunięcie zegara pamięci"
@@ -457,6 +478,9 @@ msgstr "Nigdy"
 msgid "New updates"
 msgstr "Nowe aktualizacje"
 
+msgid "No"
+msgstr "Nie"
+
 msgid "No new updates"
 msgstr "Brak aktualizacji"
 
@@ -467,7 +491,7 @@ msgid "Normal"
 msgstr "Normalna"
 
 msgid "Off"
-msgstr "Wyłączone"
+msgstr "Wyłączony"
 
 msgid "On"
 msgstr "Włączony"
@@ -484,6 +508,9 @@ msgstr "Jedna strefa"
 msgid "One time charge to 100%"
 msgstr "Jednorazowo naładuj do 100%"
 
+msgid "Open GHelper_Rust window"
+msgstr "Otwórz okno GHelper_Rust"
+
 msgid "Optimal Display Brightness"
 msgstr "Optymalna jasność ekranu"
 
@@ -495,6 +522,9 @@ msgstr "Inne"
 
 msgid "Overlay"
 msgstr "Nakładka"
+
+msgid "Overlay only in games"
+msgstr "Nakładka tylko w grach"
 
 msgid "Performance"
 msgstr "Wydajność"
@@ -555,6 +585,9 @@ msgstr "Tryb reaktywny"
 
 msgid "Read Limits"
 msgstr "Odczytaj limity"
+
+msgid "Rear Light"
+msgstr "Tylne oświetlenie"
 
 msgid "Right Stick Deadzones"
 msgstr "Martwe strefy prawego joysticka"
@@ -694,11 +727,17 @@ msgstr "Włącz/wyłącz ekran dotykowy"
 msgid "Transmission"
 msgstr "Transmisja"
 
+msgid "Transparency"
+msgstr "Przezroczystość"
+
 msgid "Turned off"
 msgstr "Wyłączony"
 
 msgid "Underglow"
 msgstr "Dolna poświata"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting jest funkcją eksperymentalną i ryzykowną. Jeżeli zastosowane wartości są za niskie dla Twojego urządzenia, może ono działać niestabilnie, wyłączyć się lub uszkodzić dane. Chcąc wypróbować tę funkcję, zacznij od niewielkich wartości, zastosuj je i sprawdź efekt."
 
 msgid "Update Available"
 msgstr "Dostępna aktualizacja"
@@ -745,6 +784,9 @@ msgstr "Wyciszenie"
 msgid "Volume Up"
 msgstr "Zwiększ głośność"
 
+msgid "Yes"
+msgstr "Tak"
+
 msgid "Zone Mode"
 msgstr "Tryb Zone"
 
@@ -757,38 +799,30 @@ msgstr "tylko dGPU"
 msgid "iGPU only"
 msgstr "tylko iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Zasilanie"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Średni"
 
-msgctxt "key"
-msgid "Mode"
-msgstr "Tryb zasilania"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Wyłączony"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Otoczenie"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Niestandardowy"
-
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Complete"
 msgstr "Kompletny"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Full"
 msgstr "Pełny"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Light"
 msgstr "Lekki"
 
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Balans"
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Tryb zasilania"
 
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Wydajność"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statyczny"

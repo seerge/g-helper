@@ -73,6 +73,15 @@ msgstr "Allumé"
 msgid "BIOS and Driver Updates"
 msgstr "Mises à jour BIOS et pilotes "
 
+msgid "Back"
+msgstr "Arrière-plan"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Délai de rétro-éclairage sur batterie"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Délai de rétro-éclairage sur secteur"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Délai rétroéclairage branché / batterie"
 
@@ -262,6 +271,12 @@ msgstr "Paramètres supplémentaires"
 msgid "Factory Defaults"
 msgstr "Paramètres d'usine"
 
+msgid "Fan"
+msgstr "Ventilateur"
+
+msgid "Fan Curves"
+msgstr "Courbes des ventilateurs"
+
 msgid "Fans + Power"
 msgstr "Ventilateurs + Puissance"
 
@@ -412,6 +427,9 @@ msgstr "Jamais"
 msgid "New updates"
 msgstr "Nouvelles mises à jour"
 
+msgid "No"
+msgstr "Non"
+
 msgid "No new updates"
 msgstr "Aucune mise à jour disponible"
 
@@ -435,6 +453,9 @@ msgstr "Une zone"
 
 msgid "One time charge to 100%"
 msgstr "Charge unique à 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Ouvrir GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Luminosité optimale de l'écran"
@@ -498,6 +519,9 @@ msgstr "Réagir"
 
 msgid "Read Limits"
 msgstr "Lire les limites"
+
+msgid "Rear Light"
+msgstr "Éclairage arrière"
 
 msgid "Reset"
 msgstr "Réinitialiser"
@@ -631,6 +655,9 @@ msgstr "Ultime"
 msgid "Underglow"
 msgstr "Led ROG"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "L'undervolting est une fonctionnalité expérimentale et risquée. Si les valeurs appliquées sont trop faibles, elles peuvent causer de l'instabilité, éteindre l'ordinateur ou causer une corruption de données. Si vous voulez essayer - commencer avec des petites valeurs, cliquez sur Appliquer et testez ce qui fonctionne pour vous."
+
 msgid "Update Available"
 msgstr "Mise à jour disponible"
 
@@ -673,28 +700,31 @@ msgstr "Mettre en sourdine"
 msgid "Volume Up"
 msgstr "Vol+"
 
+msgid "Yes"
+msgstr "Oui"
+
 msgid "dGPU exclusive"
 msgstr "dGPU exclusif"
 
 msgid "iGPU only"
 msgstr "iGPU uniquement"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Alimentation"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Moyen"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Éteint"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Mode "
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ambiant"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Début"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "Personnalisé"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Équilibré"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statique"

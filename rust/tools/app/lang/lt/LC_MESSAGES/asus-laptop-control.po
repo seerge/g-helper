@@ -82,8 +82,17 @@ msgstr "Pabudus"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS ir tvarkyklių naujinimai"
 
+msgid "Back"
+msgstr "Fonas"
+
 msgid "Backlight Down"
 msgstr "Sumažinti apšvietimą"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Foninio apšvietimo laikas akumuliatoriaus režimu"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Foninio apšvietimo laikas įkraunant"
 
 msgid "Backlight Up"
 msgstr "Padidinti apšvietimą"
@@ -174,6 +183,9 @@ msgstr "Nepavyko patikrinti vietinės versijos"
 
 msgid "Charge"
 msgstr "Įkrova"
+
+msgid "Chart"
+msgstr "Diagrama"
 
 msgid "Clamp to Grid"
 msgstr "Prie tinklelio"
@@ -298,6 +310,12 @@ msgstr "Judesio suliejimo sumažinimas"
 msgid "Factory Defaults"
 msgstr "Numatytieji"
 
+msgid "Fan"
+msgstr "Aušintuvas"
+
+msgid "Fan Curves"
+msgstr "Aušintuvų kreivės"
+
 msgid "Fans + Power"
 msgstr "Aušintuvai + galia"
 
@@ -385,6 +403,9 @@ msgstr "Keystone garsas"
 msgid "LED Status Indicators"
 msgstr "LED būsenos indikatoriai"
 
+msgid "Labels"
+msgstr "Etiketės"
+
 msgid "Laptop Backlight"
 msgstr "Apšvietimas"
 
@@ -428,7 +449,7 @@ msgid "Logo"
 msgstr "Logotipas"
 
 msgid "Low"
-msgstr "Žem."
+msgstr "Žemas"
 
 msgid "Low Battery Warning at"
 msgstr "Senkančio akumuliatoriaus įspėjimas"
@@ -481,6 +502,9 @@ msgstr "Niekada"
 msgid "New updates"
 msgstr "Naujinimai"
 
+msgid "No"
+msgstr "Ne"
+
 msgid "No new updates"
 msgstr "Nėra naujinimų"
 
@@ -508,6 +532,9 @@ msgstr "Viena zona"
 msgid "One time charge to 100%"
 msgstr "Vienkartinė įkrova iki 100%"
 
+msgid "Open GHelper_Rust window"
+msgstr "Atidaryti GHelper_Rust langą"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimalus ekrano ryškumas"
 
@@ -522,6 +549,9 @@ msgstr "Pikselių spartinimas"
 
 msgid "Overlay"
 msgstr "Perdanga"
+
+msgid "Overlay only in games"
+msgstr "Perdanga (tik žaidimuose)"
 
 msgid "Performance"
 msgstr "Našumas"
@@ -582,6 +612,9 @@ msgstr "Reaktyvinis"
 
 msgid "Read Limits"
 msgstr "Skaityti ribas"
+
+msgid "Rear Light"
+msgstr "Galinis apšvietimas"
 
 msgid "Reset"
 msgstr "Atstatyti"
@@ -739,6 +772,9 @@ msgstr "Valdyti jutiklinį ekraną"
 msgid "Transmission"
 msgstr "Perdavimas"
 
+msgid "Transparency"
+msgstr "Skaidrumas"
+
 msgid "Turned off"
 msgstr "Išjungta"
 
@@ -747,6 +783,9 @@ msgstr "Maksimalus"
 
 msgid "Underglow"
 msgstr "Apatinis apšvietimas"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Įtampos mažinimas yra eksperimentinė ir pavojinga funkcija. Jei pritaikytos reikšmės yra per mažos jūsų aparatinei įrangai, ji gali tapti nestabili, išsijungti arba pažeisti duomenų vientisumą. Jei norite pabandyti, iš pirmo pradėkite nuo mažų reikšmių, spustelėkite „Taikyti“ ir išbandykite, kas jums tinka."
 
 msgid "Update Available"
 msgstr "Išleista nauja versija"
@@ -793,6 +832,9 @@ msgstr "Garsumo nutildymas"
 msgid "Volume Up"
 msgstr "Garsumo didinimas"
 
+msgid "Yes"
+msgstr "Taip"
+
 msgid "Zone Mode"
 msgstr "„Zone“ režimas"
 
@@ -805,38 +847,34 @@ msgstr "Tik dGPU"
 msgid "iGPU only"
 msgstr "Tik iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Maitinimas"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Vidutinis"
 
-msgctxt "key"
-msgid "Mode"
-msgstr "Režimas"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Išjungta"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Aplinkos garsai"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Tinkintas"
-
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Complete"
 msgstr "Išsamus"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Full"
 msgstr "Papildytas"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Light"
 msgstr "Minimalus"
 
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Balansuotas"
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Režimas"
 
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Našumas"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Pradėti"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statinis"

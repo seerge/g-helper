@@ -8,17 +8,22 @@ use crate::machine::default_power;
 use crate::prefs::ModeSettings;
 use crate::smu::Smu;
 use crate::tuning::Past;
+use asus_acpi::Firmware;
 use asus_acpi::write::Extra;
 use asus_planner::ppt::{CpuPowerConfig, ppt_limits, pushed_fast, smu_power_limits};
 use asus_planner::ryzen_tuning::{
-    RyzenConfig, RyzenState, RyzenStep, RyzenSupport, cpu_temp_step, limits_text, plan_reset_ryzen,
-    plan_set_ryzen, reapplies, retunes_after_power,
+    Done, RyzenConfig, RyzenState, RyzenStep, RyzenSupport, cpu_temp_step, limits_text,
+    plan_reset_ryzen, plan_set_ryzen, reapplies, retunes_after_power, tuning_text,
 };
 use asus_planner::silicon::pawn::CpuTuningLimits;
 use std::time::Duration;
 
 /// `AutoPower` 末尾的 `Task.Delay(5000)`。
 const RETUNE_DELAY: Duration = Duration::from_secs(5);
+
+fn first_error(done: Done) -> Result<(), String> {
+    done.into_iter().try_for_each(|(_, result)| result)
+}
 
 impl Control {
     /// `CpuInfo` 的范围，可以用 G-Helper 的隐藏设置改。
@@ -126,14 +131,16 @@ impl Control {
         self.smu_limits(settings).is_some()
     }
 
-    /// 没有 fPPT 滑杆的 SMU 机型：保存功耗时一起记下被推动的 fPPT。
-    pub(crate) fn push_hidden_fast(&self, settings: &mut ModeSettings, total: i32, slow: i32) {
-        let Some(firmware) = self.firmware().filter(|_| self.smu_power()) else {
+    /// `TrackTotal_Scroll` 和 `TrackSlow_Scroll`：保存功耗时一起记下被推高的 fPPT，
+    /// 另外两个值以后调低，它也不跟着降。
+    pub(crate) fn push_fast(&self, settings: &mut ModeSettings, total: i32, slow: i32) {
+        let writes = |found: &Firmware| found.fast_power || self.smu_power();
+        let Some(firmware) = self
+            .firmware()
+            .filter(|found| !found.cpu_power && writes(found))
+        else {
             return;
         };
-        if firmware.fast_power || firmware.cpu_power {
-            return;
-        }
         let previous = settings
             .power
             .unwrap_or_else(|| default_power(&self.model, &firmware));
@@ -177,11 +184,22 @@ impl Control {
                 "已跳过 CPU 降压，因为上次套用后笔记本曾意外停止。要使用请重新设置。"
             ));
         }
-        self.write_tuning()
+        first_error(self.write_tuning()?)
+    }
+
+    /// `ButtonApplyAdvanced_Click`：结果放进红框。
+    pub fn apply_tuning(&self) -> Result<(), String> {
+        let done = self.write_tuning()?;
+        let cores = self.core_undervolts().filter(|_| self.cpu.undervolts());
+        let text = tuning_text(&done, cores.as_deref());
+        if !text.is_empty() {
+            self.results().tuning = text;
+        }
+        first_error(done)
     }
 
     /// `SetRyzen`：CPU 降压（全部核心或逐核）、核显降压，再温度上限。
-    pub fn write_tuning(&self) -> Result<(), String> {
+    fn write_tuning(&self) -> Result<Done, String> {
         let settings = self.settings();
         let limits = self.tuning_limits();
         let config = RyzenConfig {
@@ -201,7 +219,7 @@ impl Control {
             true,
             settings.apply_tuning,
         );
-        self.run_tuning(&smu, &steps)
+        Ok(self.run_tuning(&smu, steps))
     }
 
     /// `ResetRyzen`：只恢复本程序改过的。
@@ -215,21 +233,21 @@ impl Control {
         if matches!(steps[..], [RyzenStep::SetReapplyEnabled(_)]) {
             return Ok(());
         }
-        self.run_tuning(&self.open_smu()?, &steps)
+        first_error(self.run_tuning(&self.open_smu()?, steps))
     }
 
-    /// 与源码一样，一项被拒绝后仍写其余各项；返回第一个错误。
-    fn run_tuning(&self, smu: &Smu, steps: &[RyzenStep]) -> Result<(), String> {
-        let mut result = Ok(());
-        for step in steps {
-            let done = match *step {
-                RyzenStep::CoPer { core, value } => self
-                    .write_undervolt(*step, value, || smu.set_core_undervolt(core as i32, value)),
+    /// 与源码一样，一项被拒绝后仍写其余各项。
+    fn run_tuning(&self, smu: &Smu, steps: Vec<RyzenStep>) -> Done {
+        let run = |step| {
+            let result = match step {
+                RyzenStep::CoPer { core, value } => {
+                    self.write_undervolt(step, value, || smu.set_core_undervolt(core as i32, value))
+                }
                 RyzenStep::CoAll(value) => {
-                    self.write_undervolt(*step, value, || smu.set_undervolt(value))
+                    self.write_undervolt(step, value, || smu.set_undervolt(value))
                 }
                 RyzenStep::CoGfx(value) => {
-                    self.write_undervolt(*step, value, || smu.set_igpu_undervolt(value))
+                    self.write_undervolt(step, value, || smu.set_igpu_undervolt(value))
                 }
                 RyzenStep::CpuTemp(limit) => self.write_temperature(smu, limit),
                 RyzenStep::SetReapplyEnabled(on) => {
@@ -239,9 +257,9 @@ impl Control {
                 }
                 RyzenStep::RunAsAdmin(_) => Ok(()),
             };
-            result = result.and(done);
-        }
-        result
+            (step, result)
+        };
+        steps.into_iter().map(run).collect()
     }
 
     /// 写入前先记到磁盘，死机后才查得到。

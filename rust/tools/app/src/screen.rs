@@ -4,9 +4,11 @@
 use crate::control::{Action, Control, Proposal, accepted_proof, differs, immediate, not_reported};
 use crate::nvidia_reader::{dpcd_aux, load_library, proc_address};
 use crate::options::power_line;
+use crate::text::on_or_off;
 use crate::windows_settings::color_status;
 use crate::{journal, t};
 use asus_acpi::{DeviceId, screen_overdrive_request};
+use asus_model::ModelIdentity;
 use asus_planner::display::elmb::{aux_result, intel_aux_args, intel_init_args, is_elmb_model};
 use asus_planner::display::{
     DEFAULT_MIN_RATE, MiniLedInit, ScreenStep, force_miniled, init_miniled,
@@ -68,7 +70,7 @@ impl Default for ScreenState {
 }
 
 impl ScreenState {
-    pub fn read(read: impl Fn(DeviceId) -> Option<i32>) -> Self {
+    pub fn read(model: &ModelIdentity, read: impl Fn(DeviceId) -> Option<i32>) -> Self {
         let color = color_status();
         let value = |device| read(device).unwrap_or(-1);
         Self {
@@ -79,7 +81,12 @@ impl ScreenState {
                 value(DeviceId::SCREEN_MINILED_2),
             ],
             hdr_control: value(DeviceId::SCREEN_HDR_CONTROL),
-            fhd: value(DeviceId::SCREEN_FHD),
+            // 别的机型也可能回答这个端点，源码只在 Duo 上读。
+            fhd: if model.is_duo() {
+                value(DeviceId::SCREEN_FHD)
+            } else {
+                -1
+            },
             hdr: color.hdr,
             acm: color.acm,
         }
@@ -109,16 +116,8 @@ impl ScreenState {
 pub fn miniled_name(level: i32) -> String {
     match level {
         0 => t!("One Zone", "單區", "单区"),
-        1 => t!("Multizone", "多區", "多区"),
-        _ => t!("Multizone Strong", "多區（強）", "多区（强）"),
-    }
-}
-
-fn state(on: bool) -> String {
-    if on {
-        t!("on", "開啟", "开启")
-    } else {
-        t!("off", "關閉", "关闭")
+        1 => t!("Multi Zone", "多區", "多区"),
+        _ => t!("Multi Zone Strong", "多區（強）", "多区（强）"),
     }
 }
 
@@ -139,8 +138,14 @@ impl Control {
         self.read_scalar(DeviceId::SCREEN_OVERDRIVE_SUPPORT) == Some(1)
     }
 
-    /// `SetScreen` 中超速驱动的部分；None 为沿用记住的值。
+    /// `SetScreen` 中超速驱动的部分，最后与源码一样再记一次现值；None 为沿用记住的值。
     pub fn write_overdrive(&self, wanted: Option<i32>) -> Result<(), String> {
+        let result = self.set_overdrive(wanted);
+        self.init_screen();
+        result
+    }
+
+    fn set_overdrive(&self, wanted: Option<i32>) -> Result<(), String> {
         if !self.overdrive_supported() {
             return Ok(());
         }
@@ -149,13 +154,25 @@ impl Control {
         };
         let current = self.read_scalar(DeviceId::SCREEN_OVERDRIVE).unwrap_or(-1);
         let request = screen_overdrive_request(true, current, wanted, self.is("no_overdrive"));
-        if let Some(request) = request {
-            self.write_request(&request)?;
+        request.map_or(Ok(()), |request| self.write_request(&request))
+    }
+
+    /// `InitScreen`：记下固件现在的值，之后的 `AutoScreen` 和 `InitMiniled` 写回的就是它们。
+    pub fn init_screen(&self) {
+        self.remember_miniled();
+        let on = self.overdrive_supported() && !self.is("no_overdrive");
+        let now = on.then(|| self.read_scalar(DeviceId::SCREEN_OVERDRIVE));
+        self.set_option("overdrive", now.map_or(0, |now| now.unwrap_or(-1)));
+    }
+
+    fn remember_miniled(&self) {
+        let miniled = [DeviceId::SCREEN_MINILED_1, DeviceId::SCREEN_MINILED_2]
+            .into_iter()
+            .filter_map(|device| self.read_scalar(device))
+            .find(|value| *value >= 0);
+        if let Some(miniled) = miniled {
+            self.set_option("miniled", miniled);
         }
-        // `InitScreen` 记下读到的值；停用超速驱动时记为 0。
-        let now = self.read_scalar(DeviceId::SCREEN_OVERDRIVE).unwrap_or(0);
-        self.set_option("overdrive", if self.is("no_overdrive") { 0 } else { now });
-        Ok(())
     }
 
     fn screen_steps(&self, steps: impl IntoIterator<Item = ScreenStep>) -> Result<(), String> {
@@ -170,10 +187,6 @@ impl Control {
                     let result = elmb(value);
                     journal::write(&format!("ELMB: set {value} result {result}"));
                 }
-                // 刷新率、重启和界面刷新由调用方处理。
-                ScreenStep::RefreshRate(_)
-                | ScreenStep::InitScreen
-                | ScreenStep::RebootAfterSeconds(_) => {}
             }
         }
         Ok(())
@@ -181,8 +194,7 @@ impl Control {
 
     /// 主画面和按键要用的状态。
     pub fn screen_state(&self) -> ScreenState {
-        let read = |device| self.read_scalar(device);
-        ScreenState::read(read)
+        ScreenState::read(&self.model, |device| self.read_scalar(device))
     }
 
     fn primary_miniled(&self) -> bool {
@@ -201,6 +213,8 @@ impl Control {
         if !forced && !elmb_supported {
             return Ok(());
         }
+        // 源码在此之前总会先执行 `InitScreen`。
+        self.remember_miniled();
         let hdr = color_status().hdr;
         self.screen_steps(init_miniled(MiniLedInit {
             forced,
@@ -261,8 +275,8 @@ impl Control {
                         "停用螢幕超速驅動",
                         "停用屏幕超速驱动"
                     ),
-                    state(previous),
-                    state(disabled),
+                    on_or_off(previous),
+                    on_or_off(disabled),
                     undo(Choice::NoOverdrive(previous)),
                     move |control| {
                         // 源码随后以 `AutoScreen(true)` 重新套用，由界面线程接着做。
@@ -319,7 +333,7 @@ impl Control {
                 let previous = self.known_scalar(DeviceId::SCREEN_FHD)?;
                 differs(&previous, &value)?;
                 let name = |value| if value > 0 { "FHD" } else { "UHD" };
-                let mut proposal = immediate(
+                immediate(
                     t!("Display mode", "顯示解析度", "显示分辨率"),
                     name(previous).into(),
                     name(value).into(),
@@ -328,25 +342,18 @@ impl Control {
                         control.write_setting(DeviceId::SCREEN_FHD, value)?;
                         Ok(accepted_proof())
                     },
-                );
-                proposal.title = t!("Restart Windows now?", "現在重新啟動嗎？", "现在重启吗？");
-                proposal.body = t!(
-                    "Changing display mode requires reboot",
-                    "變更顯示解析度需要重新啟動",
-                    "更改显示分辨率需要重启"
-                );
-                proposal
+                )
             }
             Choice::OptimalBrightness(value @ 0..=2) => {
                 let previous = self.optimal_brightness().ok_or_else(not_reported)?;
                 differs(&previous, &value)?;
                 let name = |value| match value {
-                    0 => t!("off", "關閉", "关闭"),
-                    1 => t!("always on", "一直開啟", "一直开启"),
-                    _ => t!("on battery", "用電池時", "用电池时"),
+                    0 => on_or_off(false),
+                    1 => t!("On Always", "一直開啟", "一直开启"),
+                    _ => t!("On Battery", "用電池時", "用电池时"),
                 };
                 immediate(
-                    t!("Optimal brightness", "最佳亮度", "最佳亮度"),
+                    t!("Optimal Display Brightness", "最佳亮度", "最佳亮度"),
                     name(previous),
                     name(value),
                     undo(Choice::OptimalBrightness(previous)),
@@ -361,8 +368,8 @@ impl Control {
                 differs(&previous, &on)?;
                 immediate(
                     String::from("ELMB"),
-                    state(previous),
-                    state(on),
+                    on_or_off(previous),
+                    on_or_off(on),
                     undo(Choice::Elmb(previous)),
                     move |control| {
                         control.set_option("elmb", i32::from(on));

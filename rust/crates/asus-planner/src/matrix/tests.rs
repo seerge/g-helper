@@ -1,4 +1,4 @@
-use super::{HidInterface, anime::*, policy, slash};
+use super::{anime::*, policy, slash};
 
 const SHORT: slash::Slash = slash::Slash {
     interface: slash::Interface::Standard,
@@ -16,39 +16,7 @@ fn report<const N: usize>(actual: &[u8; N], prefix: &[u8]) {
 }
 
 #[test]
-fn feature_interface_priority_and_model_gate() {
-    let mut candidates = [
-        HidInterface {
-            vendor_id: 0x0b05,
-            product_id: 0x193b,
-            feature_len: Some(128),
-            feature_ids: &[0x5e],
-        },
-        HidInterface {
-            vendor_id: 0x0b05,
-            product_id: 0x19b6,
-            feature_len: Some(127),
-            feature_ids: &[0x5d],
-        },
-        HidInterface {
-            vendor_id: 0x0b05,
-            product_id: 0x19b6,
-            feature_len: Some(640),
-            feature_ids: &[0x5e],
-        },
-    ];
-    assert_eq!(slash::detect(&candidates), Some(slash::Interface::Standard));
-    candidates[1].feature_len = Some(128);
-    assert_eq!(slash::detect(&candidates), Some(slash::Interface::Aura));
-    assert_eq!(super::provider_index(&candidates, 0x19b6, 129), Some(2));
-    candidates[1].feature_len = None;
-    assert_eq!(slash::detect(&candidates[1..]), None);
-    assert_eq!(policy::select_device("GA401 ga405", None, &[]), None);
-    assert_eq!(
-        policy::select_device("GU604VI", Some("g835"), &[]),
-        Some(policy::Device::Matrix(Layout::new(Model::Ga402)))
-    );
-    assert_eq!(policy::select_device("GU604", None, &[]), None);
+fn slash_length_follows_the_model() {
     assert_eq!(slash::model_length("GU605MI"), Some(slash::Length::Short));
     assert_eq!(slash::model_length("gx651"), Some(slash::Length::Long));
 }
@@ -384,8 +352,6 @@ fn matrix_controller_order_wake_gate_and_preview() {
         policy::MatrixTick::Clock
     );
     assert_eq!(policy::matrix_tick(policy::AUDIO), policy::MatrixTick::None);
-    assert_eq!(policy::text_timer_ms(true), Some(100));
-    assert_eq!(policy::text_timer_ms(false), None);
 }
 
 #[test]
@@ -631,9 +597,6 @@ fn text_projection_scroll_phase_and_clock_plans() {
     assert_eq!(text_prefix(2), "matrix_text2");
     assert_eq!(policy::clock_time_format(None, 1, true), "HH  mm");
     assert_eq!(policy::clock_date_format(None), "yy.MM.dd");
-    assert_eq!(policy::clock_format_result(None, true), Err("HH:mm"));
-    assert_eq!(policy::clock_format_result(None, false), Err("yy.MM.dd"));
-    assert_eq!(policy::clock_format_result(Some(""), true), Ok(""));
     assert_eq!(
         policy::clock_time_format(Some("H:mm:ss"), 2, false),
         "H:mm:ss"

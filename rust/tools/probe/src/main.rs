@@ -1,11 +1,10 @@
 use asus_acpi::{
-    AcpiProbe, DeviceId, FanDevice, ReadOnlyAcpi, dsts_apu_memory, dsts_battery_discharge_centi,
-    dsts_cores, dsts_device_value, dsts_external_display_connected, dsts_fan_hysteresis,
-    dsts_fan_value, dsts_is_supported, dsts_mid_fan_supported, dsts_overdrive_supported,
-    dsts_vram_memory, dsts_vram_options, dsts_xg_connected, fan_curve_status_for_mode,
-    is_all_amd_ppt, is_nvidia_gpu, open_read_only,
+    DeviceId, FanDevice, ReadOnlyAcpi, dsts_apu_memory, dsts_battery_discharge_centi, dsts_cores,
+    dsts_device_value, dsts_external_display_connected, dsts_fan_hysteresis, dsts_fan_value,
+    dsts_vram_memory, dsts_vram_options, fan_curve_status_for_mode, is_all_amd_ppt, is_nvidia_gpu,
+    open_read_only,
 };
-use asus_model::{ModelIdentity, ModelProfile, resolve_profile};
+use asus_model::ModelIdentity;
 use config_compat::LegacyConfig;
 use serde::Serialize;
 use std::fmt::Write as _;
@@ -82,10 +81,8 @@ struct SourceHardwareFlags {
 #[derive(Debug, Serialize)]
 struct ProbeReport {
     identity: ModelIdentity,
-    profile: ModelProfile,
     source_model_flags: SourceModelFlags,
     source_hardware_flags: SourceHardwareFlags,
-    acpi: AcpiProbe,
     acpi_error: Option<String>,
     acpi_reads: Vec<AcpiReadResult>,
     acpi_curve_reads: Vec<AcpiRawReadResult>,
@@ -133,7 +130,6 @@ fn known_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiReadResult> {
         ("gpu_eco_vivo", DeviceId::GPU_ECO_VIVO),
         ("gpu_mux_vivo", DeviceId::GPU_MUX_VIVO),
         ("status_mode", DeviceId::STATUS_MODE),
-        ("power_saving_mode", DeviceId::POWER_SAVING_MODE),
         ("vivobook_mode", DeviceId::VIVOBOOK_MODE),
         ("temp_cpu", DeviceId::TEMP_CPU),
         ("temp_gpu", DeviceId::TEMP_GPU),
@@ -144,11 +140,8 @@ fn known_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiReadResult> {
         ("ppt_temp", DeviceId::PPT_TEMP),
         ("ppt_cross", DeviceId::PPT_CROSS),
         ("ppt_apu_slow", DeviceId::PPT_APU_SLOW),
-        ("ppt_edc", DeviceId::PPT_EDC),
-        ("ppt_tdc", DeviceId::PPT_TDC),
         ("ppt_apu_sustained", DeviceId::PPT_APU_SUSTAINED),
         ("ppt_cpu", DeviceId::PPT_CPU),
-        ("ppt_total_slow", DeviceId::PPT_TOTAL_SLOW),
         ("ppt_gpu_boost", DeviceId::PPT_GPU_BOOST),
         ("ppt_apu_fast", DeviceId::PPT_APU_FAST),
         ("ppt_gpu_temp", DeviceId::PPT_GPU_TEMP),
@@ -160,10 +153,7 @@ fn known_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiReadResult> {
         .map(|(name, device)| match backend.read_dsts(device) {
             Ok(bytes) => {
                 let device_value = dsts_device_value(&bytes);
-                let supported = match name {
-                    "mid_fan" => dsts_mid_fan_supported(&bytes),
-                    _ => dsts_is_supported(&bytes),
-                };
+                let is_one = device_value.as_ref().ok().map(|value| *value == 1);
                 let fan_value = match name {
                     "cpu_fan" | "gpu_fan" => dsts_fan_value(&bytes).ok(),
                     _ => None,
@@ -177,11 +167,11 @@ fn known_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiReadResult> {
                     _ => None,
                 };
                 let overdrive_supported = match name {
-                    "screen_overdrive_support" => dsts_overdrive_supported(&bytes).ok(),
+                    "screen_overdrive_support" => is_one,
                     _ => None,
                 };
                 let xg_connected = match name {
-                    "gpu_xg_connected" => dsts_xg_connected(&bytes).ok(),
+                    "gpu_xg_connected" => is_one,
                     _ => None,
                 };
                 let cores = match name {
@@ -192,18 +182,16 @@ fn known_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiReadResult> {
                     "apu_mem" => dsts_apu_memory(&bytes).ok().flatten(),
                     _ => None,
                 };
-                let decode_error = device_value
-                    .as_ref()
-                    .err()
-                    .map(ToString::to_string)
-                    .or_else(|| supported.as_ref().err().map(ToString::to_string));
+                let decode_error = device_value.as_ref().err().map(ToString::to_string);
+                let device_value = device_value.ok();
 
                 AcpiReadResult {
                     name: String::from(name),
                     device_id: device.raw(),
                     bytes: Some(format_bytes(&bytes)),
-                    device_value: device_value.ok(),
-                    supported: supported.ok(),
+                    device_value,
+                    // `IsSupported`.
+                    supported: device_value.map(|value| value >= 0),
                     fan_value,
                     battery_discharge_centi,
                     external_display_connected,
@@ -301,7 +289,7 @@ fn fan_extra_read_results(backend: &impl ReadOnlyAcpi) -> Vec<AcpiRawReadResult>
         results.push(result);
     }
 
-    let hysteresis = match backend.read_fan_hysteresis() {
+    let hysteresis = match backend.read_dsts(DeviceId::FAN_HYSTERESIS) {
         Ok(bytes) => AcpiRawReadResult {
             name: String::from("fan_hysteresis"),
             device_id: DeviceId::FAN_HYSTERESIS.raw(),
@@ -414,16 +402,10 @@ fn main() {
         argument("--model").unwrap_or_else(|| String::from("unknown")),
         argument("--bios").unwrap_or_else(|| String::from("unknown")),
     );
-    let profile = resolve_profile(identity.clone());
     let source_model_flags = source_model_flags(&identity);
-    let (acpi, acpi_error, acpi_reads, acpi_curve_reads, acpi_fan_extra_reads, acpi_vram_read) =
+    let (acpi_error, acpi_reads, acpi_curve_reads, acpi_fan_extra_reads, acpi_vram_read) =
         match open_read_only() {
             Ok(backend) => {
-                let probe = backend.probe();
-                let (acpi, acpi_error) = match probe {
-                    Ok(probe) => (probe, None),
-                    Err(error) => (AcpiProbe::unsupported(), Some(error.to_string())),
-                };
                 let reads = if has_flag("--read-known") {
                     known_read_results(&backend)
                 } else {
@@ -444,17 +426,9 @@ fn main() {
                 } else {
                     None
                 };
-                (
-                    acpi,
-                    acpi_error,
-                    reads,
-                    curve_reads,
-                    fan_extra_reads,
-                    vram_read,
-                )
+                (None, reads, curve_reads, fan_extra_reads, vram_read)
             }
             Err(error) => (
-                AcpiProbe::unsupported(),
                 Some(error.to_string()),
                 Vec::new(),
                 Vec::new(),
@@ -467,7 +441,7 @@ fn main() {
     let (config_keys, config_error) = match config_path.as_deref() {
         Some(path) => match std::fs::read_to_string(path) {
             Ok(contents) => match LegacyConfig::parse(&contents) {
-                Ok(config) => (Some(config.keys().map(String::from).collect()), None),
+                Ok(config) => (Some(config.as_object().keys().cloned().collect()), None),
                 Err(error) => (None, Some(error.to_string())),
             },
             Err(error) => (None, Some(error.to_string())),
@@ -478,10 +452,8 @@ fn main() {
     let source_hardware_flags = source_hardware_flags(&identity, &acpi_reads);
     let report = ProbeReport {
         identity,
-        profile,
         source_model_flags,
         source_hardware_flags,
-        acpi,
         acpi_error,
         acpi_reads,
         acpi_curve_reads,

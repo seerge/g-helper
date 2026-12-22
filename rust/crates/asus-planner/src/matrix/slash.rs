@@ -1,6 +1,6 @@
 //! `app/AnimeMatrix/SlashDevice.cs` 的接口检测、模式、记录和动态载荷。
 
-use super::{HidInterface, MATRIX_PRODUCT_ID, SIGNATURE, VENDOR_ID, float_byte, off_bit, packet};
+use super::{MATRIX_PRODUCT_ID, SIGNATURE, float_byte, off_bit, packet};
 
 pub type Report = [u8; 128];
 
@@ -24,19 +24,6 @@ impl Interface {
             Self::Aura => 0x5d,
         }
     }
-}
-
-pub fn detect(interfaces: &[HidInterface<'_>]) -> Option<Interface> {
-    [Interface::Aura, Interface::Standard]
-        .into_iter()
-        .find(|&kind| {
-            interfaces.iter().any(|d| {
-                d.vendor_id == VENDOR_ID
-                    && d.product_id == kind.product_id()
-                    && d.feature_len.is_some_and(|n| n >= 128)
-                    && d.feature_ids.contains(&kind.report_id())
-            })
-        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

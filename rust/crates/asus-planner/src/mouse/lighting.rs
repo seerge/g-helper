@@ -15,12 +15,6 @@ pub enum LightingZone {
 }
 
 pub const LIGHTING_OFF: u8 = 0xf0;
-pub const LIGHTING_STATIC: u8 = 0;
-pub const LIGHTING_BREATHING: u8 = 1;
-pub const LIGHTING_COLOR_CYCLE: u8 = 2;
-pub const LIGHTING_RAINBOW: u8 = 3;
-pub const LIGHTING_REACT: u8 = 4;
-pub const LIGHTING_COMET: u8 = 5;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Lighting {

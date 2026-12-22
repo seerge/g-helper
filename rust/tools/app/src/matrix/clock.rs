@@ -1,6 +1,6 @@
 //! 时钟的日期格式：`DateTime.ToString(format)` 的自定义格式。
 
-/// 本地时间。
+/// 本地时间；年月日按这个地区的历法，例如泰国用佛历。
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Now {
     pub year: u32,
@@ -142,10 +142,11 @@ mod windows_culture {
     pub fn now() -> Now {
         let mut time = SYSTEMTIME::default();
         unsafe { GetLocalTime(&mut time) };
+        let [year, month, day] = calendar(null(), &time);
         Now {
-            year: time.wYear.into(),
-            month: time.wMonth.into(),
-            day: time.wDay.into(),
+            year,
+            month,
+            day,
             hour: time.wHour.into(),
             minute: time.wMinute.into(),
             second: time.wSecond.into(),
@@ -164,12 +165,20 @@ mod windows_culture {
         text(length, &buffer)
     }
 
-    fn date(pattern: &str) -> String {
+    fn date(locale: *const u16, time: *const SYSTEMTIME, pattern: &str) -> String {
         let (pattern, mut buffer) = (wide(pattern), [0u16; 100]);
         let size = buffer.len() as i32;
         let (output, format) = (buffer.as_mut_ptr(), pattern.as_ptr());
-        let length = unsafe { GetDateFormatEx(null(), 0, null(), format, output, size, null()) };
+        let length = unsafe { GetDateFormatEx(locale, 0, time, format, output, size, null()) };
         text(length, &buffer)
+    }
+
+    fn calendar(locale: *const u16, time: &SYSTEMTIME) -> [u32; 3] {
+        let parts = [("yyyy", time.wYear), ("M", time.wMonth), ("d", time.wDay)];
+        parts.map(|(pattern, gregorian)| {
+            let number = date(locale, time, pattern).parse();
+            number.unwrap_or(gregorian.into())
+        })
     }
 
     /// 与 UTC 相差的分钟。
@@ -199,7 +208,7 @@ mod windows_culture {
             match token {
                 ":" => locale(LOCALE_STIME),
                 "/" => locale(LOCALE_SDATE),
-                "g" => date("gg"),
+                "g" => date(null(), null(), "gg"),
                 "t" | "tt" => {
                     let (pattern, mut buffer) = (wide(token), [0u16; 40]);
                     let size = buffer.len() as i32;
@@ -209,7 +218,7 @@ mod windows_culture {
                     text(length, &buffer)
                 }
                 "z" | "zz" | "zzz" | "K" => zone(token),
-                _ => date(token),
+                _ => date(null(), null(), token),
             }
         }
 
@@ -232,6 +241,24 @@ mod windows_culture {
                 'r' | 'R' => String::from("ddd, dd MMM yyyy HH':'mm':'ss 'GMT'"),
                 _ => return None,
             })
+        }
+    }
+
+    #[test]
+    fn the_date_is_written_in_the_calendar_of_the_region() {
+        let time = SYSTEMTIME {
+            wYear: 2026,
+            wMonth: 12,
+            wDay: 23,
+            ..Default::default()
+        };
+        // 与 .NET 的 `ToString("yyyy M d", new CultureInfo(…))` 相同。
+        for (region, date) in [
+            ("en-US", [2026, 12, 23]),
+            ("th-TH", [2569, 12, 23]),
+            ("fa-IR", [1405, 10, 2]),
+        ] {
+            assert_eq!(calendar(wide(region).as_ptr(), &time), date, "{region}");
         }
     }
 }

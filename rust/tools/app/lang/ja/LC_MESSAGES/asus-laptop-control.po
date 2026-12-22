@@ -79,6 +79,15 @@ msgstr "起動中"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS とドライバの更新"
 
+msgid "Back"
+msgstr "背景"
+
+msgid "Backlight Timeout when on battery"
+msgstr "バッテリー時のバックライトタイムアウト"
+
+msgid "Backlight Timeout when plugged"
+msgstr "電源接続時のバックライトのタイムアウト"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "バックライトのタイムアウト 接続時 / バッテリー"
 
@@ -256,6 +265,12 @@ msgstr "その他の設定"
 msgid "Factory Defaults"
 msgstr "出荷時のデフォルト設定"
 
+msgid "Fan"
+msgstr "ファン"
+
+msgid "Fan Curves"
+msgstr "ファンカーブ"
+
 msgid "Fans + Power"
 msgstr "ファン + パワー"
 
@@ -370,6 +385,9 @@ msgstr "バッテリー低下の警告"
 msgid "Max refresh rate for lower latency"
 msgstr "最大リフレッシュレートで低遅延を実現"
 
+msgid "Medium"
+msgstr "中"
+
 msgid "Memory Clock Offset"
 msgstr "メモリクロックオフセット"
 
@@ -403,6 +421,9 @@ msgstr "なし"
 msgid "New updates"
 msgstr "新しい更新"
 
+msgid "No"
+msgstr "いいえ"
+
 msgid "No new updates"
 msgstr "アップデートはありません"
 
@@ -429,6 +450,9 @@ msgstr "1つのゾーン"
 
 msgid "One time charge to 100%"
 msgstr "100%までの一回限りの充電"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rustウィンドウを開く"
 
 msgid "Optimal Display Brightness"
 msgstr "最適な画面の明るさ"
@@ -489,6 +513,9 @@ msgstr "リアクト"
 
 msgid "Read Limits"
 msgstr "制限を読み取る"
+
+msgid "Rear Light"
+msgstr "背面ライト"
 
 msgid "Reset"
 msgstr "リセット"
@@ -616,6 +643,9 @@ msgstr "無効"
 msgid "Underglow"
 msgstr "アンダーグロー"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "アンダーボルトは、実験的で危険な機能です。 適用される値がハードウェアに低すぎると、不安定になったり、シャットダウンしたり、データが破損したりする可能性があります。 試してみたい場合 - 最初に小さい値から始めて、適用をクリックして、何があなたに役立つかをテストします。"
+
 msgid "Update Available"
 msgstr "アップデートが利用できます"
 
@@ -658,6 +688,9 @@ msgstr "音量ミュート"
 msgid "Volume Up"
 msgstr "音量アップ"
 
+msgid "Yes"
+msgstr "はい"
+
 msgid "Zone Mode"
 msgstr "Zoneモード"
 
@@ -670,26 +703,10 @@ msgstr "dGPU 専用"
 msgid "iGPU only"
 msgstr "iGPU のみ"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "電源"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "オフ"
 
-msgctxt "key"
+msgctxt "Performance"
 msgid "Mode"
 msgstr "モード"
-
-msgctxt "light"
-msgid "Ambient"
-msgstr "外音取り込み"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "カスタム"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "バランス"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "パフォーマンス"

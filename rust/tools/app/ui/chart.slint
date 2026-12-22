@@ -24,7 +24,6 @@ export component Plot inherits Rectangle {
     // 托盘面板的小图只有曲线和当前工作点。
     in property <bool> knobs: true;
     in property <bool> framed: true;
-    in property <string> label;
     in property <int> vertical-lines: 8;
     in property <int> horizontal-lines: 9;
     out property <int> held: -1;
@@ -33,6 +32,7 @@ export component Plot inherits Rectangle {
     out property <int> focused: -1;
     // 要显示数值的点，和 `labelTip` 一样。
     out property <int> tip: root.held >= 0 ? root.held : root.hovered >= 0 ? root.hovered : root.focused;
+    property <string> name: root.fan == 0 ? "CPU fan curve" : root.fan == 1 ? "GPU fan curve" : root.fan == 2 ? "Mid fan curve" : "XG Mobile fan curve";
     // Home、End 要去的点。
     property <int> wanted: -1;
 
@@ -40,13 +40,24 @@ export component Plot inherits Rectangle {
     pure function to-y(percent: float) -> length { root.height * (1 - percent / 100) }
 
     // Path 会保持视口宽高比，所以视口取实际像素。不透明混色：局部重绘时不会叠深。
+    // 坐标不能拼成 `commands`：Slint 把数字接进字符串时用所选语言的小数点，德文的 `35,8` 会被读成两个数。
     if root.floor-points.length == 8: Path {
         viewbox-width: self.width / 1px;
         viewbox-height: self.height / 1px;
         clip: true;
         fill: root.accent.mix(root.ground, root.floor-alpha);
-        commands: "M " + root.to-x(root.floor-points[0].temp) / 1px + " " + root.height / 1px + root.at(root.floor-points, 0) + root.rest(root.floor-points)
-            + " L " + root.width / 1px + " " + root.to-y(root.floor-points[7].percent) / 1px + " L " + root.width / 1px + " " + root.height / 1px + " Z";
+        MoveTo { x: root.to-x(root.floor-points[0].temp) / 1px; y: root.height / 1px; }
+        LineTo { x: root.to-x(root.floor-points[0].temp) / 1px; y: root.to-y(root.floor-points[0].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[1].temp) / 1px; y: root.to-y(root.floor-points[1].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[2].temp) / 1px; y: root.to-y(root.floor-points[2].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[3].temp) / 1px; y: root.to-y(root.floor-points[3].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[4].temp) / 1px; y: root.to-y(root.floor-points[4].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[5].temp) / 1px; y: root.to-y(root.floor-points[5].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[6].temp) / 1px; y: root.to-y(root.floor-points[6].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[7].temp) / 1px; y: root.to-y(root.floor-points[7].percent) / 1px; }
+        LineTo { x: root.width / 1px; y: root.to-y(root.floor-points[7].percent) / 1px; }
+        LineTo { x: root.width / 1px; y: root.height / 1px; }
+        Close { }
     }
     for i in root.framed ? root.vertical-lines : 0: Rectangle {
         x: root.width * (i + 1) / (root.vertical-lines + 1);
@@ -61,18 +72,19 @@ export component Plot inherits Rectangle {
         background: root.grid-color;
     }
     if root.framed: Rectangle { border-width: 0.5px; border-color: root.grid-color; }
-    pure function at(points: [CurvePoint], i: int) -> string {
-        " L " + root.to-x(points[i].temp) / 1px + " " + root.to-y(points[i].percent) / 1px
-    }
-    pure function rest(points: [CurvePoint]) -> string {
-        root.at(points, 1) + root.at(points, 2) + root.at(points, 3) + root.at(points, 4) + root.at(points, 5) + root.at(points, 6) + root.at(points, 7)
-    }
     if root.points.length == 8: Path {
         viewbox-width: self.width / 1px;
         viewbox-height: self.height / 1px;
         stroke: root.accent;
         stroke-width: root.stroke;
-        commands: "M " + root.to-x(root.points[0].temp) / 1px + " " + root.to-y(root.points[0].percent) / 1px + root.rest(root.points);
+        MoveTo { x: root.to-x(root.points[0].temp) / 1px; y: root.to-y(root.points[0].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[1].temp) / 1px; y: root.to-y(root.points[1].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[2].temp) / 1px; y: root.to-y(root.points[2].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[3].temp) / 1px; y: root.to-y(root.points[3].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[4].temp) / 1px; y: root.to-y(root.points[4].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[5].temp) / 1px; y: root.to-y(root.points[5].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[6].temp) / 1px; y: root.to-y(root.points[6].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[7].temp) / 1px; y: root.to-y(root.points[7].percent) / 1px; }
     }
     if root.floor-label != "" && root.floor-points.length == 8 && root.floor-points[7].percent >= 12: Text {
         x: root.width - self.width - 8px;
@@ -100,7 +112,7 @@ export component Plot inherits Rectangle {
         border-color: root.accent;
         border-width: root.knob-fill == root.accent ? 0px : root.stroke;
         accessible-role: slider;
-        accessible-label: root.label + " " + (i + 1) + ", " + point.temp + " °C";
+        accessible-label: root.name + " " + (i + 1) + ", " + point.temp + " °C";
         accessible-value: point.percent;
         accessible-value-minimum: 0;
         accessible-value-maximum: 100;

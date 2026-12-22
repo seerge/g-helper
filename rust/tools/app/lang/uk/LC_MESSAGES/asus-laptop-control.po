@@ -82,6 +82,15 @@ msgstr "Робота"
 msgid "BIOS and Driver Updates"
 msgstr "Оновлення BIOS та драйверів"
 
+msgid "Back"
+msgstr "Фон"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Тайм-аут підсвітки на батареї"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Тайм-аут підсвітки на зарядці"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Тайм-аут підсвічування: зарядка / батарея"
 
@@ -274,6 +283,9 @@ msgstr "Додаткові Налаштування"
 msgid "Factory Defaults"
 msgstr "Скинути"
 
+msgid "Fan Curves"
+msgstr "Профілі кулерів"
+
 msgid "Fans + Power"
 msgstr "Кулери та Потужність"
 
@@ -445,6 +457,9 @@ msgstr "Ніколи"
 msgid "New updates"
 msgstr "Є оновлення"
 
+msgid "No"
+msgstr "Ні"
+
 msgid "No new updates"
 msgstr "Немає оновлень"
 
@@ -455,7 +470,7 @@ msgid "Normal"
 msgstr "Нормальна"
 
 msgid "Off"
-msgstr "Вимкнена"
+msgstr "Вимк."
 
 msgid "On"
 msgstr "Увімк."
@@ -471,6 +486,9 @@ msgstr "Одна зона"
 
 msgid "One time charge to 100%"
 msgstr "Одноразовий заряд до 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Відкрити вікно GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Оптимальна яскравість екрана"
@@ -543,6 +561,9 @@ msgstr "Реактивна"
 
 msgid "Read Limits"
 msgstr "Зчитати ліміти"
+
+msgid "Rear Light"
+msgstr "Задня підсвітка"
 
 msgid "Reset"
 msgstr "Скинути"
@@ -691,6 +712,9 @@ msgstr "Ультімейт"
 msgid "Underglow"
 msgstr "Низ"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting є експериментальним. Якщо значення занизькі для вашого CPU, це може спричинити нестабільність або пошкодити дані. Якщо хочете спробувати - почніть з малих значень, натисніть «Застосувати» та перевірте, чи стабільно все працює."
+
 msgid "Update Available"
 msgstr "Є оновлення"
 
@@ -733,6 +757,9 @@ msgstr "Вимкнення звуку"
 msgid "Volume Up"
 msgstr "Збільшення гучності"
 
+msgid "Yes"
+msgstr "Так"
+
 msgid "Zoom"
 msgstr "Зум"
 
@@ -742,26 +769,22 @@ msgstr "Ексклюзивний dGPU"
 msgid "iGPU only"
 msgstr "Тільки iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Живлення"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Середня"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Вимкнена"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Режим"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Зовнішні звуки"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Запустити"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "Своє"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Баланс"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Режим Швидкодії"
+msgctxt "Slash"
+msgid "Static"
+msgstr "Фіксовано"

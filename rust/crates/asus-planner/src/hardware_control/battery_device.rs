@@ -43,18 +43,6 @@ pub struct Guid {
     pub data4: [u8; 8],
 }
 
-impl Guid {
-    /// 内存中的 16 字节布局：前三个字段小端，Data4 原样。
-    pub fn to_bytes(self) -> [u8; 16] {
-        let mut bytes = [0; 16];
-        bytes[0..4].copy_from_slice(&self.data1.to_le_bytes());
-        bytes[4..6].copy_from_slice(&self.data2.to_le_bytes());
-        bytes[6..8].copy_from_slice(&self.data3.to_le_bytes());
-        bytes[8..16].copy_from_slice(&self.data4);
-        bytes
-    }
-}
-
 /// `GUID_DEVINTERFACE_BATTERY` = `72631E54-78A4-11D0-BCF7-00AA00B7B32A`。
 pub const GUID_DEVINTERFACE_BATTERY: Guid = Guid {
     data1: 0x7263_1E54,
@@ -72,38 +60,21 @@ pub const FIRST_BATTERY_MEMBER_INDEX: u32 = 0;
 /// `SP_DEVICE_INTERFACE_DETAIL_DATA.DevicePath` 在缓冲区中的偏移。
 pub const DEVICE_PATH_OFFSET: usize = 4;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PointerWidth {
-    Bits32,
-    Bits64,
-}
-
-/// `Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>()`：cbSize + GUID + Flags + IntPtr。
-/// x64 上 IntPtr 按 8 字节对齐，因此是 32；x86 是 28。
-pub const fn sp_device_interface_data_size(width: PointerWidth) -> u32 {
-    match width {
-        PointerWidth::Bits32 => 28,
-        PointerWidth::Bits64 => 32,
-    }
-}
-
+/// x64 上的 `Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>()`：cbSize + GUID + Flags + IntPtr，
+/// IntPtr 按 8 字节对齐。
+pub const SP_DEVICE_INTERFACE_DATA_SIZE: u32 = 32;
 /// 写入详情缓冲区首个 Int32 的 cbSize：`IntPtr.Size == 8 ? 8 : 6`。
-pub const fn device_interface_detail_cb_size(width: PointerWidth) -> u32 {
-    match width {
-        PointerWidth::Bits32 => 6,
-        PointerWidth::Bits64 => 8,
-    }
-}
+pub const DEVICE_INTERFACE_DETAIL_CB_SIZE: u32 = 8;
 
 /// 按 `requiredSize` 分配详情缓冲区并写入 cbSize。
 /// `requiredSize == 0` 时源码直接返回 null。小于 4 字节时源码会越界写入，
 /// 这里拒绝而不复现越界。
-pub fn device_interface_detail_buffer(required_size: u32, width: PointerWidth) -> Option<Vec<u8>> {
+pub fn device_interface_detail_buffer(required_size: u32) -> Option<Vec<u8>> {
     if required_size < 4 {
         return None;
     }
     let mut buffer = vec![0; required_size as usize];
-    buffer[0..4].copy_from_slice(&device_interface_detail_cb_size(width).to_le_bytes());
+    buffer[0..4].copy_from_slice(&DEVICE_INTERFACE_DETAIL_CB_SIZE.to_le_bytes());
     Some(buffer)
 }
 
@@ -146,28 +117,16 @@ pub struct BatteryDevicePathCache {
 }
 
 impl BatteryDevicePathCache {
-    pub const fn new() -> Self {
-        Self { path: None }
-    }
-
-    pub fn cached(&self) -> Option<&str> {
-        self.path.as_deref()
-    }
-
     /// 复现 `GetBatteryDevicePath`：命中缓存直接返回；否则按源码顺序枚举，
     /// 句柄有效后无论成败都调用 `SetupDiDestroyDeviceInfoList`。
-    pub fn resolve(
-        &mut self,
-        width: PointerWidth,
-        ops: &mut impl BatteryDeviceEnumerator,
-    ) -> Option<String> {
+    pub fn resolve(&mut self, ops: &mut impl BatteryDeviceEnumerator) -> Option<String> {
         if let Some(path) = &self.path {
             return Some(path.clone());
         }
         if !ops.get_class_devs(GUID_DEVINTERFACE_BATTERY, BATTERY_CLASS_DEVS_FLAGS) {
             return None;
         }
-        let path = Self::read_first_path(width, ops);
+        let path = Self::read_first_path(ops);
         ops.destroy_info_list();
         if let Some(path) = &path {
             self.path = Some(path.clone());
@@ -175,18 +134,15 @@ impl BatteryDevicePathCache {
         path
     }
 
-    fn read_first_path(
-        width: PointerWidth,
-        ops: &mut impl BatteryDeviceEnumerator,
-    ) -> Option<String> {
+    fn read_first_path(ops: &mut impl BatteryDeviceEnumerator) -> Option<String> {
         if !ops.enum_device_interface(
             GUID_DEVINTERFACE_BATTERY,
             FIRST_BATTERY_MEMBER_INDEX,
-            sp_device_interface_data_size(width),
+            SP_DEVICE_INTERFACE_DATA_SIZE,
         ) {
             return None;
         }
-        let mut buffer = device_interface_detail_buffer(ops.query_detail_size(), width)?;
+        let mut buffer = device_interface_detail_buffer(ops.query_detail_size())?;
         if !ops.get_detail(&mut buffer) {
             return None;
         }
@@ -311,30 +267,17 @@ mod tests {
     }
 
     #[test]
-    fn battery_interface_guid_and_setupdi_constants_match_source() {
-        assert_eq!(
-            GUID_DEVINTERFACE_BATTERY.to_bytes(),
-            [
-                0x54, 0x1E, 0x63, 0x72, 0xA4, 0x78, 0xD0, 0x11, 0xBC, 0xF7, 0x00, 0xAA, 0x00, 0xB7,
-                0xB3, 0x2A
-            ]
-        );
+    fn setupdi_constants_match_source() {
         assert_eq!(BATTERY_CLASS_DEVS_FLAGS, 0x12);
         assert_eq!(FIRST_BATTERY_MEMBER_INDEX, 0);
-        assert_eq!(sp_device_interface_data_size(PointerWidth::Bits64), 32);
-        assert_eq!(sp_device_interface_data_size(PointerWidth::Bits32), 28);
-        assert_eq!(device_interface_detail_cb_size(PointerWidth::Bits64), 8);
-        assert_eq!(device_interface_detail_cb_size(PointerWidth::Bits32), 6);
     }
 
     #[test]
     fn detail_buffer_writes_cb_size_and_path_is_read_at_offset_four() {
-        assert!(device_interface_detail_buffer(0, PointerWidth::Bits64).is_none());
-        let buffer = device_interface_detail_buffer(12, PointerWidth::Bits64).unwrap();
+        assert!(device_interface_detail_buffer(0).is_none());
+        let buffer = device_interface_detail_buffer(12).unwrap();
         assert_eq!(buffer.len(), 12);
         assert_eq!(&buffer[0..4], &[8, 0, 0, 0]);
-        let buffer = device_interface_detail_buffer(12, PointerWidth::Bits32).unwrap();
-        assert_eq!(&buffer[0..4], &[6, 0, 0, 0]);
 
         let mut detail = vec![8, 0, 0, 0];
         for unit in r"\\?\acpi#pnp0c0a".encode_utf16().chain([0, 0x41]) {
@@ -400,52 +343,38 @@ mod tests {
             path: "BAT0",
             ..Default::default()
         };
-        let mut cache = BatteryDevicePathCache::new();
-        assert_eq!(
-            cache.resolve(PointerWidth::Bits64, &mut ops).as_deref(),
-            Some("BAT0")
-        );
+        let mut cache = BatteryDevicePathCache::default();
+        assert_eq!(cache.resolve(&mut ops).as_deref(), Some("BAT0"));
         assert_eq!(
             ops.calls,
             ["class:0x12", "enum:0:32", "size", "detail:16:8", "destroy"]
         );
         // 进程级缓存：第二次不再调用 SetupDi。
         ops.calls.clear();
-        assert_eq!(
-            cache.resolve(PointerWidth::Bits64, &mut ops).as_deref(),
-            Some("BAT0")
-        );
+        assert_eq!(cache.resolve(&mut ops).as_deref(), Some("BAT0"));
         assert!(ops.calls.is_empty());
     }
 
     #[test]
     fn battery_device_path_failures_return_none_and_are_not_cached() {
-        let mut cache = BatteryDevicePathCache::new();
+        let mut cache = BatteryDevicePathCache::default();
         let mut invalid = FakeSetupDi::default();
-        assert!(cache.resolve(PointerWidth::Bits64, &mut invalid).is_none());
+        assert!(cache.resolve(&mut invalid).is_none());
         assert_eq!(invalid.calls, ["class:0x12"]);
 
         let mut no_interface = FakeSetupDi {
             class_ok: true,
             ..Default::default()
         };
-        assert!(
-            cache
-                .resolve(PointerWidth::Bits32, &mut no_interface)
-                .is_none()
-        );
-        assert_eq!(no_interface.calls, ["class:0x12", "enum:0:28", "destroy"]);
+        assert!(cache.resolve(&mut no_interface).is_none());
+        assert_eq!(no_interface.calls, ["class:0x12", "enum:0:32", "destroy"]);
 
         let mut zero_size = FakeSetupDi {
             class_ok: true,
             enum_ok: true,
             ..Default::default()
         };
-        assert!(
-            cache
-                .resolve(PointerWidth::Bits64, &mut zero_size)
-                .is_none()
-        );
+        assert!(cache.resolve(&mut zero_size).is_none());
         assert_eq!(
             zero_size.calls,
             ["class:0x12", "enum:0:32", "size", "destroy"]
@@ -458,16 +387,12 @@ mod tests {
             path: "X",
             ..Default::default()
         };
-        assert!(
-            cache
-                .resolve(PointerWidth::Bits64, &mut detail_fail)
-                .is_none()
-        );
+        assert!(cache.resolve(&mut detail_fail).is_none());
         assert_eq!(
             detail_fail.calls.last().map(String::as_str),
             Some("destroy")
         );
-        assert!(cache.cached().is_none());
+        assert!(cache.path.is_none());
     }
 
     #[derive(Default)]

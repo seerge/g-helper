@@ -14,13 +14,6 @@ pub const OMNI_PAIR_QUERY: [u8; 4] = [0x01, 0xa0, 0x00, 0x00];
 pub const OMNI_BOOSTER_QUERY: [u8; 4] = [0x03, 0x7d, 0x20, 0x02];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PeripheralType {
-    Mouse,
-    Keyboard,
-    Headset,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OmniPeripheral {
     Mouse(MouseModel),
     Keyboard(KeyboardModel),
@@ -32,13 +25,6 @@ pub struct OmniPair {
     pub response_offset: usize,
     pub product_id: u16,
     pub peripheral: OmniPeripheral,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PeripheralCounts {
-    pub mice: usize,
-    pub keyboards: usize,
-    pub headsets: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -65,60 +51,6 @@ pub fn classify_hid_product_ids(product_ids: &[u16]) -> HidInventoryCounts {
         }
     }
     counts
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AuraSyncStep {
-    StreamMouseColor,
-    StreamKeyboardColor,
-    SyncMiceWithKeyboardAura,
-    SyncHeadsetsWithAura,
-    SyncKeyboardsWithAura,
-    RestoreKeyboardLighting,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AuraSyncOptions {
-    pub mouse_sync: bool,
-    pub keyboard_sync: bool,
-    pub headset_sync: bool,
-}
-
-/// Describes the source-gated peripheral synchronization calls.
-pub fn aura_sync_plan(options: AuraSyncOptions) -> Vec<AuraSyncStep> {
-    let mut steps = Vec::new();
-    if options.mouse_sync {
-        steps.push(AuraSyncStep::StreamMouseColor);
-        steps.push(AuraSyncStep::SyncMiceWithKeyboardAura);
-    }
-    if options.keyboard_sync {
-        steps.push(AuraSyncStep::StreamKeyboardColor);
-        steps.push(AuraSyncStep::SyncKeyboardsWithAura);
-    } else {
-        steps.push(AuraSyncStep::RestoreKeyboardLighting);
-    }
-    if options.headset_sync {
-        steps.push(AuraSyncStep::SyncHeadsetsWithAura);
-    }
-    steps
-}
-
-/// `PeripheralsProvider.RestoreKeyboardLighting`：开启键盘 Aura 同步时什么都不做；
-/// 否则只对类型恰好是 `StrixScopeII`（不含子类）且 `HasTransientLighting`
-/// （`StoredMode == Direct`）的已连接键盘调用 `ApplyStoredLighting`。返回键盘下标。
-pub fn restore_keyboard_lighting_targets(
-    keyboard_aura_sync: bool,
-    keyboards: &[(KeyboardModel, bool)],
-) -> Vec<usize> {
-    if keyboard_aura_sync {
-        return Vec::new();
-    }
-    keyboards
-        .iter()
-        .enumerate()
-        .filter(|(_, (model, transient))| *model == KeyboardModel::StrixScopeIi && *transient)
-        .map(|(index, _)| index)
-        .collect()
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -149,20 +81,6 @@ pub fn battery_refresh_plan(
             }
         })
         .collect()
-}
-
-impl PeripheralCounts {
-    pub const fn any_connected(self) -> bool {
-        self.mice > 0 || self.keyboards > 0 || self.headsets > 0
-    }
-
-    pub const fn is_connected(self, kind: PeripheralType) -> bool {
-        match kind {
-            PeripheralType::Mouse => self.mice > 0,
-            PeripheralType::Keyboard => self.keyboards > 0,
-            PeripheralType::Headset => self.headsets > 0,
-        }
-    }
 }
 
 /// 复制 C# `KeyboardTestPid` 的十六进制和十进制回退顺序。
@@ -279,19 +197,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn restore_keyboard_lighting_only_exact_strix_scope_ii_with_direct_mode() {
-        let keyboards = [
-            (KeyboardModel::StrixScopeIi, true),
-            (KeyboardModel::StrixScopeIiRx, true),
-            (KeyboardModel::StrixScopeIi, false),
-            (KeyboardModel::Azoth, true),
-            (KeyboardModel::StrixScopeIi, true),
-        ];
-        assert_eq!(restore_keyboard_lighting_targets(false, &keyboards), [0, 4]);
-        assert!(restore_keyboard_lighting_targets(true, &keyboards).is_empty());
-    }
-
-    #[test]
     fn parses_keyboard_test_pid_in_hex_or_decimal() {
         assert_eq!(parse_keyboard_test_pid(Some(" 0x1ACE ")), Some(0x1ace));
         assert_eq!(parse_keyboard_test_pid(Some("6863")), Some(6863));
@@ -374,19 +279,6 @@ mod tests {
     }
 
     #[test]
-    fn reports_peripheral_presence_by_type() {
-        let counts = PeripheralCounts {
-            mice: 1,
-            keyboards: 0,
-            headsets: 2,
-        };
-        assert!(counts.any_connected());
-        assert!(counts.is_connected(PeripheralType::Mouse));
-        assert!(!counts.is_connected(PeripheralType::Keyboard));
-        assert!(counts.is_connected(PeripheralType::Headset));
-    }
-
-    #[test]
     fn classifies_asus_hid_product_ids_without_opening_devices() {
         assert_eq!(
             classify_hid_product_ids(&[0x196b, 0x1965, 0x1a1a, 0x1234]),
@@ -399,34 +291,6 @@ mod tests {
         );
         // 0x1ACE 同时是键盘和鼠标 OMNI 接收器，按键盘优先计数，保持原有分类不变。
         assert_eq!(classify_hid_product_ids(&[0x1ace]).keyboards, 1);
-    }
-
-    #[test]
-    fn aura_sync_plan_keeps_source_gates_and_restore_fallback() {
-        assert_eq!(
-            aura_sync_plan(AuraSyncOptions {
-                mouse_sync: true,
-                keyboard_sync: false,
-                headset_sync: true,
-            }),
-            vec![
-                AuraSyncStep::StreamMouseColor,
-                AuraSyncStep::SyncMiceWithKeyboardAura,
-                AuraSyncStep::RestoreKeyboardLighting,
-                AuraSyncStep::SyncHeadsetsWithAura,
-            ]
-        );
-        assert_eq!(
-            aura_sync_plan(AuraSyncOptions {
-                mouse_sync: false,
-                keyboard_sync: true,
-                headset_sync: false,
-            }),
-            vec![
-                AuraSyncStep::StreamKeyboardColor,
-                AuraSyncStep::SyncKeyboardsWithAura,
-            ]
-        );
     }
 
     #[test]

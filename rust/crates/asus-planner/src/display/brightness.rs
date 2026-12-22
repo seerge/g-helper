@@ -5,25 +5,7 @@ use asus_model::ModelIdentity;
 
 use super::PowerLine;
 
-pub const BRIGHTNESS_SCOPE: &str = r"\\.\root\wmi";
-pub const BRIGHTNESS_READ_CLASS: &str = "WmiMonitorBrightness";
-pub const BRIGHTNESS_PROPERTY: &str = "CurrentBrightness";
-pub const BRIGHTNESS_WRITE_CLASS: &str = "WmiMonitorBrightnessMethods";
-pub const BRIGHTNESS_WRITE_METHOD: &str = "WmiSetBrightness";
 pub const DIMMING_DELAY_MS: u32 = 200;
-
-pub fn get_brightness(instances: &[u8]) -> i32 {
-    instances.first().copied().map_or(0, i32::from)
-}
-
-/// WmiSetBrightness receives the same arguments for every observed instance.
-pub fn set_brightness(brightness: i32) -> [i32; 2] {
-    [1, brightness]
-}
-
-pub fn adjust_brightness(instances: &[u8], delta: i32) -> [i32; 2] {
-    set_brightness(adjust(get_brightness(instances), delta))
-}
 
 fn adjust(brightness: i32, delta: i32) -> i32 {
     brightness.wrapping_add(delta).clamp(0, 100)

@@ -76,6 +76,15 @@ msgstr "Đang bật"
 msgid "BIOS and Driver Updates"
 msgstr "Cập nhật BIOS và driver"
 
+msgid "Back"
+msgstr "Nền"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Số giây để tắt đèn nền bàn phím(khi dùng pin)"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Số giây để tắt đèn bàn phím (khi cắm dây)"
+
 msgid "Balanced"
 msgstr "Cân bằng"
 
@@ -247,6 +256,12 @@ msgstr "Cài đặt bổ sung"
 msgid "Factory Defaults"
 msgstr "Đặt về mặc định"
 
+msgid "Fan"
+msgstr "Quạt"
+
+msgid "Fan Curves"
+msgstr "Chế độ Quạt"
+
 msgid "Fans + Power"
 msgstr "Quạt + Công suất"
 
@@ -359,7 +374,7 @@ msgid "Max refresh rate for lower latency"
 msgstr "Tần số quét tối đa để có độ trễ thấp"
 
 msgid "Medium"
-msgstr "Vừa phải"
+msgstr "Vừa"
 
 msgid "Memory Clock Offset"
 msgstr "Bù trừ Tốc độ RAM GPU"
@@ -388,6 +403,9 @@ msgstr "Tắt Mic"
 msgid "Never"
 msgstr "Không bao giờ"
 
+msgid "No"
+msgstr "Không"
+
 msgid "Noise Reduction"
 msgstr "Giảm ồn"
 
@@ -408,6 +426,9 @@ msgstr "Khi dùng pin"
 
 msgid "One time charge to 100%"
 msgstr "Sạc 1 lần đến 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Mở cửa sổ GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Độ sáng màn hình tối ưu"
@@ -462,6 +483,9 @@ msgstr "Phản ứng"
 
 msgid "Read Limits"
 msgstr "Đọc giới hạn"
+
+msgid "Rear Light"
+msgstr "Đèn mặt sau"
 
 msgid "Reset"
 msgstr "Đặt lại"
@@ -583,6 +607,9 @@ msgstr "Tắt âm lượng"
 msgid "Volume Up"
 msgstr "Tăng âm lượng"
 
+msgid "Yes"
+msgstr "Có"
+
 msgid "dGPU exclusive"
 msgstr "Chỉ dùng GPU rời"
 
@@ -592,22 +619,14 @@ msgstr "GPU tích hợp + GPU rời"
 msgid "iGPU only"
 msgstr "Chỉ dùng GPU tích hợp"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Nguồn"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Vừa phải"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Tắt"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Chế độ Hiệu suất"
-
-msgctxt "light"
-msgid "Ambient"
-msgstr "Âm thanh ngoài"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Tuỳ chỉnh"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Cân bằng"

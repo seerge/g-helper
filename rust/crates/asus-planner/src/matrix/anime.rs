@@ -170,7 +170,8 @@ impl Frame {
         }
     }
 
-    pub fn pixels(&self) -> &[u8] {
+    #[cfg(test)]
+    pub(super) fn pixels(&self) -> &[u8] {
         &self.pixels
     }
 
@@ -402,11 +403,9 @@ impl Frames {
         Some(frame)
     }
 
-    pub fn len(&self) -> usize {
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
         self.frames.len()
-    }
-    pub fn is_empty(&self) -> bool {
-        self.frames.is_empty()
     }
     pub fn index(&self) -> usize {
         self.index

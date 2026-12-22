@@ -70,6 +70,9 @@ msgstr "Aktiv"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS und Treiber Updates"
 
+msgid "Back"
+msgstr "Hintergrund"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Beleuchtungs-Timeout Netz / Akku"
 
@@ -238,6 +241,12 @@ msgstr "Extra-Einstellungen"
 msgid "Factory Defaults"
 msgstr "Werkseinstellungen"
 
+msgid "Fan"
+msgstr "Lüfter"
+
+msgid "Fan Curves"
+msgstr "Lüfterkurven"
+
 msgid "Fans + Power"
 msgstr "Lüfter + Leistung"
 
@@ -376,6 +385,9 @@ msgstr "Niemals"
 msgid "New updates"
 msgstr "Neue Updates:"
 
+msgid "No"
+msgstr "Nein"
+
 msgid "No new updates"
 msgstr "Keine Updates"
 
@@ -397,6 +409,9 @@ msgstr "Im Akkubetrieb"
 msgid "One time charge to 100%"
 msgstr "Einmalig auf 100% aufladen"
 
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust Fenster öffnen"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimale Bildschirmhelligkeit"
 
@@ -405,6 +420,9 @@ msgstr "Optimiert"
 
 msgid "Other"
 msgstr "Sonstiges"
+
+msgid "Overlay only in games"
+msgstr "Overlay nur in Spielen"
 
 msgid "Performance"
 msgstr "Leistung"
@@ -459,6 +477,9 @@ msgstr "Reagierend"
 
 msgid "Read Limits"
 msgstr "Limits lesen"
+
+msgid "Rear Light"
+msgstr "Rückbeleuchtung"
 
 msgid "Reset"
 msgstr "Zurücksetzen"
@@ -586,6 +607,9 @@ msgstr "Ultimativ"
 msgid "Underglow"
 msgstr "Front"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Die Spannungsabsenkung (Undervolting) ist experimentell und birgt Risiken. Wenn die Spannung zu weit abgesenkt wird, wird der Computer instabil und kann abstürzen, was zu Datenverlust führen kann. Es empfiehlt sich mit kleinen Werten anzufangen und ausgiebig zu testen, um den idealen Wert zu finden."
+
 msgid "Update Available"
 msgstr "Update verfügbar"
 
@@ -625,28 +649,23 @@ msgstr "Stummschalten"
 msgid "Volume Up"
 msgstr "Lautstärke erhöhen"
 
+msgid "Yes"
+msgstr "Ja"
+
 msgid "dGPU exclusive"
 msgstr "Nur dGPU"
 
 msgid "iGPU only"
 msgstr "Nur iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Energie"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Mittel"
 
-msgctxt "key"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Aus"
+
+msgctxt "Performance"
 msgid "Mode"
 msgstr "Leistungsmodus"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Benutzerdefiniert"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Ausbalanciert"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Leistung"

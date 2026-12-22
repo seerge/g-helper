@@ -49,34 +49,10 @@ fn timeout_i32(timeout_ms: u32) -> Result<i32, HidProviderError> {
     i32::try_from(timeout_ms).map_err(|_| HidProviderError::InvalidTimeout(timeout_ms))
 }
 
-fn path_matches(path: &str, part: &str) -> bool {
-    path.contains(part)
-}
-
 /// HidSharp reports device paths in lower case and the source matches parts
 /// such as `mi_02&col01` case-sensitively; hidapi keeps the registry's case.
 fn device_path(path: &std::ffi::CStr) -> String {
     path.to_string_lossy().to_lowercase()
-}
-
-fn find_path_device(
-    api: &HidApi,
-    vendor_id: u16,
-    product_id: u16,
-    path_part: &str,
-) -> Result<hidapi::DeviceInfo, HidProviderError> {
-    api.device_list()
-        .find(|device| {
-            device.vendor_id() == vendor_id
-                && device.product_id() == product_id
-                && path_matches(&device_path(device.path()), path_part)
-        })
-        .cloned()
-        .ok_or_else(|| HidProviderError::DeviceNotFound {
-            vendor_id,
-            product_id,
-            detail: format!(" whose path contains {path_part:?}"),
-        })
 }
 
 /// Enumerate HID metadata without opening a device or sending a report.
@@ -222,25 +198,6 @@ pub struct WindowsHidProvider {
 }
 
 impl WindowsHidProvider {
-    /// Open the first device whose path contains `path_part`, preserving the
-    /// source's case-sensitive `String.Contains` selection.
-    pub fn open_by_path(
-        vendor_id: u16,
-        product_id: u16,
-        path_part: &str,
-        timeout_ms: u32,
-    ) -> Result<Self, HidProviderError> {
-        let api = listed_devices()?;
-        let info = find_path_device(&api, vendor_id, product_id, path_part)?;
-        let device = info.open_device(&api).map_err(map_hid_error)?;
-        Ok(Self {
-            device,
-            read_timeout_ms: timeout_ms,
-            write_timeout_ms: timeout_ms,
-            feature_length: max_feature_report_length(&device_path(info.path())).unwrap_or(0),
-        })
-    }
-
     /// Open the interface with exactly this path, without listing devices.
     pub fn open_path(path: &str, timeout_ms: u32) -> Result<Self, HidProviderError> {
         let api = hid_api()?;
@@ -326,12 +283,6 @@ impl WindowsHidProvider {
             .get_feature_report(&mut data)
             .map_err(map_hid_error)?;
         Ok(data)
-    }
-
-    pub fn read(&self, buffer: &mut [u8]) -> Result<usize, HidProviderError> {
-        self.device
-            .read_timeout(buffer, timeout_i32(self.read_timeout_ms)?)
-            .map_err(map_hid_error)
     }
 
     /// Read one input report laid out as HidSharp returns it: byte 0 is the

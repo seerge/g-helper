@@ -8,7 +8,6 @@ use crate::{journal, services};
 use asus_acpi::write::ReadEvidence;
 use asus_acpi::write::WriteAuthority;
 use asus_acpi::{DeviceId, gpu_eco_device};
-use asus_planner::gpu::capture_nv_boot;
 use asus_planner::orchestration::system_helpers::{DisplayDevice, gpu_error, split_device_id_list};
 use std::os::windows::process::CommandExt;
 use std::sync::atomic::Ordering;
@@ -168,13 +167,16 @@ impl Control {
         Duration::from_millis(delay.max(0) as u64)
     }
 
+    /// `IsNVidiaGPU`；`eco` 为固件有没有节能模式。
+    pub fn is_nvidia(&self, eco: bool) -> bool {
+        let all_amd = self.firmware().is_some_and(|found| found.cpu_power);
+        asus_acpi::is_nvidia_gpu(all_amd, eco, self.model.is_ally())
+    }
+
     /// `CaptureNvBootState`：开机时独显关着，第一次打开后要重启 NVIDIA 的容器服务。
     pub fn capture_nvidia_boot(&self) {
         let eco = self.read_scalar(self.eco_device()).unwrap_or(-1);
-        // `IsNVidiaGPU`。
-        let all_amd = self.firmware().is_some_and(|found| found.cpu_power);
-        let nvidia = !all_amd && eco >= 0 && !self.model.is_ally();
-        let pending = capture_nv_boot(nvidia, eco);
+        let pending = eco == 1 && self.is_nvidia(true);
         self.nvidia_pending.store(pending, Ordering::Release);
     }
 
@@ -184,6 +186,7 @@ impl Control {
         if !self.administrator || !(always || pending) {
             return;
         }
+        self.nvidia_restarting.store(true, Ordering::Release);
         std::thread::sleep(self.nvidia_delay());
         let result = if always {
             services::set_nvidia(true)
@@ -193,6 +196,7 @@ impl Control {
         if let Err(error) = result {
             journal::write(&format!("NVIDIA services: {error}"));
         }
+        self.nvidia_restarting.store(false, Ordering::Release);
         self.nvidia_pending.store(false, Ordering::Release);
     }
 
@@ -208,10 +212,11 @@ impl Control {
 
     /// `InitGPUMode`：固件说独显已关，显卡却还在。
     pub fn fix_eco_half_state(&self) {
-        if self.model.is_eco_boot_fix()
-            && self.gpu_found()
-            && self.read_scalar(self.eco_device()) == Some(1)
-        {
+        if !self.model.is_eco_boot_fix() {
+            return;
+        }
+        self.wait_for_gpu();
+        if self.gpu_found() && self.read_scalar(self.eco_device()) == Some(1) {
             self.hold_gpu();
             self.repeat_eco(1);
             self.free_gpu();
@@ -220,15 +225,17 @@ impl Control {
 
     /// `CheckStandardHalfState`：固件说独显已开，却找不到显卡。
     pub fn fix_standard_half_state(&self) {
+        if !self.model.is_standard_force_fix() || self.option("standard_force_fix") == Some(0) {
+            return;
+        }
+        self.wait_for_gpu();
         let eco = self.read_scalar(self.eco_device());
         if self.gpu_found() || eco != Some(0) || self.gpu_direct() {
             return;
         }
-        if self.model.is_standard_force_fix() && self.option("standard_force_fix") != Some(0) {
-            self.repeat_eco(0);
-            std::thread::sleep(self.nvidia_delay());
-            self.search_gpu(&[]);
-        }
+        self.repeat_eco(0);
+        std::thread::sleep(self.nvidia_delay());
+        self.search_gpu(&[]);
     }
 
     /// `StandardModeFix`：有些机型关着独显关机后，下次开机会出问题。

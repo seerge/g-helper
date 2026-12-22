@@ -6,7 +6,7 @@
 
 use crate::app::OPTIMIZATION;
 use crate::control::Control;
-use crate::keyboard_light::set_feature;
+use crate::keyboard_light::{accepted, set_feature};
 use crate::{journal, keys, services, visual};
 use asus_acpi::write::Button;
 use asus_acpi::{DeviceId, WindowsWmi};
@@ -78,7 +78,7 @@ impl Control {
         if services::process_running(OPTIMIZATION) {
             return Ok(());
         }
-        set_feature(INPUT_ID, MESSAGE)
+        accepted([set_feature(INPUT_ID, MESSAGE)])
     }
 
     /// `InputDispatcher.Init`：启动、唤醒、换电源和开关 ASUS 服务之后。
@@ -114,11 +114,11 @@ impl Control {
         }
         // 与源码一样，读不到时当作没有静音；写不进去也接着设置喇叭的灯。
         let muted = keys::microphone_muted().unwrap_or(false);
-        if let Err(error) = self.show_microphone(muted) {
+        if let Err(error) = self.show_microphone(self.has(DeviceId::MIC_MUTE_LED), muted) {
             journal::write(&format!("microphone light: {error}"));
         }
         // 每次都重新订阅：默认的喇叭可能换过。
-        if self.has_sound_light()
+        if self.has(DeviceId::SOUND_MUTE_LED)
             && let Some(control) = self.shared()
         {
             keys::watch_mute(move |muted| {
@@ -129,12 +129,9 @@ impl Control {
         }
     }
 
-    /// 静音事件：等 Windows 改完再读。任何机型都写，但固件要有这盏灯。
+    /// 静音事件：等 Windows 改完再读。有这个按键的机型才会发来，源码收到就写。
     pub fn sound_event(&self) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(500));
-        if !self.has_sound_light() {
-            return Ok(());
-        }
         self.show_sound(keys::speaker_muted().unwrap_or(false))
     }
 
@@ -153,7 +150,7 @@ impl Control {
         self.gate()?;
         let (value, message) = fn_lock_value(enabled, self.model.is_inverted_fn_lock());
         let firmware = self.press_button(Button::FnLock(value));
-        set_feature(INPUT_ID, &message).or(firmware)
+        accepted([set_feature(INPUT_ID, &message), Some(firmware)])
     }
 
     pub fn airplane(&self) -> Result<(), String> {
@@ -189,29 +186,25 @@ impl Control {
         }
     }
 
-    /// `MicMuteLED`：麦克风静音键上的灯。
-    pub fn show_microphone(&self, muted: bool) -> Result<(), String> {
-        let (vivo, duo) = (self.model.is_vivo_zenbook(), self.model.is_duo());
-        if !vivo && !duo {
-            return Ok(());
-        }
+    /// `MicmuteLed` 和 `MicMuteLED`：麦克风静音键上的灯。`firmware` 时写固件的，
+    /// 双屏机型另外写键盘的；与源码一样，一个没有收下也写另一个。
+    pub fn show_microphone(&self, firmware: bool, muted: bool) -> Result<(), String> {
         self.gate()?;
-        if vivo && self.has(DeviceId::MIC_MUTE_LED) {
-            self.press_button(Button::MicMuteLed(muted))?;
+        let light = if firmware {
+            self.press_button(Button::MicMuteLed(muted))
+        } else {
+            Ok(())
+        };
+        if self.model.is_duo() {
+            let message = [INPUT_ID, 0xd0, 0x7c, u8::from(muted)];
+            accepted([set_feature(INPUT_ID, &message)])?;
         }
-        if duo {
-            set_feature(INPUT_ID, &[INPUT_ID, 0xd0, 0x7c, u8::from(muted)])?;
-        }
-        Ok(())
+        light
     }
 
     pub fn show_sound(&self, muted: bool) -> Result<(), String> {
         self.gate()?;
         self.press_button(Button::SoundMuteLed(muted))
-    }
-
-    fn has_sound_light(&self) -> bool {
-        self.has(DeviceId::SOUND_MUTE_LED)
     }
 
     /// `GetTentState`：没有这项功能时为 None。

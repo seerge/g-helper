@@ -77,7 +77,7 @@ msgid "Animations"
 msgstr "動畫"
 
 msgid "Anime Matrix"
-msgstr "AniMeMatrix™"
+msgstr "AniMe Matrix"
 
 msgid "Applied"
 msgstr "已套用"
@@ -121,23 +121,26 @@ msgstr "自動化與按鍵"
 msgid "Awake"
 msgstr "喚醒時"
 
-msgid "BIOS Fan Curves"
-msgstr "BIOS 風扇曲線"
-
 msgid "BIOS and Driver Updates"
 msgstr "BIOS 與驅動程式更新"
 
-msgid "Background"
+msgid "Back"
 msgstr "背景"
 
-msgid "Backlight timeout on battery"
+msgid "Backlight Down"
+msgstr "調暗背光"
+
+msgid "Backlight Timeout when on battery"
 msgstr "使用電池時的背光逾時"
+
+msgid "Backlight Timeout when plugged"
+msgstr "接上電源時的背光逾時"
+
+msgid "Backlight Up"
+msgstr "調亮背光"
 
 msgid "Backlight timeout plugged / on battery"
 msgstr "鍵盤背光關閉時間：插電 / 使用電池"
-
-msgid "Backlight timeout when plugged in"
-msgstr "接上電源時的背光逾時"
 
 msgid "Balanced"
 msgstr "效能"
@@ -223,8 +226,11 @@ msgstr "螢幕亮度提高"
 msgid "Button Response"
 msgstr "按鍵回應"
 
+msgid "Buzzer"
+msgstr "蜂鳴器"
+
 msgid "CPU Boost"
-msgstr "CPU 加速"
+msgstr "CPU 睿頻"
 
 msgid "CPU Cores Configuration"
 msgstr "CPU 核心配置"
@@ -232,14 +238,11 @@ msgstr "CPU 核心配置"
 msgid "CPU Fan Profile"
 msgstr "CPU 風扇設定檔"
 
-msgid "CPU Temperature Limit"
+msgid "CPU Temp Limit"
 msgstr "CPU 溫度上限"
 
-msgid "CPU Undervolt"
-msgstr "CPU 降壓"
-
-msgid "CPU boost"
-msgstr "CPU 睿頻"
+msgid "CPU Temperature Limit"
+msgstr "CPU 溫度上限"
 
 msgid "CPU power limit"
 msgstr "CPU 功耗上限"
@@ -249,9 +252,6 @@ msgstr "CPU 溫度與降壓"
 
 msgid "CPU temperature limit"
 msgstr "CPU 溫度上限"
-
-msgid "CPU undervolting and the temperature limit need the PawnIO kernel driver."
-msgstr "CPU 降壓和溫度上限需要 PawnIO 核心驅動。"
 
 msgid "CPU: {0}  Fan: {1}"
 msgstr "CPU：{0}  風扇：{1}"
@@ -270,6 +270,9 @@ msgstr "取消"
 
 msgid "Charge"
 msgstr "充電"
+
+msgid "Chart"
+msgstr "圖表"
 
 msgid "Check failed"
 msgstr "查詢失敗"
@@ -294,9 +297,6 @@ msgstr "變更時脈需要以系統管理員身分執行本程式。"
 
 msgid "Clockwise"
 msgstr "順時針"
-
-msgid "Close"
-msgstr "關閉"
 
 msgid "Close programs that keep the NVIDIA GPU on"
 msgstr "關閉佔用 NVIDIA 顯示卡的程式"
@@ -346,8 +346,8 @@ msgstr "核心時脈偏移量(Offset)"
 msgid "Counterclockwise"
 msgstr "逆時針"
 
-msgid "Cross Loading"
-msgstr "交叉負載"
+msgid "Cross Loading Processor Power"
+msgstr "交叉負載處理器功耗"
 
 msgid "Curve in use"
 msgstr "曲線已套用"
@@ -357,6 +357,9 @@ msgstr "自定義設置"
 
 msgid "Custom modes"
 msgstr "自訂模式"
+
+msgid "Date Format"
+msgstr "日期格式"
 
 msgid "Deceleration"
 msgstr "滑鼠減速"
@@ -418,9 +421,6 @@ msgstr "下載色彩設定檔"
 msgid "Download: {0}"
 msgstr "可下載：{0}"
 
-msgid "Drag to move, click to switch mode, scroll to resize, middle-click to reset the size"
-msgstr "拖曳移動，點擊切換模式，滾輪調整大小，按滾輪鍵還原大小"
-
 msgid "Drivers and Software"
 msgstr "驅動程式與軟體"
 
@@ -454,6 +454,9 @@ msgstr "自動切換獨立顯卡以及整合式顯卡 (MS-Hybrid)"
 msgid "Energy Settings"
 msgstr "電源設定"
 
+msgid "Enhanced Vibration"
+msgstr "強化震動"
+
 msgid "Equalizer"
 msgstr "等化器"
 
@@ -469,20 +472,26 @@ msgstr "更多"
 msgid "Extra Settings"
 msgstr "更多設定"
 
+msgid "Extreme Low Motion Blur"
+msgstr "極低動態模糊"
+
 msgid "Eyecare"
 msgstr "護眼"
 
 msgid "Factory Defaults"
 msgstr "恢復原廠設定"
 
+msgid "Fan"
+msgstr "風扇"
+
+msgid "Fan Curves"
+msgstr "風扇曲線"
+
 msgid "Fan curve"
 msgstr "風扇曲線"
 
 msgid "Fan hysteresis"
 msgstr "風扇遲滯"
-
-msgid "Fan speed"
-msgstr "風扇轉速"
 
 msgid "Fans + Power"
 msgstr "自定義"
@@ -511,6 +520,9 @@ msgstr "不閃屏調光(Flicker-free Dimming)"
 msgid "Flow"
 msgstr "流動"
 
+msgid "Flux"
+msgstr "流動"
+
 msgid "Font"
 msgstr "字型"
 
@@ -532,14 +544,17 @@ msgstr "顯卡設定"
 msgid "GPU clocks"
 msgstr "GPU 時脈"
 
-msgid "GPU to CPU"
-msgstr "GPU 轉給 CPU"
+msgid "GPU to CPU Dynamic Boost"
+msgstr "GPU 轉給 CPU 的動態加速"
 
 msgid "GPU: {0}  Fan: {1}"
 msgstr "GPU：{0}  風扇：{1}"
 
 msgid "Game Over"
 msgstr "遊戲結束"
+
+msgid "HDR Color Control"
+msgstr "HDR 色彩控制"
 
 msgid "Hazard"
 msgstr "命運"
@@ -580,6 +595,9 @@ msgstr "安裝 PawnIO 驅動（pawnio.eu）"
 msgid "Installed: {0}"
 msgstr "已安裝：{0}"
 
+msgid "Interfacing"
+msgstr "介面"
+
 msgid "Interval"
 msgstr "間隔"
 
@@ -610,6 +628,9 @@ msgstr "Keystone 音效"
 msgid "LED Status Indicators"
 msgstr "LED狀態指示器"
 
+msgid "Labels"
+msgstr "標籤"
+
 msgid "Laptop Backlight"
 msgstr "背光"
 
@@ -624,6 +645,9 @@ msgstr "左搖桿死區"
 
 msgid "Left Trigger Deadzones"
 msgstr "左扳機(LT)死區"
+
+msgid "Legend"
+msgstr "圖例"
 
 msgid "Lid"
 msgstr "螢幕背蓋"
@@ -646,11 +670,17 @@ msgstr "燈效模式"
 msgid "Limit"
 msgstr "上限"
 
+msgid "Load"
+msgstr "負載"
+
 msgid "Loading"
 msgstr "載入中"
 
 msgid "Lock Screen"
 msgstr "鎖定螢幕"
+
+msgid "Logo"
+msgstr "標誌"
 
 msgid "Low"
 msgstr "低"
@@ -669,9 +699,6 @@ msgstr "更高的更新率和更低延遲"
 
 msgid "Maximum"
 msgstr "上限"
-
-msgid "Measure top speed"
-msgstr "測量最高轉速"
 
 msgid "Medium"
 msgstr "中"
@@ -724,9 +751,6 @@ msgstr "隨音樂變化"
 msgid "Mute Mic"
 msgstr "麥克風開關"
 
-msgid "Names"
-msgstr "名稱"
-
 msgid "Needs administrator"
 msgstr "需要系統管理員"
 
@@ -769,6 +793,9 @@ msgstr "不感興趣"
 msgid "Now {0}, {1}"
 msgstr "目前 {0}，{1}"
 
+msgid "OK"
+msgstr "確定"
+
 msgid "Off"
 msgstr "關閉"
 
@@ -787,26 +814,17 @@ msgstr "接電源時才開啟"
 msgid "One Zone"
 msgstr "單區"
 
-msgid "One line"
-msgstr "單行"
-
 msgid "One time charge to 100%"
 msgstr "僅本次將電力充滿"
-
-msgid "Only in games"
-msgstr "只在遊戲中顯示"
 
 msgid "Only with an external screen and the charger connected"
 msgstr "只在接上外接螢幕和充電器時有效"
 
-msgid "Opacity"
-msgstr "不透明度"
-
 msgid "Open"
 msgstr "開啟視窗"
 
-msgid "Open app window"
-msgstr "開啟程式視窗"
+msgid "Open GHelper_Rust window"
+msgstr "開啟GHelper_Rust視窗"
 
 msgid "Open log"
 msgstr "開啟日誌"
@@ -825,6 +843,9 @@ msgstr "OD"
 
 msgid "Overlay"
 msgstr "效能監控"
+
+msgid "Overlay only in games"
+msgstr "只在遊戲中顯示"
 
 msgid "Performance"
 msgstr "性能設定"
@@ -859,9 +880,6 @@ msgstr "電源"
 msgid "Power Limits"
 msgstr "功率限制"
 
-msgid "Power chart"
-msgstr "功耗圖"
-
 msgid "Preset"
 msgstr "預設組合"
 
@@ -892,6 +910,9 @@ msgstr "競速"
 msgid "Rainbow"
 msgstr "彩虹"
 
+msgid "Ramp"
+msgstr "斜坡"
+
 msgid "Random"
 msgstr "隨機"
 
@@ -913,7 +934,7 @@ msgstr "由韌體讀取"
 msgid "Readings over your game"
 msgstr "在遊戲上顯示讀數"
 
-msgid "Rear light"
+msgid "Rear Light"
 msgstr "背面燈光"
 
 msgid "Refresh"
@@ -934,9 +955,6 @@ msgstr "重設"
 msgid "Resolution"
 msgstr "解析度"
 
-msgid "Restart"
-msgstr "重新啟動"
-
 msgid "Right Stick Deadzones"
 msgstr "右搖桿死區"
 
@@ -954,6 +972,9 @@ msgstr "開啟獨顯輸出獲得最佳幀數"
 
 msgid "Run on Startup"
 msgstr "開機時自動執行"
+
+msgid "Running Text"
+msgstr "跑馬燈文字"
 
 msgid "Saved, not applied"
 msgstr "已儲存，未套用"
@@ -997,12 +1018,6 @@ msgstr "使用電池時設定為 {0}Hz，並在插上電源時恢復"
 msgid "Settings"
 msgstr "設定"
 
-msgid "Show or hide"
-msgstr "顯示或隱藏"
-
-msgid "Show the overlay"
-msgstr "顯示浮層"
-
 msgid "Shown in this preset"
 msgstr "這個組合顯示的項目"
 
@@ -1014,6 +1029,9 @@ msgstr "側音"
 
 msgid "Silent"
 msgstr "靜音"
+
+msgid "Size"
+msgstr "大小"
 
 msgid "Slash"
 msgstr "切割"
@@ -1096,11 +1114,20 @@ msgstr "與滑鼠同步"
 msgid "System Default"
 msgstr "系統預設"
 
+msgid "Temp Limit"
+msgstr "溫度上限"
+
 msgid "Temperature Target"
 msgstr "溫度目標"
 
+msgid "Temperatures"
+msgstr "溫度"
+
 msgid "Test Layout"
 msgstr "測試佈局"
+
+msgid "Text"
+msgstr "文字"
 
 msgid "Thank You"
 msgstr "謝謝"
@@ -1110,6 +1137,9 @@ msgstr "以系統管理員身分執行本程式才能顯示幀率。"
 
 msgid "They are closed at once, without saving"
 msgstr "會立刻關閉，不存檔"
+
+msgid "Time Format"
+msgstr "時間格式"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "使用電池時進入休眠的時間"
@@ -1126,6 +1156,9 @@ msgstr "切換 mini-LED (若有支援)"
 msgid "Toggle Screen"
 msgstr "切換螢幕"
 
+msgid "Toggle Touchpad"
+msgstr "開關觸控板"
+
 msgid "Toggle Touchscreen"
 msgstr "切換螢幕觸控"
 
@@ -1134,6 +1167,9 @@ msgstr "切換浮層"
 
 msgid "Transmission"
 msgstr "傳遞"
+
+msgid "Transparency"
+msgstr "透明度"
 
 msgid "Tray icon by performance mode"
 msgstr "匣圖示隨性能模式變色"
@@ -1162,8 +1198,11 @@ msgstr "底光"
 msgid "Undervolt"
 msgstr "降壓"
 
-msgid "Undervolting is experimental. Too much can freeze or restart the laptop. A restart clears it."
-msgstr "降壓屬於實驗功能。降得太多可能讓筆電當機或重新啟動。重新開機會清除降壓。"
+msgid "Undervolting"
+msgstr "降壓"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "降壓是一項實驗性且有風險的功能，若設定的值過低，可能造成系統不穩定甚至無預警關機，建議可先嘗試較小的降壓數值，並點擊\"套用\"來測試適合你的使用狀況"
 
 msgid "Undo"
 msgstr "撤銷"
@@ -1207,6 +1246,9 @@ msgstr "HDR開啟時不支援色域模式"
 msgid "Visual Modes are not available when laptop screen is off"
 msgstr "筆電螢幕闔上時不支援色域模式"
 
+msgid "Visualizer Mode"
+msgstr "視覺化模式"
+
 msgid "Voice Prompt Language"
 msgstr "語音提示語言"
 
@@ -1237,14 +1279,8 @@ msgstr "Windows 與韌體"
 msgid "Windows power mode"
 msgstr "Windows 電源模式"
 
-msgid "Write and confirm"
-msgstr "寫入並確認"
-
 msgid "Writes are locked"
 msgstr "已鎖定寫入"
-
-msgid "Writing and confirming, {0} s"
-msgstr "正在寫入並確認，{0} 秒"
 
 msgid "XG Mobile light"
 msgstr "XG Mobile 燈光"
@@ -1267,23 +1303,61 @@ msgstr "獨立顯卡"
 msgid "iGPU + dGPU"
 msgstr "內顯 + 獨顯"
 
-msgid "iGPU Undervolt"
-msgstr "內顯降壓"
-
 msgid "iGPU only"
 msgstr "僅限內顯"
-
-msgid "off"
-msgstr "關"
-
-msgid "on"
-msgstr "開"
 
 msgid "{0} to {1}"
 msgstr "{0} 改為 {1}"
 
 msgid "{0}Hz refresh rate to save battery"
 msgstr "維持{0}Hz以節省電量"
+
+msgid "•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size"
+msgstr "•  Ctrl + Shift + Alt + O - 開關浮層\n•  Ctrl + Shift + Alt + 滑鼠拖曳 - 移動浮層\n•  Ctrl + Shift + Alt + 滑鼠點擊 - 切換模式\n•  Ctrl + Shift + Alt + 滾輪 - 調整浮層大小\n•  Ctrl + Shift + Alt + 按下滾輪 - 還原大小"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "中"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "關閉"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "完整"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "詳細"
+
+msgctxt "Overlay"
+msgid "Inline"
+msgstr "單行"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "精簡"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "性能模式"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "啟動"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "恆亮"
+
+msgctxt "clocks"
+msgid "Clocks"
+msgstr "時脈"
+
+msgctxt "clocks"
+msgid "Memory"
+msgstr "顯示記憶體"
 
 msgctxt "extras"
 msgid "Boost"
@@ -1302,6 +1376,10 @@ msgid "Down"
 msgstr "降速"
 
 msgctxt "extras"
+msgid "GPU to CPU"
+msgstr "GPU 轉給 CPU"
+
+msgctxt "extras"
 msgid "Power"
 msgstr "功耗"
 
@@ -1312,10 +1390,6 @@ msgstr "溫度目標"
 msgctxt "extras"
 msgid "Up"
 msgstr "升速"
-
-msgctxt "key"
-msgid "Mode"
-msgstr "性能模式"
 
 msgctxt "light"
 msgid "Ambient"
@@ -1371,8 +1445,8 @@ msgstr "燈區測試"
 
 msgctxt "power mode"
 msgid "Balanced"
-msgstr "效能"
+msgstr "平衡"
 
 msgctxt "power mode"
 msgid "Performance"
-msgstr "性能設定"
+msgstr "最佳效能"

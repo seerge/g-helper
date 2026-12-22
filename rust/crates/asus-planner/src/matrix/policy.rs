@@ -1,7 +1,7 @@
 //! `app/AnimeMatrix/AniMatrixControl.cs` 的模式、定时和音频策略。
 //! 时间、电源、HID 回复、解码像素和音频频带由调用方传入。
 
-use super::{HidInterface, anime, float_byte, slash};
+use super::{anime, float_byte, slash};
 
 pub const PICTURE: i32 = 2;
 pub const CLOCK: i32 = 3;
@@ -13,20 +13,6 @@ pub const BATTERY_INTERVAL_MS: u32 = 180_000;
 pub enum Device {
     Matrix(anime::Layout),
     Slash(slash::Slash),
-}
-
-pub fn select_device(
-    model: &str,
-    forced: Option<&str>,
-    hid: &[HidInterface<'_>],
-) -> Option<Device> {
-    if let Some(length) = slash::model_length(model) {
-        slash::detect(hid).map(|interface| Device::Slash(slash::Slash { interface, length }))
-    } else if anime::model_supported(model) {
-        Some(Device::Matrix(anime::Layout::detect(model, forced)))
-    } else {
-        None
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -148,10 +134,6 @@ pub fn matrix_tick(mode: i32) -> MatrixTick {
         CLOCK => MatrixTick::Clock,
         _ => MatrixTick::None,
     }
-}
-
-pub fn text_timer_ms(scrolling_frames_created: bool) -> Option<u32> {
-    scrolling_frames_created.then_some(100)
 }
 
 pub fn picture_frame_delay(speed: Option<i32>, delay_property: Option<&[u8]>) -> Option<i32> {
@@ -473,15 +455,6 @@ pub fn clock_time_format(format: Option<&str>, second: u8, default_font: bool) -
 
 pub const DEFAULT_TIME_FORMAT: &str = "HH:mm";
 pub const DEFAULT_DATE_FORMAT: &str = "yy.MM.dd";
-
-/// 返回首次格式化的结果，或要求调用方用默认格式重试。
-pub fn clock_format_result(result: Option<&str>, time: bool) -> Result<&str, &'static str> {
-    result.ok_or(if time {
-        DEFAULT_TIME_FORMAT
-    } else {
-        DEFAULT_DATE_FORMAT
-    })
-}
 
 pub fn clock_date_format(format: Option<&str>) -> &str {
     format.unwrap_or(DEFAULT_DATE_FORMAT)

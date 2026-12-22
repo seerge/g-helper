@@ -63,7 +63,7 @@ pub enum ReadStage {
 }
 
 pub const RESPONSE_ATTEMPTS: u8 = 3;
-pub const USB_TIMEOUT_MS: u16 = 300;
+
 pub const POLLING_HZ: [u32; 8] = [125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 /// 移植 WriteForResponseImpl 的判定顺序。进入补读后只匹配报文头。
@@ -129,10 +129,6 @@ pub fn response_exchange_step(
 
 pub fn event_requests_profile_read(buffer: &[u8], count: usize) -> bool {
     count >= 3 && buffer.get(1..3).is_some_and(|h| h[0] == 0x12 && h[1] != 1)
-}
-
-pub fn profile_change_notified(before: (i32, i32), after: (i32, i32)) -> bool {
-    before != after
 }
 
 fn field(packet: &[u8], header: &[u8], offset: usize, fallback: u8) -> Option<u8> {
@@ -586,12 +582,5 @@ impl Mouse {
             polling: *packet.get(6)?,
             dpi: (i32::from(encoded) + 1) * self.model.dpi_increment(),
         })
-    }
-}
-
-pub fn debounce_milliseconds(value: u8) -> u8 {
-    match value {
-        1..=7 => value * 4 + 4,
-        _ => 0,
     }
 }

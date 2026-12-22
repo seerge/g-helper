@@ -6,7 +6,7 @@
 
 use crate::snapshot::wide;
 use crate::{t, tuning};
-use asus_planner::silicon::pawn::{ConnectResult, ExecuteRequest, LOAD_CONTROL_CODE, load_payload};
+use asus_planner::silicon::pawn::{ConnectError, ExecuteRequest, LOAD_CONTROL_CODE, load_payload};
 use asus_planner::silicon::smu::{
     CommandPlan, CpuFamily, MailboxLayout, PmTableStep, PollBackoff, PollDecision, PowerLimits,
     SmuCommand, SmuStatus, cpu_family, decode_identity, decode_power_limits, identity_requests,
@@ -36,7 +36,7 @@ pub struct Smu {
     _turn: MutexGuard<'static, ()>,
 }
 
-pub(crate) fn connect() -> Result<HANDLE, ConnectResult> {
+pub(crate) fn connect() -> Result<HANDLE, ConnectError> {
     let path = wide(r"\\?\GLOBALROOT\Device\PawnIO");
     let device = unsafe {
         CreateFileW(
@@ -50,7 +50,7 @@ pub(crate) fn connect() -> Result<HANDLE, ConnectResult> {
         )
     };
     if device.is_null() || device == INVALID_HANDLE_VALUE {
-        return Err(ConnectResult::from_open_failure(unsafe { GetLastError() }));
+        return Err(ConnectError::from_open_failure(unsafe { GetLastError() }));
     }
     Ok(device)
 }
@@ -119,9 +119,9 @@ impl Smu {
     pub fn open() -> Result<Self, String> {
         let turn = MAILBOX.lock().unwrap_or_else(PoisonError::into_inner);
         let device = connect().map_err(|result| match result {
-            ConnectResult::NotInstalled => not_installed(),
-            ConnectResult::AccessDenied => needs_administrator(),
-            ConnectResult::Ok | ConnectResult::OtherError => no_answer(),
+            ConnectError::NotInstalled => not_installed(),
+            ConnectError::AccessDenied => needs_administrator(),
+            ConnectError::OtherError => no_answer(),
         })?;
         let mut smu = Self {
             device,

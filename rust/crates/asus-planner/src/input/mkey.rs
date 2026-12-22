@@ -73,13 +73,6 @@ pub fn probe_defaults(response: &[u8]) -> Option<&[u8]> {
     response.get(5..5 + usize::from(response[4]))
 }
 
-pub fn first_probe_defaults<'a>(responses: &'a [&[u8]]) -> Option<&'a [u8]> {
-    responses
-        .iter()
-        .take(PROBE_TRIES)
-        .find_map(|response| probe_defaults(response))
-}
-
 pub fn slots(count: u8) -> Vec<(Slot, u8)> {
     let mut result: Vec<_> = [Slot::M1, Slot::M2, Slot::M3]
         .into_iter()
@@ -109,12 +102,6 @@ pub fn reset(defaults: &[u8]) -> Vec<[u8; 6]> {
         .into_iter()
         .map(|(_, key)| set_opcode(key, defaults[usize::from(key)]))
         .collect()
-}
-
-/// `MKeyControl.Reset`：`Skip` 或不支持时不发送；否则逐槽写回默认操作码，
-/// 调用方随后清空已记录的绑定（`bindings.Clear()`）。
-pub fn reset_reports(skip: bool, supported: bool, defaults: &[u8]) -> Option<Vec<[u8; 6]>> {
-    (!skip && supported).then(|| reset(defaults))
 }
 
 /// Follow the attempts until one succeeds. A final failure leaves Binding::None.
@@ -209,9 +196,6 @@ mod tests {
             [AURA_ID, 0x9f, 3, 1, 4, 4],
         ];
         assert_eq!(reset(&defaults), expected);
-        assert_eq!(reset_reports(false, true, &defaults), Some(expected));
-        assert_eq!(reset_reports(true, true, &defaults), None);
-        assert_eq!(reset_reports(false, false, &defaults), None);
         assert_eq!(reset(&[2, 3, 1]).len(), 3);
     }
 

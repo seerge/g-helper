@@ -174,10 +174,6 @@ pub const KEY_LIST: &[(&str, u16)] = &[
 pub static MEDIA_KEYS: LazyLock<HashMap<&'static str, u16>> =
     LazyLock::new(|| HashMap::from([("M1", 0xB7), ("M2", 0xB6), ("M3", 0xB5), ("M4", 0xB4)]));
 
-/// Multimedia target names and wire codes.
-pub static MULTIMEDIA_TARGETS: LazyLock<HashMap<&'static str, u16>> =
-    LazyLock::new(|| MULTIMEDIA_LIST.iter().copied().collect());
-
 /// The same entries in source order, for lists shown to the user.
 pub const MULTIMEDIA_LIST: &[(&str, u16)] = &[
     ("Play/Pause", 0xB7),
@@ -188,10 +184,6 @@ pub const MULTIMEDIA_LIST: &[(&str, u16)] = &[
     ("Volume Up", 0xBB),
     ("Volume Down", 0xBC),
 ];
-
-/// Mouse target names and wire codes.
-pub static MOUSE_TARGETS: LazyLock<HashMap<&'static str, u16>> =
-    LazyLock::new(|| MOUSE_LIST.iter().copied().collect());
 
 /// The same entries in source order, for lists shown to the user.
 pub const MOUSE_LIST: &[(&str, u16)] = &[
@@ -893,8 +885,6 @@ mod tests {
         assert_eq!(KEYS.get("A"), Some(&0x1F));
         assert_eq!(KEYS.get("Right Win"), Some(&0x80));
         assert_eq!(MEDIA_KEYS.get("M4"), Some(&0xB4));
-        assert_eq!(MULTIMEDIA_TARGETS.get("Volume Down"), Some(&0xBC));
-        assert_eq!(MOUSE_TARGETS.get("Mouse Middle"), Some(&0x01F2));
         assert_eq!(KEYS.get("unknown"), None);
     }
 

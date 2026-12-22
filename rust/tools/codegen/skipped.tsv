@@ -1,0 +1,107 @@
+设置	fan_profile	`GetFanConfig` 参数的预设值；真正的键带有风扇后缀，都有
+设置	mid_fan	源码记下上次有没有中间风扇，移植版每次问固件（machine.rs）
+设置	skip_version	跳过的版本不从 G-Helper 带过来，见 docs/differences.md
+设置	charge_full	移植版放在自己的设置里，名称相同（prefs.rs）
+设置	frequency	源码只写不读
+型号	GU604V	源码在同一个条件里写了两次
+译文	App already running	第二次启动会显示正在运行的那一份，见 docs/differences.md
+译文	G-Helper is already running. Check system tray for an icon.	同上
+译文	Interval Off	移植版把名称和数值分开显示
+译文	Interval {0}s	移植版把名称和数值分开显示
+网址	https://github.com/seerge/g-helper/releases	更新来自这个分支，见 docs/differences.md
+网址	https://api.github.com/repos/seerge/g-helper/releases/latest	更新来自这个分支，见 docs/differences.md
+网址	https://rog.asus.com/support/webapi/product/*	由 asus-planner 的 updates.rs 拼成，那里有完整网址的测试
+网址	https://dlcdnets.asus.com/pub/ASUS/GamingNB/AppforWin10/ROGFont/ROG_Font_V1.5.zip	移植版把主机和路径分开写（matrix/gdi.rs）
+文字	" /qn TARGETDIR="	移植版把参数分开传给 msiexec（matrix/gdi.rs）
+文字	Image Files (*.bmp*	移植版的文件对话框分开给名称和扩展名
+文字	G-Helper Mouse Profile V1 (*.gmp1)|*.gmp1	移植版的文件对话框分开给名称和扩展名
+文字	DPI *	设计器里的占位文字，界面会写上真正的数值
+文字	Mouse 3	设计器里的占位文字，界面会写上真正的名称
+文字	User-Agent	移植版用自己的更新程序和 HTTP 接口
+文字	G-Helper App	移植版用自己的更新程序和 HTTP 接口
+文字	C# App	移植版用自己的更新程序和 HTTP 接口
+文字	gzip, deflate, br	移植版用自己的更新程序和 HTTP 接口
+文字	$ErrorActionPreference = "Stop"; Set-Location -Path '	移植版用自己的更新程序，不经过 PowerShell
+文字	'; Wait-Process -Name "GHelper"; Expand-Archive "	移植版用自己的更新程序，不经过 PowerShell
+文字	" -DestinationPath . -Force; Remove-Item "	移植版用自己的更新程序，不经过 PowerShell
+文字	" -Force; ".\\	移植版用自己的更新程序，不经过 PowerShell
+文字	Fn+Numpad Action	画面写的是 FN+NmEnt，读屏的名称跟着画面
+文字	Measured - CPU	由 `fan_tops` 拼成
+文字	Floor	图表数据的内部名称，不显示
+文字	RPM/°F	由单位拼成
+文字	RPM/°C	由单位拼成
+文字	nvidia-smi -*	移植版把参数分开传给 nvidia-smi
+文字	query-gpu=power.max_limit --format csv,noheader,nounits	移植版把参数分开传给 nvidia-smi
+文字	Get-Service -Name *	移植版直接用 Windows 的服务接口
+文字	" | Stop-Service -Force*	移植版的命令相同，服务名放在单引号里（services.rs）
+文字	Set-Service -Name *	移植版的命令相同，服务名放在单引号里（services.rs）
+文字	" -Status running	移植版的命令相同，服务名放在单引号里（services.rs）
+文字	comboPrimary	控件名称
+文字	comboTurboPrimary	控件名称
+文字	FloatingNativeWindow	窗口类别的名称，移植版用自己的
+文字	Global\\GHelperApp-Exit	移植版用自己的事件名称
+文字	FpsMonitorSession	移植版用自己的 ETW 会话名称
+文字	G-Helper Charge Limit	移植版用自己的计划任务名称
+文字	G-Helper Auto Start	移植版用自己的计划任务名称
+文字	<QueryList>*	startup.rs 写的是转义后的 XML
+文字	Scheduler Error	移植版没有这个对话框，错误显示在画面底部
+文字	Can't create a start up task*	移植版换成自己的任务名称
+文字	Can't remove task*	移植版换成自己的任务名称
+文字	Command "Add-Type -AssemblyName System.Speech*	源码里已经注释掉的功能
+文字	Unknown error	只写进日志
+文字	PowerToys.*	移植版比对开头的 `powertoys.`（overlay_data.rs）
+文字	Ultra\\s+\\d+\\s+(\\w*\\d\\w*	移植版手写解析，不用正则表达式
+文字	DriverVer\\s*=*	移植版手写解析，不用正则表达式
+文字	%, LightingSpeed	只写进日志
+文字	AnimationDirection	只写进日志
+文字	[AURA ]	只写进日志
+文字	[REAR ]	只写进日志
+文字	driver store	只写进日志
+文字	device driver	只写进日志
+文字	device extension	只写进日志
+文字	WinRing0x64.*	旧版 G-Helper 留下的驱动，移植版从来没有放过
+文字	100% off	按钮的读屏状态由控件自己报告
+文字	disableInvalidates	WinForms 的内部名称
+文字	Gray	WinForms 的绘图，外观由 Slint 处理
+文字	DarkMode_Explorer	WinForms 的外观，由 Slint 处理
+文字	AppsUseLightTheme	深浅色由 Slint 告知
+文字	#FFFF00	预设颜色，移植版写成数值
+文字	ATK4001	源码的 `RunListener` 已经注释掉
+文字	WmiMonitorBrightness*	移植版直接问显示驱动（hotkeys.rs 的 `adjust_brightness`），见 docs/differences.md
+文字	WmiSetBrightness	移植版直接问显示驱动（hotkeys.rs 的 `adjust_brightness`），见 docs/differences.md
+文字	\\\\.\\DISPLAY1	源码声明而没有用到
+文字	SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes\\	移植版经 Windows 的电源接口读现在的值（windows_settings.rs 的 `read_plan`）
+文字	Unknown (0x	只写进日志
+数值	0x2000000	WinForms 窗口的 WS_CLIPCHILDREN，由 Slint 处理
+数值	0x4000000	源码声明而没有用到
+数值	0x10000000	Windows 常数 PROCESS_TRACE_MODE_EVENT_RECORD 和 WS_VISIBLE，移植版写名称
+数值	0xf060	源码的 `OnScreenKeyboard.Close` 没有人调用
+数值	0x515c31d8	源码声明而没有用到
+数值	0xf734	源码声明而没有用到
+数值	0x163d	源码声明而没有用到
+数值	0x245d8541	源码声明而没有用到
+数值	0x3943	源码声明而没有用到
+数值	0x4422	源码声明而没有用到
+数值	0x312	Windows 常数 WM_HOTKEY，移植版写名称
+数值	0xc0000000	Windows 常数 GENERIC_READ | GENERIC_WRITE，移植版写名称
+数值	0xf170	Windows 常数 SC_MONITORPOWER，移植版写名称
+数值	0x80000200	Windows 常数 EVENT_FILTER_TYPE_EVENT_ID，移植版写名称
+数值	0xcc0020	Windows 常数 SRCCOPY，移植版写名称
+数值	0x201	浮层的鼠标消息，由 Slint 处理
+数值	0x202	浮层的鼠标消息，由 Slint 处理
+数值	0x20a	浮层的鼠标消息，由 Slint 处理
+数值	0x207	浮层的鼠标消息，由 Slint 处理
+数值	0x821	移植版写的是算好的 0xA1B22084（pawn.rs）
+数值	0x841	移植版写的是算好的 0xA1B22104（pawn.rs）
+数值	0x41a	WinForms 滑杆的绘图，由 Slint 处理
+数值	0x419	WinForms 滑杆的绘图，由 Slint 处理
+数值	0x474f4457	看门狗；移植版不写它，见 docs/differences.md
+数值	0x50011	源码声明而没有用到
+数值	0x90032	源码声明而没有用到
+数值	0x1200a1	源码声明而没有用到
+数值	0x1200a2	源码声明而没有用到
+数值	0x1200b1	源码声明而没有用到
+数值	0x222400	源码的 `RunListener` 没有人调用
+数值	0x222408	源码的 `RunListener` 没有人调用
+数值	0x218	Windows 常数 WM_POWERBROADCAST，移植版写名称
+数值	0x8013	Windows 常数 PBT_POWERSETTINGCHANGE，移植版写名称

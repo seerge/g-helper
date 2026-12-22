@@ -1,5 +1,79 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- Color profiles could not be downloaded on any model. The address had one letter in the wrong case.
+- In languages with a decimal comma, such as German and French, the fan charts showed the points without
+  the lines.
+- In the new interface of 0.295.2, the names of the performance modes overlapped, because the button beside
+  them took too much room.
+- On models with many power limits, the fan chart of the new interface was too low to read. The window is
+  now taller there.
+- The Updates window looked for NUC models under the wrong name.
+- The new interface listed the mode applied at startup as a change from a mode to itself.
+- Closing a message no longer answers a question that was open behind it.
+- The ROG Ally window showed a picture of a mouse.
+- When the firmware refused one setting of a performance mode, the settings after it were not applied.
+- The switch for the boot sound was missing on models whose firmware does not report its state.
+
+Closer to G-Helper:
+
+- On-screen messages and questions use G-Helper's translations in the other 19 languages. They were in English.
+- On the Advanced page, the red box shows what the processor answered after **Apply**. The headings and the order of the controls follow G-Helper, on the GPU page too.
+- Changing the GPU mode and measuring the fans show their progress in the places where G-Helper shows it.
+- The ROG Ally window has G-Helper's picture, button names and button order.
+- Some keys, sliders and buttons, and the names for screen readers, read as in G-Helper.
+- Long button names wrap to a second line, as in G-Helper. They were cut, for example in German.
+- Questions have the **Yes** button on the left, and Enter presses it. The buttons were the other way round.
+- After Eco or Standard is chosen, the refresh rate, the check of the GPU and the performance mode follow in
+  G-Helper's order, also when the switch fails.
+- The option for the NVIDIA services restarts both of them, waits 30 seconds at most for each, and is only
+  shown with an NVIDIA GPU.
+- Power values that you see but have never changed are applied together with the ones you changed.
+- XG Mobile gets the fan curve that its chart shows, without a change to the curve first.
+- The time after which the keyboard light turns off can be typed, and nothing is written until you set it.
+- The GPU temperature limit follows Fahrenheit, and the battery never shows more than 100 %.
+- About 30 smaller differences in when and how settings are written. Most concern models that were not
+  available for testing.
+
+[What is still different](docs/differences.md)
+
+### 中文
+
+修正：
+
+- 所有机型都下载不到色彩配置文件，因为网址有一个字母的大小写写错了。
+- 德文、法文等用逗号作小数点的语言里，风扇曲线图只有点，没有线。
+- 0.295.2 的新版界面里，旁边的按钮占了太多位置，性能模式的名称叠在一起。
+- 功耗项目多的机型，新版界面的风扇曲线图被压得太矮，看不清。现在窗口会变高。
+- 更新窗口用错误的名称查询 NUC 机型。
+- 新版界面把启动时套用的模式记成“从平衡改为平衡”。
+- 关闭一条消息时，不会再替它后面还没回答的问题作答。
+- ROG Ally 窗口显示的是鼠标的图。
+- 固件拒绝性能模式里的一项设置时，后面的设置都没有套用。
+- 固件不回报开机音效状态的机型，没有显示这个开关。
+
+更接近 G-Helper：
+
+- 其他 19 种语言的屏幕提示和询问改用 G-Helper 的译文，之前是英文。
+- “高级”页按下**应用**后，红框会显示处理器的回应。各项的标题和次序与 G-Helper 相同，GPU 页也一样。
+- 切换显卡模式和测量风扇时，进度显示在与 G-Helper 相同的位置。
+- ROG Ally 窗口用 G-Helper 的机身图、按键名称和次序。
+- 部分按键、滑杆和按钮的文字，以及读屏软件读到的名称，改为与 G-Helper 相同。
+- 按钮的名称太长时和 G-Helper 一样换行；之前会被截短，例如德文。
+- 询问时“是”在左边，按 Enter 就是选它；之前左右相反。
+- 切换 Eco 或 Standard 后，刷新率、显卡检查和性能模式的次序与 G-Helper 相同，没有切换成功也会做。
+- NVIDIA 服务的选项会重启两个服务，每个最多等 30 秒；只有 NVIDIA 显卡才显示。
+- 画面上有、但你没有改过的功耗数值，会和改过的一起套用。
+- XG Mobile 会用图上显示的风扇曲线，不必先改动曲线。
+- 键盘灯自动关闭的时间可以直接输入，没有设过就不写入。
+- GPU 温度上限也跟随华氏设置；电池最多显示 100%。
+- 另有约 30 处较小的差异，都是设置在什么时候、怎样写入。多数涉及没有实机可以测试的机型。
+
+[还有哪些不同](docs/differences.md)（英文）
+
 ## 0.295.2 (2026-12-23)
 
 The remaining small differences from G-Helper 0.295.

@@ -139,30 +139,6 @@ pub fn cores_power(
     (milliwatts > 0.0).then_some(milliwatts / 1000.0)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AmdApuControlSource {
-    /// 当前 `GpuControl` 就是 `AmdGpuControl`。
-    CurrentGpuControl,
-    /// 复用已懒创建的 `_amdApuControl`。
-    CachedApuControl,
-    /// 首次懒创建 `AmdGpuControl` 并缓存。
-    CreateApuControl,
-}
-
-/// `AmdApu() => GpuControl as AmdGpuControl ?? (_amdApuControl ??= new AmdGpuControl())`。
-pub const fn amd_apu_control_source(
-    gpu_control_is_amd: bool,
-    apu_control_cached: bool,
-) -> AmdApuControlSource {
-    if gpu_control_is_amd {
-        AmdApuControlSource::CurrentGpuControl
-    } else if apu_control_cached {
-        AmdApuControlSource::CachedApuControl
-    } else {
-        AmdApuControlSource::CreateApuControl
-    }
-}
-
 /// `_amdApuPowerFailed`。
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct AmdApuPowerState {
@@ -172,10 +148,6 @@ pub struct AmdApuPowerState {
 impl AmdApuPowerState {
     pub const fn new() -> Self {
         Self { failed: false }
-    }
-
-    pub const fn failed(&self) -> bool {
-        self.failed
     }
 
     /// 非 AMD CPU 或已失败时不调用 `read`；`read` 返回 `None` 表示异常，永久禁用。
@@ -220,10 +192,6 @@ impl IntelMsrPowerState {
             initialized: false,
             failed: false,
         }
-    }
-
-    pub const fn failed(&self) -> bool {
-        self.failed
     }
 
     /// 复现 `GetIntelMsrPower`：AMD 上跳过；懒初始化；初始化失败或任何异常后永久禁用。
@@ -448,26 +416,11 @@ mod tests {
 
     #[test]
     fn amd_apu_power_skips_non_amd_and_latches_failure() {
-        assert_eq!(
-            amd_apu_control_source(true, true),
-            AmdApuControlSource::CurrentGpuControl
-        );
-        assert_eq!(
-            amd_apu_control_source(false, true),
-            AmdApuControlSource::CachedApuControl
-        );
-        assert_eq!(
-            amd_apu_control_source(false, false),
-            AmdApuControlSource::CreateApuControl
-        );
-
         let mut state = AmdApuPowerState::new();
         assert_eq!(state.read(false, || unreachable!()), None);
         assert_eq!(state.read(true, || Some(12)), Some(12.0));
         assert_eq!(state.read(true, || Some(0)), None);
-        assert!(!state.failed());
         assert_eq!(state.read(true, || None), None);
-        assert!(state.failed());
         assert_eq!(state.read(true, || unreachable!()), None);
     }
 
@@ -508,8 +461,6 @@ mod tests {
         assert_eq!(state.read(false, &mut port), None);
         port.power = Err(MsrException);
         assert_eq!(state.read(false, &mut port), None);
-        assert!(state.failed());
-
         let mut unavailable = FakeMsr {
             calls: Vec::new(),
             init: Ok(false),
@@ -528,6 +479,5 @@ mod tests {
         let mut state = IntelMsrPowerState::new();
         assert_eq!(state.read(false, &mut throws), None);
         assert_eq!(throws.calls, ["init"]);
-        assert!(state.failed());
     }
 }

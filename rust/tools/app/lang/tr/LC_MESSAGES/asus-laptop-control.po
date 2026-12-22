@@ -79,8 +79,17 @@ msgstr "Uyanış"
 msgid "BIOS and Driver Updates"
 msgstr "BIOS ve Sürücü Güncellemeleri"
 
+msgid "Back"
+msgstr "Arka Plan"
+
 msgid "Backlight Down"
 msgstr "Arka Işığı Azalt"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Pildeyken Arka Işık Zaman Aşımı"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Fişe takılıyken Arka Işık Zaman Aşımı"
 
 msgid "Backlight Up"
 msgstr "Arka Işığı Artır"
@@ -171,6 +180,9 @@ msgstr "Yerel sürüm denetlenemiyor"
 
 msgid "Charge"
 msgstr "Şarj"
+
+msgid "Chart"
+msgstr "Çizelge"
 
 msgid "Clamp to Grid"
 msgstr "Izgaraya hizala"
@@ -282,6 +294,9 @@ msgstr "Ek Ayarlar"
 
 msgid "Factory Defaults"
 msgstr "Fabrika Ayarları"
+
+msgid "Fan Curves"
+msgstr "Fan Eğrileri"
 
 msgid "Fans + Power"
 msgstr "Fanlar + Güç"
@@ -460,6 +475,9 @@ msgstr "Asla"
 msgid "New updates"
 msgstr "Yeni güncellemeler"
 
+msgid "No"
+msgstr "Hayır"
+
 msgid "No new updates"
 msgstr "Yeni güncelleme yok"
 
@@ -484,6 +502,9 @@ msgstr "Tek Bölge"
 msgid "One time charge to 100%"
 msgstr "Tek seferlik %100'e kadar şarj"
 
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust penceresini aç"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimum Ekran Parlaklığı"
 
@@ -495,6 +516,9 @@ msgstr "Diğer"
 
 msgid "Overlay"
 msgstr "Yer Paylaşımı"
+
+msgid "Overlay only in games"
+msgstr "Yer paylaşımını sadece oyunlarda aç"
 
 msgid "Performance"
 msgstr "Performans"
@@ -552,6 +576,9 @@ msgstr "Reaksiyon"
 
 msgid "Read Limits"
 msgstr "Limitleri oku"
+
+msgid "Rear Light"
+msgstr "Arka Işık"
 
 msgid "Reset"
 msgstr "Sıfırla"
@@ -700,6 +727,9 @@ msgstr "Kapatıldı"
 msgid "Underglow"
 msgstr "Alttan Aydınlatma"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Düşük voltaj deneysel ve riskli bir özelliktir. Uygulanan değerler cihaz için çok düşükse, cihazı stabil çalışmayabilir, kapanabilir veya veri kaybına uğrayabilir. Yine de denemek istiyorsanız, önce küçük değerlerden başlayın ve sizin için uygun olanı test edin."
+
 msgid "Update Available"
 msgstr "Güncelleme Mevcut"
 
@@ -742,6 +772,9 @@ msgstr "Sesi Kapat"
 msgid "Volume Up"
 msgstr "Sesi Artır"
 
+msgid "Yes"
+msgstr "Evet"
+
 msgid "Zone Mode"
 msgstr "Fare Alan Modu"
 
@@ -754,38 +787,34 @@ msgstr "Ayrıcalıklı dGPU"
 msgid "iGPU only"
 msgstr "Sadece iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Güç"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Orta"
 
-msgctxt "key"
-msgid "Mode"
-msgstr "Performans Modu"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Kapalı"
 
-msgctxt "light"
-msgid "Ambient"
-msgstr "Ortam"
-
-msgctxt "light"
-msgid "Custom"
-msgstr "Özel"
-
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Complete"
 msgstr "Kapsamlı"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Full"
 msgstr "Tam"
 
-msgctxt "overlay"
+msgctxt "Overlay"
 msgid "Light"
 msgstr "Hafif"
 
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Dengeli"
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Performans Modu"
 
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Performans"
+msgctxt "Slash"
+msgid "Start"
+msgstr "Başlat"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statik"

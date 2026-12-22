@@ -4,11 +4,14 @@
 //! `KillGPUApps`。选项都由用户自己打开；服务操作需要管理员权限。
 
 use crate::snapshot::wide;
+use std::io::Read;
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+use std::thread::JoinHandle;
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0};
 use windows_sys::Win32::Security::AppLocker::{
     SAFER_COMPUTE_TOKEN_FROM_LEVEL_FLAGS, SAFER_LEVEL_OPEN, SAFER_LEVELID_NORMALUSER,
     SAFER_SCOPEID_USER, SaferCloseLevel, SaferComputeTokenFromLevel, SaferCreateLevel,
@@ -18,20 +21,25 @@ use windows_sys::Win32::Security::{
     SID_AND_ATTRIBUTES, SecurityImpersonation, SetTokenInformation, TOKEN_DUPLICATE,
     TOKEN_MANDATORY_LABEL, TokenElevation, TokenIntegrityLevel, TokenPrimary,
 };
-use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows_sys::Win32::System::Services::{
     CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_MANAGER_CONNECT,
     SERVICE_QUERY_STATUS, SERVICE_STATUS, SERVICE_STOPPED,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateProcessAsUserW, CreateProcessWithTokenW, OpenProcess, OpenProcessToken,
+    CreateProcessAsUserW, CreateProcessWithTokenW, INFINITE, OpenProcess, OpenProcessToken,
     PROCESS_INFORMATION, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
     QueryFullProcessImageNameW, STARTF_USESHOWWINDOW, STARTUPINFOW, TerminateProcess,
+    WaitForSingleObject,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// 停止和重启 NVIDIA 服务最多等多少毫秒，到时接着做下一步。
+const NVIDIA_SERVICE_WAIT: u32 = 30_000;
 /// 源码给 `DuplicateTokenEx` 的访问权限。
 const SHELL_TOKEN_ACCESS: u32 = 0x018b;
 const SE_GROUP_INTEGRITY: u32 = 0x20;
@@ -153,21 +161,50 @@ pub fn powershell(script: &str) -> Result<(), String> {
 }
 
 pub fn powershell_output(script: &str) -> Result<String, String> {
+    run_powershell(script, INFINITE)
+}
+
+/// `RunCMD`：最多等 `wait` 毫秒，到时结束它。
+fn run_powershell(script: &str, wait: u32) -> Result<String, String> {
     let root = std::env::var("SystemRoot").map_err(|error| error.to_string())?;
-    let output = Command::new(format!(
+    let mut child = Command::new(format!(
         r"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"
     ))
     .args(["-NoProfile", "-NonInteractive", "-Command", script])
     .creation_flags(CREATE_NO_WINDOW)
-    .output()
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
     .map_err(|error| format!("powershell.exe: {error}"))?;
-    if output.status.success() {
-        Ok(crate::text::decode_console(&output.stdout))
-    } else {
-        Err(crate::text::decode_console(&output.stderr)
-            .trim()
-            .to_owned())
+    // 边等边读：输出写满管道后它不会自己结束。
+    let output = read_to_end(child.stdout.take());
+    let errors = read_to_end(child.stderr.take());
+    if unsafe { WaitForSingleObject(child.as_raw_handle(), wait) } != WAIT_OBJECT_0 {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!("powershell.exe: ended after {} s", wait / 1000));
     }
+    let status = child
+        .wait()
+        .map_err(|error| format!("powershell.exe: {error}"))?;
+    let text =
+        |pipe: JoinHandle<Vec<u8>>| crate::text::decode_console(&pipe.join().unwrap_or_default());
+    if status.success() {
+        Ok(text(output))
+    } else {
+        Err(text(errors).trim().to_owned())
+    }
+}
+
+fn read_to_end(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
 }
 
 /// `StopAsusServices`、`StartAsusServices`。服务名都来自上面的固定列表。
@@ -202,24 +239,42 @@ pub fn set_asus(run: bool) -> Result<(), String> {
     }
 }
 
-/// 同名的全部进程；名称不分大小写，不含扩展名。
+/// `Process.GetProcessesByName`：同名的全部进程，名称不分大小写，只去掉 `.exe`。
+/// 名称取自系统的进程列表，所以没有权限打开的服务也找得到。
 pub fn named(names: &[&str]) -> Vec<(u32, String)> {
-    let mut ids = vec![0u32; 4096];
-    let mut size = 0;
-    let bytes = std::mem::size_of_val(&ids[..]) as u32;
-    if unsafe { K32EnumProcesses(ids.as_mut_ptr(), bytes, &mut size) } == 0 {
-        return Vec::new();
+    let mut found = Vec::new();
+    unsafe {
+        let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if list == INVALID_HANDLE_VALUE {
+            return found;
+        }
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(list, &mut entry);
+        while more != 0 {
+            let file = &entry.szExeFile;
+            let length = file.iter().position(|unit| *unit == 0);
+            let file = String::from_utf16_lossy(&file[..length.unwrap_or(file.len())]);
+            let name = short_name(&file);
+            if names.iter().any(|item| item.eq_ignore_ascii_case(name)) {
+                found.push((entry.th32ProcessID, name.to_owned()));
+            }
+            more = Process32NextW(list, &mut entry);
+        }
+        CloseHandle(list);
     }
-    ids.truncate(size as usize / size_of::<u32>());
-    ids.into_iter()
-        .filter_map(|pid| Some((pid, process_name(pid)?)))
-        .filter(|(_, name)| {
-            let stem = name
-                .rsplit_once('.')
-                .map_or(name.as_str(), |(stem, _)| stem);
-            names.iter().any(|item| item.eq_ignore_ascii_case(stem))
-        })
-        .collect()
+    found
+}
+
+/// .NET 的 `ProcessName`：名称里可以有别的点，例如 `ArmouryCrate.Service`。
+fn short_name(file: &str) -> &str {
+    let end = file.len().saturating_sub(4);
+    match file.get(end..) {
+        Some(tail) if tail.eq_ignore_ascii_case(".exe") => &file[..end],
+        _ => file,
+    }
 }
 
 /// `ProcessHelper.KillByName`：结束同名的全部进程。
@@ -422,28 +477,28 @@ fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
     }
 }
 
-/// `StopNVService`、`RestartNVService`。
+/// `StopNVService`、`RestartNVService`。源码分两条命令；只装了其中一个时，
+/// 另一个的错误不能挡住它，所以两条都执行，再返回第一个错误。
 pub fn set_nvidia(run: bool) -> Result<(), String> {
     if run {
-        return powershell(
-            "$ErrorActionPreference='Stop'; Restart-Service -Name 'NVDisplay.ContainerLocalSystem','NvContainerLocalSystem' -Force",
-        );
-    }
-    // 源码分两条命令停止；只装了其中一个时，另一个的错误不能挡住它。
-    let stop = |name: &str| {
-        powershell(&format!(
-            "$ErrorActionPreference='Stop'; Stop-Service -Name '{name}' -Force"
+        let display =
+            nvidia_service("Restart-Service -Name 'NVDisplay.ContainerLocalSystem' -Force");
+        display.and(restart_nvidia_container())
+    } else {
+        let container = nvidia_service("Stop-Service -Name 'NvContainerLocalSystem' -Force");
+        container.and(nvidia_service(
+            "Stop-Service -Name 'NVDisplay.ContainerLocalSystem' -Force",
         ))
-    };
-    let first = stop("NvContainerLocalSystem");
-    stop("NVDisplay.ContainerLocalSystem").and(first)
+    }
 }
 
 /// `RestartNvContainer`。
 pub fn restart_nvidia_container() -> Result<(), String> {
-    powershell(
-        "$ErrorActionPreference='Stop'; Restart-Service -Name 'NvContainerLocalSystem' -Force",
-    )
+    nvidia_service("Restart-Service -Name 'NvContainerLocalSystem' -Force")
+}
+
+fn nvidia_service(script: &str) -> Result<(), String> {
+    run_powershell(script, NVIDIA_SERVICE_WAIT).map(drop)
 }
 
 fn is_system_process(name: &str) -> bool {
@@ -506,6 +561,38 @@ pub fn stop_programs(programs: &[(u32, String)]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn processes_are_found_by_the_name_that_dotnet_uses() {
+        for (file, name) in [
+            ("ArmouryCrate.Service.exe", "ArmouryCrate.Service"),
+            ("Battle.net.EXE", "Battle.net"),
+            ("Registry", "Registry"),
+            ("exe", "exe"),
+            ("名稱", "名稱"),
+        ] {
+            assert_eq!(short_name(file), name);
+        }
+        // 没有映像文件的进程打不开，也问不到路径。
+        assert!(process_running("system"));
+        assert_eq!(process_name(4), None);
+        assert!(!process_running("ArmouryCrate.Nothing"));
+    }
+
+    #[test]
+    fn a_command_that_does_not_end_is_ended() {
+        let start = std::time::Instant::now();
+        assert!(run_powershell("Start-Sleep 60", 1000).is_err());
+        assert!(start.elapsed().as_secs() < 20);
+        // 比管道的缓冲区长的输出要全部读到。
+        let long = powershell_output("'x' * 100000").unwrap();
+        assert_eq!(long.trim().len(), 100_000);
+        assert!(
+            powershell("throw 'refused'")
+                .unwrap_err()
+                .contains("refused")
+        );
+    }
 
     #[test]
     fn system_processes_are_never_listed() {

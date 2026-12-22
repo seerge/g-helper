@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { App, Dialog, Extra, Status, UpdateRow, Words } from "state.slint";
+import { App, Busy, Extra, Status, UpdateRow, Words } from "state.slint";
 import { Classic, Label, Title, RButton, Combo, Check, Slider, DialogLayer } from "classic-kit.slint";
 import { Swatch, ColorLayer } from "color.slint";
 import { Plot } from "chart.slint";
@@ -33,8 +33,7 @@ export component ClassicWindow inherits Window {
     }
     // `tableGPU` 装不下 XG Mobile 时多一行；ROG Ally 换成矮一些的一行。
     property <bool> dock: App.status.xgm >= 0 && !App.status.ally && !App.status.no-gpu;
-    property <bool> dock-fits: App.status.mux-supported && !App.status.gpu-supported && !App.status.stop-gpu;
-    property <length> g: App.status.ally ? -21.5px : App.status.no-gpu ? -107.5px : root.dock && !root.dock-fits ? 64px : 0px;
+    property <length> g: App.status.ally ? -21.5px : App.status.no-gpu ? -107.5px : root.dock ? 64px : 0px;
     // `panelScreen`：最高刷新率不高于最低的机型没有刷新率按钮。
     property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
     property <bool> dims: App.status.dimming >= 0;
@@ -69,7 +68,7 @@ export component ClassicWindow inherits Window {
     Title {
         x: 20.5px; y: 14.5px;
         icon: @image-url("icons/gauge.png");
-        text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.apply-fans ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
+        text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.curves-used ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
     }
     FanReading {
         x: 200px; y: 14.5px; width: 179px;
@@ -105,7 +104,7 @@ export component ClassicWindow inherits Window {
     if !App.status.no-gpu: Title {
         x: 20.5px; y: 118.5px;
         icon: @image-url("icons/gpu.png");
-        text: App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.busy != "" ? App.busy-seconds + " s…" : App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
+        text: App.busy == Busy.gpu ? App.busy-text : App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
     }
     // 驱动有问题时图标变成警告，点一下打开设备管理器。
     if App.status.gpu-error != "" && !App.status.no-gpu: Rectangle {
@@ -153,7 +152,7 @@ export component ClassicWindow inherits Window {
         has-icon: true;
         accent: item.accent;
         active: item.id == 3 ? App.status.gpu-auto && App.status.gpu != 2 : (item.id == 2 || !App.status.gpu-auto || !App.status.gpu-supported) && App.status.gpu == item.id;
-        enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == "";
+        enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == Busy.none;
         clicked => {
             if (item.id == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", item.id, 0); }
         }
@@ -164,7 +163,6 @@ export component ClassicWindow inherits Window {
     if App.status.stop-gpu && !App.status.no-gpu: RButton {
         x: 19px; y: 143px; width: App.status.mux-supported ? root.cell : 359.5px; height: 57.5px;
         text: @tr("Stop GPU Applications");
-        wrapped: true;
         icon: @image-url("icons/eco.png");
         has-icon: true;
         clicked => { App.act("stop-gpu", 0, 0); }
@@ -177,14 +175,14 @@ export component ClassicWindow inherits Window {
         text: Words.gpu-tip(root.gpu-over);
     }
     if root.dock: RButton {
-        x: 19px + (root.dock-fits ? 2 * root.column : 0px); y: root.dock-fits ? 143px : 207px; width: root.cell; height: 57.5px;
+        x: 19px; y: 207px; width: root.cell; height: 57.5px;
         text: "XG Mobile";
         icon: @image-url("icons/xgm.png");
         has-icon: true;
         accent: Classic.turbo;
         active: App.status.xgm == 1;
         // `labelTipGPU`：只有 Standard 时可以切换。
-        enabled: root.on && App.busy == "" && (App.status.amd-igpu || App.status.gpu != 1);
+        enabled: root.on && App.busy == Busy.none && (App.status.amd-igpu || App.status.gpu != 1);
         clicked => { App.act("xgm", 0, 0); }
         if !self.enabled: TouchArea {
             changed has-hover => { root.gpu-over = self.has-hover ? 4 : root.gpu-over == 4 ? -1 : root.gpu-over; }
@@ -204,7 +202,7 @@ export component ClassicWindow inherits Window {
             horizontal-stretch: 1; preferred-width: 0px;
             text: "XG Mobile"; icon: @image-url("icons/xgm.png"); inline-icon: true;
             accent: Classic.turbo; active: App.status.xgm == 1;
-            enabled: root.on && App.busy == "";
+            enabled: root.on && App.busy == Busy.none;
             clicked => { App.act("xgm", 0, 0); }
         }
         RButton {
@@ -267,7 +265,7 @@ export component ClassicWindow inherits Window {
     // `buttonHDRControl`、`buttonMiniled`、`buttonFHD` 用同一格。
     if root.rates && App.status.hdr && App.status.hdr-control >= 0: RButton {
         x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
-        text: "HDR Control";
+        text: @tr("HDR Color Control");
         accent: Classic.turbo;
         active: App.status.hdr-control > 0;
         enabled: root.on;
@@ -376,7 +374,7 @@ export component ClassicWindow inherits Window {
     if App.status.matrix > 0: Combo {
         x: 20.5px; y: root.visual + 338px; width: 114px;
         label: @tr("Brightness");
-        model: [@tr("Off"), @tr("Dim"), @tr("Medium"), @tr("Bright")];
+        model: [@tr("Matrix" => "Off"), @tr("Dim"), @tr("Matrix" => "Medium"), @tr("Bright")];
         index: App.status.matrix-brightness;
         enabled: root.on;
         selected(i) => { App.act("matrix-brightness", i, 0); }
@@ -497,10 +495,10 @@ export component ClassicWindow inherits Window {
         color: Classic.muted;
         overflow: elide;
     }
-    if App.status.rear: Label { x: 19px; y: root.k + 425.5px; width: 115px; height: 21.5px; overflow: elide; text: @tr("Rear light"); }
+    if App.status.rear: Label { x: 19px; y: root.k + 425.5px; width: 115px; height: 21.5px; overflow: elide; text: @tr("Rear Light"); }
     if App.status.rear: Combo {
         x: 141px; y: root.k + 425.5px; width: 115px;
-        label: @tr("Rear light");
+        label: @tr("Rear Light");
         model: [Words.light(0), Words.light(1), Words.light(2), Words.light(3), Words.light(10)];
         index: App.status.rear-mode;
         enabled: root.on;
@@ -508,7 +506,7 @@ export component ClassicWindow inherits Window {
     }
     if App.status.rear: Swatch {
         x: 263.5px; y: root.k + 425.5px; width: 115.5px; height: 21.5px;
-        slot: 2; label: @tr("Rear light"); enabled: root.on; line: Classic.gray;
+        slot: 2; label: @tr("Rear Light"); enabled: root.on; line: Classic.gray;
         clicked => { root.picking = 2; }
     }
     RButton {
@@ -571,7 +569,8 @@ export component ClassicWindow inherits Window {
         x: 200px; y: root.k3 + 492px; width: 179.5px; height: 20px;
         horizontal-alignment: right;
         color: Classic.muted;
-        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.status.health != "" ? @tr("Battery Health") + ": " + App.status.health : @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
+        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.status.health != "" ? @tr("Battery Health") + ": " + App.status.health : App.status.charge <= 0 ? ""
+            : @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
         accessible-role: AccessibleRole.button;
         accessible-label: self.text;
         accessible-action-default => { App.act("battery-report", 0, 0); }
@@ -637,27 +636,46 @@ export component ClassicWindow inherits Window {
     DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
 }
 
-// 一项附加数值：名称、数字和滑杆。
-component ExtraDial inherits Rectangle {
-    in property <Extra> item;
+// 原版每一项数值的排法：名称、数字和滑杆。
+component Dial inherits Rectangle {
+    in property <string> name;
+    in property <string> shown: slider.value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 1;
+    in property <int> actual;
     in property <bool> enabled;
+    in-out property <float> value <=> slider.value;
+    callback committed(int);
+    x: 0;
     width: 271px;
     height: 59px;
-    Label { x: 12px; y: 0; height: 20px; text: Words.extra(root.item.id); }
-    Label { x: 160px; y: 0; width: 99px; height: 20px; horizontal-alignment: right; font-weight: 700; text: Words.amount(root.item, slider.value); }
+    Label { x: 12px; y: 0; height: 20px; text: root.name; }
+    Label { x: 150px; y: 0; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: root.shown; }
     slider := Slider {
         x: 14.5px; y: 25px; width: 240px;
-        label: Words.extra(root.item.id);
+        label: root.name;
         trackbar: true;
-        minimum: root.item.minimum;
-        maximum: root.item.maximum;
-        step: root.item.step;
-        value: root.item.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        value: root.actual;
         enabled: root.enabled;
-        property <int> actual: root.item.value;
+        property <int> actual: root.actual;
         changed actual => { self.value = self.actual; }
-        committed(v) => { if (v != self.actual) { App.act("extra", root.item.id, v); } }
+        committed(v) => { if (v != self.actual) { root.committed(v); } }
     }
+}
+
+component ExtraDial inherits Dial {
+    in property <Extra> item;
+    name: Words.extra(root.item.id);
+    shown: Words.amount(root.item, self.value);
+    minimum: root.item.minimum;
+    maximum: root.item.maximum;
+    step: root.item.step;
+    actual: root.item.value;
+    committed(v) => { App.act("extra", root.item.id, v); }
 }
 
 component FanPanel inherits Rectangle {
@@ -706,10 +724,9 @@ component FanPanel inherits Rectangle {
     plot := Plot {
         x: 48.5px; y: 32.5px; width: 322px; height: root.height - 58.5px;
         fan: root.fan;
-        label: root.title;
         points: root.fan == 0 ? App.cpu-curve : root.fan == 1 ? App.gpu-curve : root.fan == 2 ? App.mid-curve : App.xgm-curve;
         floor-points: root.fan == 0 ? App.cpu-floor : root.fan == 1 ? App.gpu-floor : root.fan == 2 ? App.mid-floor : [];
-        accent: !App.status.apply-fans ? Classic.gray : root.fan == 0 ? Classic.standard : root.fan == 1 ? Classic.turbo : root.fan == 2 ? Classic.eco : #ffa500;
+        accent: !App.status.curves-used ? Classic.gray : root.fan == 0 ? Classic.standard : root.fan == 1 ? Classic.turbo : root.fan == 2 ? Classic.eco : #ffa500;
         grid-color: Classic.grid;
         ground: Classic.chart;
         snap: App.clamp;
@@ -799,40 +816,30 @@ export component ClassicFans inherits Window {
         if App.status.power-known: Rectangle {
         Title { x: 10px; y: 134px; icon: @image-url("icons/cpu.png"); text: @tr("Power Limits"); }
         // 两个滑杆互相推动：sPPT 不低于 SPL，CPU 上限不高于平台功耗。松开时一起保存。
-        Label { x: 12px; y: 161px; height: 20px; text: total-name; }
-        Label { x: 160px; y: 161px; width: 99px; height: 20px; horizontal-alignment: right; font-weight: 700; text: total.value + "W"; }
-        total := Slider {
-            x: 14.5px; y: 186px; width: 240px;
-            label: total-name;
-            trackbar: true;
+        total := Dial {
+            y: 161px;
+            name: total-name;
+            shown: self.value + "W";
             minimum: App.status.total-min;
             maximum: App.status.total-max;
-            step: 1;
-            value: App.status.power-total;
+            actual: App.status.power-total;
             enabled: root.on && App.status.total-known;
-            property <int> actual: App.status.power-total;
-            changed actual => { self.value = self.actual; }
             changed value => { if (App.status.second-cpu ? slow.value > self.value : slow.value < self.value) { slow.value = self.value; } }
             committed(v) => { App.act("power-limit", v, App.status.second-cpu ? min(v, slow.value) : max(v, slow.value)); }
         }
-        Label { x: 12px; y: 220px; height: 20px; text: second-name; }
-        Label { x: 160px; y: 220px; width: 99px; height: 20px; horizontal-alignment: right; font-weight: 700; text: slow.value + "W"; }
-        slow := Slider {
-            x: 14.5px; y: 245px; width: 240px;
-            label: second-name;
-            trackbar: true;
+        slow := Dial {
+            y: 220px;
+            name: second-name;
+            shown: self.value + "W";
             minimum: App.status.second-min;
             maximum: App.status.second-max;
-            step: 1;
-            value: App.status.power-slow;
+            actual: App.status.power-slow;
             enabled: root.on;
-            property <int> actual: App.status.power-slow;
-            changed actual => { self.value = self.actual; }
             changed value => { if (App.status.second-cpu ? total.value < self.value : total.value > self.value) { total.value = self.value; } }
             committed(v) => { App.act("power-limit", App.status.second-cpu ? max(v, total.value) : min(v, total.value), v); }
         }
         for row[i] in App.cpu-extras: ExtraDial {
-            x: 0; y: 279px + i * 59px;
+            y: 279px + i * 59px;
             item: row;
             enabled: root.on;
         }
@@ -854,63 +861,49 @@ export component ClassicFans inherits Window {
     }
     if root.page == 1: gpu-page := Rectangle {
         x: 0; y: 30px; width: 271px; height: root.height - 30px;
-        // `IsClockOffsetSupported` 为假时没有前两个滑杆。
-        property <length> top: App.status.no-offsets ? -124px : 0px;
+        // `IsClockOffsetSupported` 为假时没有两个偏移。
+        property <length> extras: App.status.no-offsets ? 100px : 224px;
         Title { x: 10px; y: 11px; icon: @image-url("icons/gpu.png"); text: App.status.gpu-name != "" ? App.status.gpu-name : @tr("GPU Settings"); }
-        Label { visible: core.visible; x: 12px; y: 38px; height: 20px; text: @tr("Core Clock Offset"); }
-        Label { visible: core.visible; x: 150px; y: 38px; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: (core.value > 0 ? "+" : "") + core.value + " MHz"; }
-        core := Slider {
-            visible: !App.status.no-offsets;
-            x: 14.5px; y: 63px; width: 240px;
-            label: @tr("Core Clock Offset");
-            trackbar: true;
-            minimum: App.status.core-min;
-            maximum: App.status.core-max;
-            step: 5;
-            value: App.status.gpu-core;
-            enabled: root.on && App.status.clocks-known;
-            property <int> actual: App.status.gpu-core;
-            changed actual => { self.value = self.actual; }
-            committed(v) => { if (v != self.actual) { App.act("clock-offsets", v, App.status.gpu-memory); } }
-        }
-        Label { visible: core.visible; x: 12px; y: 100px; height: 20px; text: @tr("Memory Clock Offset"); }
-        Label { visible: core.visible; x: 150px; y: 100px; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: (memory.value > 0 ? "+" : "") + memory.value + " MHz"; }
-        memory := Slider {
-            visible: !App.status.no-offsets;
-            x: 14.5px; y: 125px; width: 240px;
-            label: @tr("Memory Clock Offset");
-            trackbar: true;
-            minimum: App.status.memory-min;
-            maximum: App.status.memory-max;
-            step: 5;
-            value: App.status.gpu-memory;
-            enabled: root.on && App.status.clocks-known;
-            property <int> actual: App.status.gpu-memory;
-            changed actual => { self.value = self.actual; }
-            committed(v) => { if (v != self.actual) { App.act("clock-offsets", App.status.gpu-core, v); } }
-        }
-        Label { x: 12px; y: gpu-page.top + 162px; height: 20px; text: @tr("Core Clock Limit"); }
-        Label { x: 150px; y: gpu-page.top + 162px; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: clock.value >= 3000 ? @tr("Default") : clock.value + " MHz"; }
-        clock := Slider {
-            x: 14.5px; y: gpu-page.top + 187px; width: 240px;
-            label: @tr("Core Clock Limit");
-            trackbar: true;
+        Dial {
+            y: 38px;
+            name: @tr("Core Clock Limit");
+            shown: self.value >= 3000 ? @tr("Default") : self.value + " MHz";
             minimum: App.status.clock-min;
             maximum: 3000;
             step: 5;
-            value: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+            actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
             enabled: root.on && App.status.clocks-known;
-            property <int> actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
-            changed actual => { self.value = self.actual; }
-            committed(v) => { if (v != self.actual) { App.act("clock-limit", v >= 3000 ? 0 : v, 0); } }
+            committed(v) => { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
+        }
+        if !App.status.no-offsets: Dial {
+            y: 100px;
+            name: @tr("Core Clock Offset");
+            shown: (self.value > 0 ? "+" : "") + self.value + " MHz";
+            minimum: App.status.core-min;
+            maximum: App.status.core-max;
+            step: 5;
+            actual: App.status.gpu-core;
+            enabled: root.on && App.status.clocks-known;
+            committed(v) => { App.act("clock-offsets", v, App.status.gpu-memory); }
+        }
+        if !App.status.no-offsets: Dial {
+            y: 162px;
+            name: @tr("Memory Clock Offset");
+            shown: (self.value > 0 ? "+" : "") + self.value + " MHz";
+            minimum: App.status.memory-min;
+            maximum: App.status.memory-max;
+            step: 5;
+            actual: App.status.gpu-memory;
+            enabled: root.on && App.status.clocks-known;
+            committed(v) => { App.act("clock-offsets", App.status.gpu-core, v); }
         }
         for row[i] in App.gpu-extras: ExtraDial {
-            x: 0; y: gpu-page.top + 224px + i * 62px;
+            y: gpu-page.extras + i * 62px;
             item: row;
             enabled: root.on;
         }
         if App.status.clocks-known && !App.status.admin: Label {
-            x: 12px; y: gpu-page.top + 222px + App.gpu-extras.length * 62px; width: 247px;
+            x: 12px; y: gpu-page.extras + App.gpu-extras.length * 62px - 2px; width: 247px;
             wrap: word-wrap;
             color: Classic.muted;
             text: @tr("Clock changes need this app to run as administrator.");
@@ -918,94 +911,95 @@ export component ClassicFans inherits Window {
     }
     if root.page == 2: Rectangle {
         x: 0; y: 30px; width: 271px; height: root.height - 30px;
-        if !App.status.pawn: Label {
-            x: 12px; y: 14px; width: 247px;
-            wrap: word-wrap;
-            color: Classic.muted;
-            text: @tr("CPU undervolting and the temperature limit need the PawnIO kernel driver.");
-        }
+        // `panelDownload`
         if !App.status.pawn: RButton {
-            x: 12px; y: 62px; width: 247px; height: 24px;
+            x: 15px; y: 13px; width: 240px; height: 32px;
             text: @tr("Install PawnIO Driver (pawnio.eu)");
             secondary: true;
             clicked => { App.open-link("pawnio"); }
         }
-        if App.status.pawn: Rectangle {
-            // 核显降压占的高度。
-            property <length> igpu: App.status.undervolts-igpu ? 65px : 0px;
-            Title { x: 10px; y: 11px; icon: @image-url("icons/gauge.png"); text: @tr("CPU Temperature Limit"); }
-            Label { x: 190px; y: 11px; width: 69px; height: 20px; horizontal-alignment: right; text: temp.value < App.status.temp-max ? Words.temp(temp.value) : @tr("Default"); }
-            temp := Slider {
-                x: 8px; y: 34px; width: 255px;
-                label: @tr("CPU Temperature Limit");
+        // `panelPawnIO`：每一块高度固定，不支持的整块不占位置。
+        if App.status.pawn: tuning := Rectangle {
+            property <length> cores: App.status.undervolts ? 95px : 0px;
+            property <length> note: tuning.cores + 98px + (App.status.undervolts-igpu ? 62px : 0px);
+            property <length> buttons: tuning.note + (risky.visible ? risky.height : 0px);
+            Title { x: 10px; y: 11px; icon: @image-url("icons/temperature.png"); text: @tr("Temp Limit"); }
+            Dial {
+                y: 39px;
+                name: @tr("CPU Temp Limit");
+                shown: self.value < App.status.temp-max ? Words.temp(self.value) : @tr("Default");
                 minimum: App.status.temp-min;
                 maximum: App.status.temp-max;
-                value: App.status.temp-limit;
+                actual: App.status.temp-limit;
                 enabled: root.on;
-                property <int> actual: App.status.temp-limit;
-                changed actual => { self.value = self.actual; }
-                committed(v) => { if (v != self.actual) { App.act("temp-limit", v, 0); } }
+                committed(v) => { App.act("temp-limit", v, 0); }
             }
-            Title { visible: App.status.undervolts; x: 10px; y: 76px; icon: @image-url("icons/cpu.png"); text: @tr("CPU Undervolt"); }
-            Label { visible: App.status.undervolts; x: 190px; y: 76px; width: 69px; height: 20px; horizontal-alignment: right; text: uv.value; }
-            uv := Slider {
+            Title { visible: App.status.undervolts; x: 10px; y: 106px; icon: @image-url("icons/voltage.png"); text: @tr("Undervolting"); }
+            Dial {
                 visible: App.status.undervolts;
-                x: 8px; y: 99px; width: 255px;
-                label: @tr("CPU Undervolt");
+                y: 134px;
+                name: "CPU";
                 minimum: App.status.undervolt-min;
                 maximum: App.status.undervolt-max;
-                value: App.status.undervolt;
+                actual: App.status.undervolt;
                 enabled: root.on;
-                property <int> actual: App.status.undervolt;
-                changed actual => { self.value = self.actual; }
-                committed(v) => { if (v != self.actual) { App.act("undervolt", v, 0); } }
+                committed(v) => { App.act("undervolt", v, 0); }
             }
-            Title { visible: App.status.undervolts-igpu; x: 10px; y: 141px; icon: @image-url("icons/cpu.png"); text: @tr("iGPU Undervolt"); }
-            Label { visible: App.status.undervolts-igpu; x: 190px; y: 141px; width: 69px; height: 20px; horizontal-alignment: right; text: igpu-uv.value; }
-            igpu-uv := Slider {
+            Dial {
                 visible: App.status.undervolts-igpu;
-                x: 8px; y: 164px; width: 255px;
-                label: @tr("iGPU Undervolt");
+                y: tuning.cores + 101px;
+                name: "iGPU";
                 minimum: App.status.igpu-min;
                 maximum: App.status.igpu-max;
-                value: App.status.igpu-undervolt;
+                actual: App.status.igpu-undervolt;
                 enabled: root.on;
-                property <int> actual: App.status.igpu-undervolt;
-                changed actual => { self.value = self.actual; }
-                committed(v) => { if (v != self.actual) { App.act("igpu-undervolt", v, 0); } }
+                committed(v) => { App.act("igpu-undervolt", v, 0); }
             }
-            Check {
-                x: 12px; y: 136px + igpu; width: 140px;
-                text: @tr("Auto Apply");
-                checked: App.status.auto-tuning;
-                enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
-                toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
+            // `labelRisky`：先是警告，套用或读取之后是结果。
+            risky := Rectangle {
+                visible: App.status.undervolts || App.status.tuning-note != "";
+                x: 5px; y: tuning.note; width: 260px; height: max(121.5px, text.preferred-height + 7.5px);
+                background: #cd5c5c;
+                text := Label {
+                    x: 5px; y: 5px; width: 250px;
+                    wrap: word-wrap;
+                    color: white;
+                    text: App.status.tuning-note != "" ? App.status.tuning-note : @tr("Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you.");
+                }
             }
             RButton {
-                x: 160px; y: 133px + igpu; width: 99px; height: 25px;
+                x: 12.5px; y: tuning.buttons + 7.5px; width: 245px; height: 25px;
                 text: @tr("Apply");
                 secondary: true;
-                active: !App.status.tuning-applied;
                 enabled: root.on;
                 clicked => { App.act("apply-tuning", 0, 0); }
             }
+            Rectangle {
+                x: 13px; y: tuning.buttons + 40px; width: 244px; height: 23px;
+                background: Classic.second;
+                border-width: Classic.flat ? 0px : 0.5px;
+                border-color: Classic.border-second;
+                border-radius: 2.5px;
+                Check {
+                    x: 8px; width: 228px;
+                    centered: true;
+                    text: @tr("Auto Apply");
+                    checked: App.status.auto-tuning;
+                    enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
+                    toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
+                }
+            }
             RButton {
-                x: 160px; y: 165px + igpu; width: 99px; height: 25px;
+                x: 12.5px; y: tuning.buttons + 78px; width: 245px; height: 25px;
                 text: @tr("Read Limits");
                 secondary: true;
                 enabled: App.status.admin;
                 clicked => { App.act("read-limits", 0, 0); }
             }
-            Label {
-                x: 12px; y: 202px + igpu; width: 247px;
-                wrap: word-wrap;
-                color: Classic.muted;
-                text: App.status.tuning-note != "" ? App.status.tuning-note : App.status.admin ? @tr("Undervolting is experimental. Too much can freeze or restart the laptop. A restart clears it.") : @tr("Needs administrator");
-            }
         }
     }
 
-    Title { x: 275px; y: 7px; icon: @image-url("icons/fan.png"); text: @tr("BIOS Fan Curves"); }
+    Title { x: 275px; y: 7px; icon: @image-url("icons/fan.png"); text: "BIOS " + @tr("Fan Curves"); }
     Combo {
         x: 490px; y: 6px; width: 144px;
         label: @tr("Mode");
@@ -1061,10 +1055,11 @@ export component ClassicFans inherits Window {
     if App.status.has-mid: FanPanel { x: 271px; y: 58.5px + 2 * root.chart; height: root.chart; fan: 2; title: @tr("Mid Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 2 : root.pointing == 2 ? -1 : root.pointing; } }
     if App.status.has-xgm-fan: FanPanel { x: 271px; y: 38.5px + (root.count - 1) * (root.chart + 10px); height: root.chart; fan: 3; title: "XG Mobile, RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 3 : root.pointing == 3 ? -1 : root.pointing; } }
     property <int> pointing: -1;
-    if root.pointing >= 0: Label {
+    // `labelFansResult`。
+    if root.pointing >= 0 || App.fans-result != "": Label {
         x: 280px; y: root.foot - root.tuning - 24px; width: 380px; height: 16px;
-        text: @tr("Hold SHIFT to drag all points together");
-        color: Classic.gray;
+        text: root.pointing >= 0 ? @tr("Hold SHIFT to drag all points together") : App.fans-result;
+        color: root.pointing >= 0 ? Classic.gray : Classic.turbo;
         overflow: elide;
     }
     for row[i] in App.fan-extras: Rectangle {
@@ -1104,7 +1099,7 @@ export component ClassicFans inherits Window {
         x: 404px; y: root.foot; width: 62px; height: 24.5px;
         text: @tr("Calibrate");
         secondary: true;
-        enabled: root.on && App.busy == "";
+        enabled: root.on && App.busy == Busy.none;
         clicked => { App.act("calibrate", 0, 0); }
     }
     Rectangle {
@@ -1115,9 +1110,9 @@ export component ClassicFans inherits Window {
         border-radius: 2.5px;
         Check {
             x: 8px; width: 174px;
-            text: App.busy != "" ? App.busy + " " + App.busy-seconds + " s" : @tr("Apply Fan Curve");
+            text: @tr("Apply Fan Curve");
             checked: App.status.apply-fans;
-            enabled: root.on && App.busy == "";
+            enabled: root.on && App.busy == Busy.none;
             toggled(v) => { App.act("apply-fans", v ? 1 : 0, 0); }
         }
     }
@@ -1222,7 +1217,14 @@ component Stepper inherits Rectangle {
             commands: up ? "M 0 3 L 3 0 L 6 3 Z" : "M 0 0 L 3 3 L 6 0 Z";
             fill: Classic.fore;
         }
-        touch := TouchArea { enabled: root.enabled; clicked => { root.step(up ? 1 : -1); } }
+        touch := TouchArea { enabled: root.enabled; changed pressed => { if (self.pressed) { root.step(up ? 1 : -1); } } }
+        // 按住时先等半秒，再连续增减。
+        Timer {
+            interval: 500ms;
+            running: touch.pressed;
+            triggered => { self.interval = 50ms; root.step(up ? 1 : -1); }
+            changed running => { if (self.running) { self.interval = 500ms; } }
+        }
     }
 }
 
@@ -1268,7 +1270,7 @@ export component ClassicExtra inherits Window {
         Label { x: 19px; width: 90px; height: 20px; text: key.label + ":"; }
         Combo {
             x: 113px; width: 186px; height: 20px;
-            label: key.label;
+            label: key.label + " Action";
             model: Words.key-actions(App.status.key-kind);
             index: key.action;
             selected(action) => { App.act("bind", key.slot, action); }
@@ -1350,15 +1352,19 @@ export component ClassicExtra inherits Window {
     Label { x: 18px; y: 302px + root.shift; width: 316px; height: 18px; overflow: elide; text: @tr("Backlight timeout plugged / on battery"); }
     Stepper {
         x: 339px; y: 302px + root.shift;
-        label: @tr("Backlight timeout when plugged in");
+        label: @tr("Backlight Timeout when plugged");
         text: root.seconds(App.status.key-timeout-ac);
-        step(d) => { App.act("key-timeout", 0, clamp(App.status.key-timeout-ac + d * 10, 0, 3600)); }
+        typed-value: App.status.key-timeout-ac;
+        step(by) => { self.typed(App.status.key-timeout-ac + by); }
+        typed(to) => { if (to != App.status.key-timeout-ac) { App.act("key-timeout", 0, clamp(to, 0, 3600)); } }
     }
     Stepper {
         x: 416px; y: 302px + root.shift;
-        label: @tr("Backlight timeout on battery");
+        label: @tr("Backlight Timeout when on battery");
         text: root.seconds(App.status.key-timeout-battery);
-        step(d) => { App.act("key-timeout", 1, clamp(App.status.key-timeout-battery + d * 10, 0, 3600)); }
+        typed-value: App.status.key-timeout-battery;
+        step(by) => { self.typed(App.status.key-timeout-battery + by); }
+        typed(to) => { if (to != App.status.key-timeout-battery) { App.act("key-timeout", 1, clamp(to, 0, 3600)); } }
     }
 
     Section { x: 8px; y: 330px + root.shift; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
@@ -1395,7 +1401,7 @@ export component ClassicExtra inherits Window {
             enabled: root.on;
             toggled(v) => { App.act("standby-net", v ? 0 : 1, 0); }
         }
-        if App.status.gpu-supported: Check {
+        if App.status.nvidia: Check {
             text: @tr("Stop/Start NVIDIA services based on dGPU state");
             checked: App.status.nvidia-services;
             tip: Words.tip("nvidia");
@@ -1452,7 +1458,7 @@ export component ClassicExtra inherits Window {
             label: Words.option(row.id);
             model: Words.option-choices(row);
             index: row.value;
-            enabled: root.on && App.busy == "";
+            enabled: root.on && App.busy == Busy.none;
             selected(v) => { App.act(row.id, v, 0); }
         }
     }
@@ -1481,7 +1487,7 @@ export component ClassicExtra inherits Window {
             x: 384px; width: 104px; height: 22px;
             text: @tr("Apply");
             secondary: true;
-            enabled: root.on && App.busy == "";
+            enabled: root.on && App.busy == Busy.none;
             clicked => { App.act("cores", e-cores.picked, p-cores.picked); }
         }
     }
@@ -1503,12 +1509,12 @@ export component ClassicExtra inherits Window {
         step(by) => { self.set(self.minutes + 10 * by); }
         typed(to) => { if (to != self.minutes) { self.set(to); } }
     }
-    Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
+    Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: App.busy == Busy.services ? App.busy-text : @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
     RButton {
         x: 366px; y: 577px + root.shift + root.more; width: 124px; height: 24px;
         text: App.status.asus-services > 0 ? @tr("Stop") : @tr("Start");
         secondary: true;
-        enabled: root.on && App.status.asus-installed > 0 && App.busy == "";
+        enabled: root.on && App.status.asus-installed > 0 && App.busy == Busy.none;
         clicked => { App.act("asus-services", App.status.asus-services > 0 ? 0 : 1, 0); }
     }
     DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
@@ -1531,13 +1537,13 @@ export component ClassicOverlay inherits Window {
     }
     pure function has(index: int) -> bool { Math.mod(Math.floor(App.status.overlay-blocks / Math.pow(2, index)), 2) == 1 }
 
-    Check { x: 16px; y: 14px; text: @tr("Enabled"); checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
-    Check { x: 150px; y: 14px; text: @tr("Only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
+    Check { x: 16px; y: 14px; text: @tr("Overlay"); checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
+    Check { x: 150px; y: 14px; text: @tr("Overlay only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
     for item in [
-        { x: 0, mode: 1, text: @tr("overlay" => "Light"), tint: Classic.eco },
+        { x: 0, mode: 1, text: @tr("Overlay" => "Light"), tint: Classic.eco },
         { x: 1, mode: 0, text: @tr("Default"), tint: Classic.standard },
-        { x: 2, mode: 2, text: @tr("overlay" => "Full"), tint: Classic.turbo },
-        { x: 3, mode: 3, text: @tr("overlay" => "Complete"), tint: #ff8000 },
+        { x: 2, mode: 2, text: @tr("Overlay" => "Full"), tint: Classic.turbo },
+        { x: 3, mode: 3, text: @tr("Overlay" => "Complete"), tint: #ff8000 },
     ]: RButton {
         x: 16px + item.x * 93px; y: 44px; width: 88px; height: 30px;
         text: item.text;
@@ -1546,8 +1552,8 @@ export component ClassicOverlay inherits Window {
         clicked => { App.act("overlay-mode", item.mode, 0); }
     }
     for block[i] in [
-        "FPS", @tr("Temperatures"), @tr("Fan speed"), @tr("Power chart"), @tr("Power"), @tr("Load"),
-        @tr("clocks" => "Clocks"), "RAM / VRAM", @tr("Names"), @tr("One line"),
+        "FPS", @tr("Temperatures"), @tr("Fan"), @tr("Chart"), @tr("Power"), @tr("Load"),
+        @tr("clocks" => "Clocks"), "RAM", @tr("Labels"), @tr("Overlay" => "Inline"),
     ]: Check {
         x: Math.mod(i, 2) == 0 ? 16px : 208px;
         y: 88px + Math.floor(i / 2) * 25px;
@@ -1570,7 +1576,7 @@ export component ClassicOverlay inherits Window {
     RButton { x: 300px; y: 244px; width: 84px; height: 26px; text: @tr("Reset"); clicked => { App.act("overlay-reset", 0, 0); } }
     for track[i] in [
         { name: @tr("Size"), id: "overlay-size", minimum: 35, maximum: 300, step: 5 },
-        { name: @tr("Opacity"), id: "overlay-opacity", minimum: 0, maximum: 100, step: 5 },
+        { name: @tr("Transparency"), id: "overlay-opacity", minimum: 0, maximum: 100, step: 5 },
     ]: Rectangle {
         x: 16px; y: 280px + i * 34px; width: 368px; height: 26px;
         Label { x: 0; width: 100px; height: 100%; text: track.name; }
@@ -1592,10 +1598,10 @@ export component ClassicOverlay inherits Window {
         wrap: word-wrap;
         vertical-alignment: top;
         color: Classic.muted;
-        text: "Ctrl + Shift + Alt + O: " + @tr("Show or hide") + "\n" + "Ctrl + Shift + Alt: " + @tr("Drag to move, click to switch mode, scroll to resize, middle-click to reset the size");
+        text: @tr("•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size");
     }
     if !App.status.admin: Label {
-        x: 16px; y: 422px; width: 368px;
+        x: 16px; y: 436px; width: 368px;
         wrap: word-wrap;
         vertical-alignment: top;
         color: Classic.muted;

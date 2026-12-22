@@ -154,6 +154,15 @@ pub fn blocked_by_amd() -> bool {
     OLED_OPTIMIZATION.load(Ordering::Acquire)
 }
 
+/// `DisableOledPowerOptimization`。
+pub fn stop_amd_block() -> Result<(), String> {
+    if !oled_power::disable() {
+        return Err("PowerSettingCapabilities".to_owned());
+    }
+    OLED_OPTIMIZATION.store(false, Ordering::Release);
+    Ok(())
+}
+
 fn retry() -> RetryState {
     let retry = RETRY.lock().unwrap_or_else(PoisonError::into_inner);
     retry.unwrap_or_default()

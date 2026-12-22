@@ -84,6 +84,8 @@ pub struct EventContext {
     pub duo: bool,
     pub matrix: bool,
     pub hardware_hotkeys: bool,
+    /// `SwappedBrightness`：固件把亮度的加和减弄反了，两个键送来的事件也是反的。
+    pub swapped_brightness: bool,
 }
 
 pub fn event_actions(event: i32, context: EventContext, m5: Binding) -> Vec<Action> {
@@ -141,7 +143,7 @@ pub fn event_actions(event: i32, context: EventContext, m5: Binding) -> Vec<Acti
                     } else if context.control_only && context.oled {
                         Dimming(direction * 10)
                     } else {
-                        DisplayBrightness(direction > 0)
+                        DisplayBrightness((direction > 0) != context.swapped_brightness)
                     }
                 }
                 133 => Camera,
@@ -251,12 +253,6 @@ pub fn key_command_plan(
         "touchpad" => KeyCommandPlan::Touchpad,
         _ => KeyCommandPlan::Noop,
     }
-}
-
-pub fn backlight_level(power: Option<i32>, battery: Option<i32>, online: bool) -> i32 {
-    (if online { power } else { battery })
-        .unwrap_or(1)
-        .clamp(0, 3)
 }
 
 pub fn next_backlight(current: i32, delta: i32, maximum: i32) -> Option<i32> {
@@ -377,6 +373,23 @@ mod tests {
     }
 
     #[test]
+    fn swapped_brightness_keys_still_do_what_is_printed_on_them() {
+        for swapped_brightness in [false, true] {
+            let context = EventContext {
+                swapped_brightness,
+                ..Default::default()
+            };
+            // 正常机型：16 变暗，32 变亮。
+            for (event, up) in [(16, swapped_brightness), (32, !swapped_brightness)] {
+                assert_eq!(
+                    event_actions(event, context, Binding::None),
+                    [Action::DisplayBrightness(up)]
+                );
+            }
+        }
+    }
+
+    #[test]
     fn key_command_plan_preserves_saved_action_defaults_and_shift_direction() {
         assert_eq!(
             key_command_plan("m4", None, false, false),
@@ -406,8 +419,6 @@ mod tests {
 
     #[test]
     fn brightness_limits_wrap_and_tent_notebook_override() {
-        assert_eq!(backlight_level(None, Some(7), true), 1);
-        assert_eq!(backlight_level(None, Some(7), false), 3);
         assert_eq!(next_backlight(3, 4, 3), Some(0));
         assert_eq!(next_backlight(3, 4, 8), Some(7));
         assert_eq!(next_backlight(3, 4, -1), None);
@@ -467,14 +478,6 @@ pub struct AmbientBacklight {
 }
 
 impl AmbientBacklight {
-    pub fn init(&mut self, enabled: bool, supported: bool) -> bool {
-        let run = enabled && supported;
-        if !run {
-            *self = Self::default();
-        }
-        run
-    }
-
     pub fn observe(
         &mut self,
         lux: Option<f32>,
@@ -601,8 +604,6 @@ mod policy_tests {
         assert_eq!(ambient.observe(Some(0.), None, 2, false), Some(2));
         assert_eq!(ambient.observe(Some(2.5), None, 3, false), None);
         assert_eq!(ambient.observe(Some(2.5), None, 3, false), Some(1));
-        assert!(!ambient.init(false, true));
-        assert_eq!(ambient.last_level, None);
         assert_eq!(backlight_idle(3, 60, 60., true), BacklightIdle::Unchanged);
         assert_eq!(backlight_idle(3, 60, 61., true), BacklightIdle::TurnOff);
         assert_eq!(

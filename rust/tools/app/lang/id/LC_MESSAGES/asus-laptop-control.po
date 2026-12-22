@@ -70,6 +70,9 @@ msgstr "Bangun"
 msgid "BIOS and Driver Updates"
 msgstr "Pembaruan BIOS dan Driver"
 
+msgid "Back"
+msgstr "Latar"
+
 msgid "Backlight timeout plugged / on battery"
 msgstr "Waktu lampu latar dicolokan / baterai"
 
@@ -211,6 +214,12 @@ msgstr "Pengaturan Ekstra"
 msgid "Factory Defaults"
 msgstr "Setelan Pabrik"
 
+msgid "Fan"
+msgstr "Kipas"
+
+msgid "Fan Curves"
+msgstr "Kurva Kipas"
+
 msgid "Fans + Power"
 msgstr "Kipas + Daya"
 
@@ -278,7 +287,7 @@ msgid "Lock Screen"
 msgstr "Layar Kunci"
 
 msgid "Low"
-msgstr "Lemah"
+msgstr "Rendah"
 
 msgid "Low Battery Warning at"
 msgstr "Peringatan Baterai Rendah pada"
@@ -316,6 +325,9 @@ msgstr "Jangan Pernah"
 msgid "New updates"
 msgstr "Pembaruan Terbaru"
 
+msgid "No"
+msgstr "Tidak"
+
 msgid "No new updates"
 msgstr "Tidak ada pembaruan"
 
@@ -336,6 +348,9 @@ msgstr "Saat Baterai"
 
 msgid "One time charge to 100%"
 msgstr "Isi daya sekali hingga mencapai 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Buka Jendela GHelper_Rust"
 
 msgid "Optimal Display Brightness"
 msgstr "Kecerahan Layar Optimal"
@@ -390,6 +405,9 @@ msgstr "Reaksi"
 
 msgid "Read Limits"
 msgstr "Baca Batas"
+
+msgid "Rear Light"
+msgstr "Lampu Belakang"
 
 msgid "Rog Logo"
 msgstr "Logo Rog"
@@ -508,6 +526,9 @@ msgstr "Dimatikan"
 msgid "Underglow"
 msgstr "Cahaya Bawah"
 
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting adalah fitur eksperimental dan berisiko. Jika nilai yang diterapkan terlalu rendah untuk perangkat keras Anda, ini dapat menjadi tidak stabil, mati mendadak, atau menyebabkan kerusakan data. Jika Anda ingin mencobanya, mulailah dengan nilai kecil terlebih dahulu, klik Terapkan, dan uji apa yang cocok untuk Anda."
+
 msgid "Updates"
 msgstr "Pembaruan"
 
@@ -544,6 +565,9 @@ msgstr "Volume Bisu"
 msgid "Volume Up"
 msgstr "Volume Naik"
 
+msgid "Yes"
+msgstr "Ya"
+
 msgid "Zoom"
 msgstr "Perbesar"
 
@@ -553,18 +577,10 @@ msgstr "dGPU eksklusif"
 msgid "iGPU only"
 msgstr "Hanya iGPU"
 
-msgctxt "extras"
-msgid "Power"
-msgstr "Daya"
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Sedang"
 
-msgctxt "light"
-msgid "Custom"
-msgstr "Kustom"
-
-msgctxt "power mode"
-msgid "Balanced"
-msgstr "Seimbang"
-
-msgctxt "power mode"
-msgid "Performance"
-msgstr "Performa"
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Mati"

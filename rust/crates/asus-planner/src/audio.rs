@@ -38,13 +38,6 @@ impl AudioLevels {
         }
     }
 
-    pub fn reset(&mut self) {
-        self.maxes.clear();
-        self.last_present = 0;
-        self.envelope = 0.0;
-        self.smoothed_hue = 0.0;
-    }
-
     /// Updates the level state when at least 50 ms elapsed and eight bands exist.
     pub fn update(&mut self, now_ms: i64, fft_magnitude: &[f64]) -> bool {
         if now_ms.abs_diff(self.last_present) < 50 {
@@ -175,17 +168,5 @@ mod tests {
         assert_eq!(levels.pulse(Rgb::new(200, 100, 0)), Rgb::new(200, 100, 0));
         assert!(levels.update(2_000, &[0.0025; BANDS]));
         assert_eq!(levels.pulse(Rgb::new(200, 100, 0)), Rgb::new(25, 12, 0));
-    }
-
-    #[test]
-    fn reset_clears_observation_state() {
-        let mut levels = AudioLevels::new(0.7, 1.0);
-        assert!(levels.update(1_000, &[0.01; BANDS]));
-        levels.dominant_color(Rgb::new(255, 0, 0));
-        levels.reset();
-        assert_eq!(levels.bars, [10.0; BANDS]);
-        assert_eq!(levels.scale, 10.0);
-        assert_eq!(levels.brightness, 1.0);
-        assert!(levels.update(1_020, &[0.01; BANDS]));
     }
 }

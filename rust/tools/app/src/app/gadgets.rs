@@ -226,11 +226,11 @@ impl Core {
                 let view = self.main_view();
                 self.message(
                     view,
-                    t!("Import failed", "匯入失敗", "导入失败"),
+                    String::new(),
                     t!(
-                        "Selected file is not a valid mouse profile or corrupted.",
-                        "選取的檔案不是有效的滑鼠設定檔，或已損壞。",
-                        "所选文件不是有效的鼠标配置文件，或已损坏。"
+                        "Import failed. Selected file is not a valid mouse profile or corrupted.",
+                        "匯入失敗。選取的檔案不是有效的滑鼠設定檔，或已損壞。",
+                        "导入失败。所选文件不是有效的鼠标配置文件，或已损坏。"
                     ),
                 );
             }
@@ -593,14 +593,11 @@ impl Core {
             with(|core| {
                 core.gadgets.devices.send(Command::Detect);
                 core.background("XG Mobile", Control::init_xgm);
-                let model = &core.control.model;
-                // `IsDetachableKeyboard`：键盘装回来后要重新初始化。
-                if ["Z13", "UX8406", "UX8407"]
-                    .iter()
-                    .any(|name| model.contains_model(name))
-                {
+                // 键盘装回来后要重新初始化，并改听新装上的键盘。
+                if core.control.model.is_detachable_keyboard() {
                     core.background("function keys", |control| {
                         let result = control.init_input();
+                        keys::reopen();
                         post(|core| {
                             core.apply_mkeys(false);
                             core.apply_fn_lock();

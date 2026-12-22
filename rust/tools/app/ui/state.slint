@@ -63,6 +63,8 @@ export struct Status {
     gpu: int,
     gpu-auto: bool,
     gpu-supported: bool,
+    // `IsNVidiaGPU`
+    nvidia: bool,
     // 没有独显或没有可切换的端点时不显示这一组；没有 Eco 时给出关闭程序的按钮。
     no-gpu: bool,
     stop-gpu: bool,
@@ -90,6 +92,8 @@ export struct Status {
     smu-power: bool,
     apply-power: bool,
     apply-fans: bool,
+    // 套用曲线，或者这个机型写功耗时必须一起写曲线。
+    curves-used: bool,
     // 装有 PawnIO 驱动；降压级数为 0 或负数，温度上限为 °C。
     pawn: bool,
     // 面板旁边展开的页：0 风扇和功耗、1 设置、2 读数，-1 没有展开。
@@ -113,6 +117,8 @@ export struct Status {
     tuning-applied: bool,
     clocks-known: bool,
     gpu-name: string,
+    // 新版的标题放不下全名。
+    gpu-short: string,
     // 驱动不给可调的偏移范围。
     no-offsets: bool,
     // 核心、显存偏移的上下限和频率上限的下限。
@@ -235,14 +241,16 @@ export struct Status {
     app-memory: string,
 }
 
-// kind：0 确认写入，1 结果，2 重新启动，3 更新本程序。
+// 问题有“是”和“否”，说明只有“确定”。问题只有 app/questions.rs 里列出的几种。
 export struct Dialog {
     open: bool,
-    kind: int,
+    question: bool,
     title: string,
     body: string,
-    detail: string,
 }
+
+// 要等几秒以上的写入正在哪一处进行。
+export enum Busy { none, gpu, fans, services }
 
 export struct CurvePoint { temp: int, percent: int }
 
@@ -325,6 +333,10 @@ export global Words {
     pure public function window-title(status: Status) -> string {
         "GHelper_Rust " + (status.admin ? "—" : "-") + " " + status.model
     }
+    // 开机和换电源时重新套用原来的设置，前后相同。
+    pure public function changed(change: Change) -> string {
+        change.before == change.after ? change.after : @tr("{0} to {1}", change.before, change.after)
+    }
     // 显卡模式按钮下面的说明（`labelTipGPU`）；id 和按钮相同，4 是 XG Mobile。
     pure public function gpu-tip(id: int) -> string {
         id == 1 ? @tr("Disables dGPU to save battery") : id == 0 ? @tr("Enables dGPU for standard use")
@@ -362,30 +374,30 @@ export global Words {
     pure public function key-actions(kind: int) -> [string] {
         kind == 1 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
-            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             "Controller Mode", "--------------",
         ] : kind == 2 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
-            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             @tr("Screenpad Brightness Down"), @tr("Screenpad Brightness Up"),
         ] : kind == 3 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
-            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             @tr("Calculator"),
         ] : [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
-            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
         ]
     }
@@ -435,19 +447,19 @@ export global Words {
     }
     pure public function extra(id: int) -> string {
         id == 0 ? @tr("GPU Power") : id == 1 ? @tr("Dynamic Boost") : id == 2 ? @tr("Temperature Target")
-            : id == 3 ? @tr("Cross Loading") : id == 4 ? @tr("GPU to CPU") : id == 5 ? @tr("CPU Temperature Limit")
+            : id == 3 ? @tr("Cross Loading Processor Power") : id == 4 ? @tr("GPU to CPU Dynamic Boost") : id == 5 ? @tr("CPU Temperature Limit")
             : id == 6 ? "fPPT (CPU short boost)" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
     }
     // 新版介面的一栏较窄，上方已有分组标题。
     pure public function brief(id: int) -> string {
         id == 0 ? @tr("extras" => "Power") : id == 1 ? @tr("extras" => "Boost") : id == 2 ? @tr("extras" => "Target")
-            : id == 3 ? @tr("extras" => "Cross load") : id == 5 ? @tr("extras" => "CPU max") : id == 6 ? "fPPT" : id == 7 ? @tr("extras" => "Up")
+            : id == 3 ? @tr("extras" => "Cross load") : id == 4 ? @tr("extras" => "GPU to CPU") : id == 5 ? @tr("extras" => "CPU max") : id == 6 ? "fPPT" : id == 7 ? @tr("extras" => "Up")
             : id == 8 ? @tr("extras" => "Down") : extra(id)
     }
     // 外设设置里的固定文字，原文与 G-Helper 相同。
     // 灯板或灯条正在显示的画面。
     pure public function matrix-modes(slash: bool) -> [string] {
-        slash ? [@tr("Bounce"), @tr("Slash"), @tr("Loading"), @tr("Bit Stream"), @tr("Transmission"), @tr("Flow"), @tr("Flux"), @tr("Phantom"), @tr("Spectrum"), @tr("Hazard"), @tr("Interfacing"), @tr("Ramp"), @tr("Game Over"), @tr("Start"), @tr("Buzzer"), @tr("Static"), "FX1", "FX2", "FX3", @tr("Battery Level"), @tr("Audio"), "Dark"]
+        slash ? [@tr("Bounce"), @tr("Slash"), @tr("Loading"), @tr("Bit Stream"), @tr("Transmission"), @tr("Flow"), @tr("Flux"), @tr("Phantom"), @tr("Spectrum"), @tr("Hazard"), @tr("Interfacing"), @tr("Ramp"), @tr("Game Over"), @tr("Slash" => "Start"), @tr("Buzzer"), @tr("Slash" => "Static"), "FX1", "FX2", "FX3", @tr("Battery Level"), @tr("Audio"), "Dark"]
             : [@tr("Binary Banner"), @tr("Rog Logo"), @tr("Picture"), @tr("Clock"), @tr("Audio"), @tr("Text")]
     }
     pure public function text(name: string) -> string {
@@ -466,7 +478,7 @@ export global Words {
             : name == "Audio" ? @tr("Audio")
             : name == "Auto" ? @tr("Auto")
             : name == "Auto Power Off After" ? @tr("Auto Power Off After")
-            : name == "Background" ? @tr("Background")
+            : name == "Background" ? @tr("Back")
             : name == "Bars" ? @tr("Bars")
             : name == "Battery Level" ? @tr("Battery Level")
             : name == "Battery level indicator" ? @tr("Battery level indicator")
@@ -582,7 +594,7 @@ export global Words {
             : name
     }
     pure public function amount(row: Extra, value: float) -> string {
-        row.kind == 0 ? row.base + value + "W" : row.kind == 1 ? value + "°C"
+        row.kind == 0 ? row.base + value + "W" : row.kind == 1 ? temp(value)
             : value <= 1 ? @tr("Very Low") : value <= 2 ? @tr("Low") : value <= 3 ? @tr("Medium") : value <= 4 ? @tr("High") : @tr("Very High")
     }
 }
@@ -615,9 +627,11 @@ export global Gear {
 export global App {
     in property <Status> status: { cpu-temp: -1, gpu-temp: -1, cpu-fan: -1, gpu-fan: -1, mid-fan: -1, gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
     in-out property <Dialog> dialog;
-    // 要等几秒以上的写入；空字符串表示没有。
-    in property <string> busy;
-    in property <int> busy-seconds;
+    in property <Busy> busy;
+    // 进行中换掉那一处标签的文字。
+    in property <string> busy-text;
+    // 风扇曲线图下面的一行：测量最高转速的进度和结果，或机型不支持曲线。
+    in property <string> fans-result;
 
     in property <[CurvePoint]> cpu-curve;
     in property <[CurvePoint]> gpu-curve;

@@ -70,8 +70,10 @@ pub fn prefs(config: &LegacyConfig) -> Prefs {
         // 源码把一个字符以下的当作没有设过。
         keys: texts("", 2),
         custom: texts("_custom", 1),
-        keyboard_timeout: ["keyboard_ac_timeout", "keyboard_timeout"]
-            .map(|key| int(key).unwrap_or(0).max(0)),
+        keyboard_timeout: match ["keyboard_ac_timeout", "keyboard_timeout"].map(int) {
+            [None, None] => None,
+            seconds => Some(seconds.map(|seconds| seconds.unwrap_or(0).max(0))),
+        },
         skip_updates: is("skip_updates"),
         language: config
             .text("language")
@@ -139,7 +141,7 @@ mod tests {
         assert!(prefs.gpu_auto && prefs.topmost && prefs.nvidia_services && prefs.usbc_eco);
         assert!(!prefs.screen_auto && !prefs.stop_gpu_apps && prefs.asus_services_stopped);
         assert_eq!(prefs.clamshell, Some(2));
-        assert_eq!(prefs.keyboard_timeout, [0, 60]);
+        assert_eq!(prefs.keyboard_timeout, Some([0, 60]));
         assert_eq!(
             (prefs.fan_max, prefs.fan_max_mid),
             ([Some(71), None], Some(104))

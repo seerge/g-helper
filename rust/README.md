@@ -99,12 +99,13 @@ The tests also run on Linux: `cargo test --workspace`.
 | `crates/asus-planner` | Model rules, packets and the order of steps, without any I/O |
 | `crates/asus-acpi` | Reads and writes through the ASUS ACPI driver, with rollback |
 | `crates/asus-hid` | Windows HID access |
-| `crates/asus-model`, `config-compat`, `tracekit` | Model names, G-Helper's configuration, traces |
+| `crates/asus-model`, `config-compat` | Model names and G-Helper's configuration |
 | `tools/app` | The Windows program and its two interfaces, made with [Slint](https://slint.dev/) |
 | `tools/probe` | Command-line tool that only reads and prints JSON |
 
-[`docs/audit/record-map.tsv`](docs/audit/record-map.tsv) maps G-Helper's hardware calls to the Rust
-code. The port follows G-Helper commit `ddece35f5cb3`.
+The port follows G-Helper commit `ddece35f5cb3`. `python3 tools/codegen/compare_source.py <G-Helper folder>`
+checks that every setting, model name, text and number in its source is also here;
+[`skipped.tsv`](tools/codegen/skipped.tsv) lists the exceptions and the reasons, in Chinese.
 
 ## License
 

@@ -181,7 +181,7 @@ impl Control {
     /// `ToggleTouchpad`：ROG 由键盘切换，其他机型用 Windows 的快捷键。
     pub fn switch_touchpad(&self) {
         if self.model.contains_model("ROG") {
-            if let Err(error) = set_feature(INPUT_ID, &[INPUT_ID, 0xf4, 0x6b]) {
+            if let Some(Err(error)) = set_feature(INPUT_ID, &[INPUT_ID, 0xf4, 0x6b]) {
                 journal::write(&format!("touchpad: {error}"));
             }
         } else {

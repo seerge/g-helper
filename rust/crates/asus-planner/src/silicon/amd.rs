@@ -110,25 +110,6 @@ pub fn legacy_read(support: Option<bool>, last_tick: i64, now: i64) -> LegacyRea
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LegacyMetric {
-    Temperature { sensor_type: i32 },
-    Activity,
-    Power { power_type: i32 },
-}
-
-/// A missing entry point stops later queries and disables future legacy reads.
-/// Successful values earlier in this sequence are retained for this sample.
-pub const LEGACY_READ_ORDER: [LegacyMetric; 3] = [
-    LegacyMetric::Temperature {
-        sensor_type: LEGACY_TEMPERATURE_TYPE,
-    },
-    LegacyMetric::Activity,
-    LegacyMetric::Power {
-        power_type: LEGACY_POWER_TYPE,
-    },
-];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LegacyResult {
     Value(i32),
     Failed,
@@ -239,34 +220,6 @@ pub fn decode_total_vram_bytes(bytes: &[u8]) -> Option<i64> {
     Some(i64::from_le_bytes(bytes.get(..8)?.try_into().ok()?))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SystemClocks {
-    pub size: i32,
-    pub mode: i32,
-    pub level_count: i32,
-    pub first_clock_raw: i32,
-    pub first_voltage_raw: i32,
-    pub first_enabled: i32,
-}
-
-/// ADLODNPerformanceLevels contains three header words and one declared level.
-/// The caller supplies any record returned by GetGPUClocks, which ignores ADL status.
-pub fn decode_system_clocks(bytes: &[u8]) -> Option<SystemClocks> {
-    let field = |offset: usize| {
-        Some(i32::from_le_bytes(
-            bytes.get(offset..offset + 4)?.try_into().ok()?,
-        ))
-    };
-    Some(SystemClocks {
-        size: field(0)?,
-        mode: field(4)?,
-        level_count: field(8)?,
-        first_clock_raw: field(12)?,
-        first_voltage_raw: field(16)?,
-        first_enabled: field(20)?,
-    })
-}
-
 pub fn vram_adapter(discrete: Option<i32>, integrated: Option<i32>) -> Option<i32> {
     discrete.or(integrated)
 }
@@ -298,79 +251,8 @@ pub fn vram_info(
     )
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SceDisplay {
-    Unknown,
-    Unsupported,
-    Index(i32),
-}
-
-pub fn sce_display(displays: Option<&[(i32, i32, bool)]>) -> SceDisplay {
-    let Some(displays) = displays else {
-        return SceDisplay::Unknown;
-    };
-    displays
-        .iter()
-        .find(|&&(_, flags, state_ok)| flags & 1 != 0 && state_ok)
-        .map_or(SceDisplay::Unsupported, |&(index, _, _)| {
-            if index == -1 {
-                SceDisplay::Unsupported
-            } else {
-                SceDisplay::Index(index)
-            }
-        })
-}
-
 pub fn oled_optimization_enabled(state: Option<i32>) -> bool {
     state.is_some_and(|state| state > 1)
-}
-
-pub fn disable_oled_optimization(display: SceDisplay, adapter: i32) -> Option<(i32, i32, i32)> {
-    match display {
-        SceDisplay::Index(index) if index != -1 => Some((adapter, index, 1)),
-        _ => None,
-    }
-}
-
-pub fn vari_bright_args(
-    context_valid: bool,
-    integrated: Option<i32>,
-    enabled: i32,
-) -> Option<(i32, i32)> {
-    (context_valid.then_some(integrated).flatten()).map(|index| (index, enabled))
-}
-
-pub fn vari_bright_status(caps: Option<(i32, i32)>) -> (bool, i32, i32) {
-    caps.map_or((false, -1, -1), |(supported, enabled)| {
-        (true, supported, enabled)
-    })
-}
-
-pub const FPS_FRAME_METRICS_TYPE: i32 = 0;
-
-/// ADLFPSSettingsInput, with default zero Size and all six reserved words zero.
-pub fn fps_settings(limit: i32) -> [u8; 40] {
-    let mut bytes = [0; 40];
-    bytes[4..8].copy_from_slice(&1_i32.to_le_bytes());
-    bytes[8..12].copy_from_slice(&limit.to_le_bytes());
-    bytes[12..16].copy_from_slice(&limit.to_le_bytes());
-    bytes
-}
-
-pub fn fps_limit(bytes: Option<&[u8]>) -> i32 {
-    bytes
-        .and_then(|bytes| bytes.get(12..16))
-        .map_or(-1, |field| {
-            i32::from_le_bytes(field.try_into().expect("AC FPS field"))
-        })
-}
-
-pub fn fps_set_result(status: Option<i32>) -> i32 {
-    status.map_or(-1, |status| i32::from(status == 0))
-}
-
-pub fn fps_value(value: Option<f32>) -> f32 {
-    value.unwrap_or(0.0)
 }
 
 #[cfg(test)]
@@ -378,7 +260,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adapter_flags_vendor_and_sce_first_match() {
+    fn adapter_flags_and_vendor() {
         let base = Adapter {
             index: 5,
             exist: 1,
@@ -418,28 +300,8 @@ mod tests {
         );
         assert!(!should_load_adl(true, false));
         assert!(should_load_adl(true, true));
-        assert_eq!(sce_display(None), SceDisplay::Unknown);
-        assert_eq!(
-            sce_display(Some(&[(4, 2, true), (6, 1, false)])),
-            SceDisplay::Unsupported
-        );
-        assert_eq!(
-            sce_display(Some(&[
-                (4, 2, true),
-                (6, 1, false),
-                (7, 3, true),
-                (8, 1, true)
-            ])),
-            SceDisplay::Index(7)
-        );
-        assert_eq!(
-            disable_oled_optimization(SceDisplay::Index(7), 3),
-            Some((3, 7, 1))
-        );
         assert!(!oled_optimization_enabled(Some(1)));
         assert!(oled_optimization_enabled(Some(2)));
-        assert_eq!(vari_bright_args(true, Some(8), 4), Some((8, 4)));
-        assert_eq!(vari_bright_status(None), (false, -1, -1));
     }
 
     #[test]
@@ -544,41 +406,13 @@ mod tests {
             decode_total_vram_bytes(&[0, 0, 0x80, 0, 0, 0, 0, 0]),
             Some(8388608)
         );
-        assert_eq!(
-            decode_system_clocks(&[
-                24, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0xd0, 0xfb, 1, 0, 0x84, 3, 0, 0, 1, 0, 0, 0,
-            ]),
-            Some(SystemClocks {
-                size: 24,
-                mode: 2,
-                level_count: 1,
-                first_clock_raw: 130000,
-                first_voltage_raw: 900,
-                first_enabled: 1
-            })
-        );
     }
 
     #[test]
-    fn vram_cache_and_fps_layout() {
+    fn vram_total_is_cached() {
         assert_eq!(vram_adapter(None, Some(3)), Some(3));
         assert_eq!(vram_info(Some(3), 0, Some(8_389_631), None), (8, None));
         assert_eq!(vram_info(Some(5), 8, Some(1), Some(2)), (8, Some((2, 8))));
         assert_eq!(vram_info(Some(5), 0, Some(1048575), Some(2)), (0, None));
-        assert_eq!(
-            fps_settings(300),
-            [
-                0, 0, 0, 0, 1, 0, 0, 0, 44, 1, 0, 0, 44, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ]
-        );
-        assert_eq!(
-            fps_limit(Some(&[36, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 90, 0, 0, 0])),
-            90
-        );
-        assert_eq!(fps_limit(None), -1);
-        assert_eq!(fps_set_result(None), -1);
-        assert_eq!(fps_set_result(Some(9)), 0);
-        assert_eq!(fps_set_result(Some(0)), 1);
     }
 }

@@ -5,6 +5,7 @@ use crate::control::{Action, Control, Proposal, accepted_proof, differs, immedia
 use crate::registry::{self, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use crate::screen::Choice;
 use crate::snapshot::wide;
+use crate::text::on_or_off;
 use crate::{ambient, elevate, t};
 use asus_acpi::{DeviceId, dsts_apu_memory, dsts_cores, dsts_vram_memory, dsts_vram_options};
 use asus_acpi::{ReadOnlyAcpi, open_read_only};
@@ -255,20 +256,13 @@ impl Control {
     }
 
     pub(crate) fn extra_choice(&self, choice: Choice) -> Result<Proposal, String> {
-        let state = |on| {
-            if on {
-                t!("on", "開啟", "开启")
-            } else {
-                t!("off", "關閉", "关闭")
-            }
-        };
         let switch = |what: String, was: Option<bool>, now: bool, undo: Choice, run| {
             let was = was.ok_or_else(not_reported)?;
             differs(&was, &now)?;
             Ok::<_, String>(immediate(
                 what,
-                state(was),
-                state(now),
+                on_or_off(was),
+                on_or_off(now),
                 Some(Action::Option(undo)),
                 run,
             ))
@@ -309,7 +303,7 @@ impl Control {
                     registry::set_text(HKEY_CURRENT_USER, KEYSTONE_REGISTRY_PATH, "", value)?;
                     Ok(accepted_proof())
                 });
-                let what = t!("Keystone sound", "Keystone 音效", "Keystone 音效");
+                let what = t!("Keystone Sound", "Keystone 音效", "Keystone 音效");
                 let was = self.model.is_keystone().then(keystone);
                 switch(what, was, on, Choice::Keystone(!on), run)
             }
@@ -334,16 +328,13 @@ impl Control {
                 let steps = core_apply_plan(limits, e_index as usize, p_index as usize)
                     .ok_or_else(not_reported)?;
                 let name = |p: i32, e: i32| format!("{p} P + {e} E");
-                let mut proposal = immediate(
+                Ok(immediate(
                     t!("CPU cores", "CPU 核心數", "CPU 核心数"),
                     name(p, e),
                     name(limits.p_min + p_index, limits.e_min + e_index),
                     None,
                     move |control: &Control| control.write_steps(steps),
-                );
-                proposal.title = t!("Restart Windows now?", "現在重新啟動嗎？", "现在重启吗？");
-                proposal.body = restart_note();
-                Ok(proposal)
+                ))
             }
             Choice::Vram(index) => {
                 let menu = self.vram().ok_or_else(not_reported)?;
@@ -365,12 +356,4 @@ impl Control {
             _ => Err(not_reported()),
         }
     }
-}
-
-pub fn restart_note() -> String {
-    t!(
-        "This change takes effect after a restart. Unsaved work in open programs is lost.",
-        "重新啟動後才會生效。開著的程式中沒有儲存的內容會遺失。",
-        "重启后才会生效。打开的程序中没有保存的内容会丢失。"
-    )
 }

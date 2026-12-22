@@ -10,7 +10,7 @@ use asus_planner::ppt::ppt_limits;
 use asus_planner::silicon::pawn::{CpuTuningLimits, supports_cpu_uv, supports_igpu_uv};
 
 /// 独显的总功耗不会超过它（`GetMaxGPUPower` 接受的最大值，瓦）。
-const GPU_TOTAL: i32 = 175;
+pub const GPU_TOTAL: i32 = 175;
 
 /// `read` 是端点的读数；不小于 0 就是源码的 `IsSupported`。`mid_curve` 表示固件给出了
 /// 中间风扇的默认曲线。
