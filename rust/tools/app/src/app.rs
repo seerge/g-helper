@@ -1755,7 +1755,7 @@ impl Core {
             lines.push(status.power_flow.to_string());
         }
         if lines.is_empty() {
-            lines.push(String::from("ASUS Laptop Control"));
+            lines.push(String::from("G-Helper-Rust"));
         }
         self.tray.set_summary(lines.join("\n").into());
     }

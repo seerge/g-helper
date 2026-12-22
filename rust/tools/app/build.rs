@@ -14,8 +14,8 @@ fn main() {
     if cfg!(windows) {
         winresource::WindowsResource::new()
             .set_icon("ui/icons/app.ico")
-            .set("ProductName", "ASUS Laptop Control")
-            .set("FileDescription", "ASUS Laptop Control")
+            .set("ProductName", "G-Helper-Rust")
+            .set("FileDescription", "G-Helper-Rust")
             .compile()
             .expect("Windows resources");
     }

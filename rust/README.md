@@ -1,4 +1,4 @@
-# ASUS Laptop Control
+# G-Helper-Rust
 
 A Rust port of [G-Helper](https://github.com/seerge/g-helper) for ASUS laptops. It is one
 executable, needs no .NET runtime and follows G-Helper's logic. It is not an official ASUS
@@ -44,6 +44,13 @@ the firmware's answers decide which features are shown, and a change takes effec
 The [list of differences](docs/differences.md) covers what is missing, what behaves differently
 and what has been tested.
 
+## Download
+
+Download `GHelper_Rust.exe` from the
+[releases](https://github.com/medking82/g-helper/releases) and run it. There is nothing to
+install. Keep it in any folder; its settings are in `%APPDATA%\asus-laptop-control`. It is not
+signed, so Windows may warn you the first time.
+
 ## Before you start
 
 - Quit G-Helper first. The port does not write anything while `GHelper.exe` is running.
@@ -60,7 +67,7 @@ this directory:
 cargo build --release --locked -p asus-laptop-control
 ```
 
-The program is `target\release\asus-laptop-control.exe`. To install or update it in Program Files,
+The program is `target\release\asus-laptop-control.exe`, and you can run it from there. To install or update it in Program Files,
 run this as administrator:
 
 ```powershell

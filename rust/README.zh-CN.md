@@ -1,4 +1,4 @@
-# ASUS Laptop Control
+# G-Helper-Rust
 
 [G-Helper](https://github.com/seerge/g-helper) 的 Rust 移植版，用于 ASUS 笔记本。只有一个可执行文件，不需要
 .NET 运行时，逻辑与 G-Helper 一致。它不是 ASUS 官方产品，也不是 G-Helper 的官方版本。[English](README.md)
@@ -37,6 +37,11 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 
 缺少什么、哪里不同、测过什么，见[差异列表](docs/differences.md)（英文）。
 
+## 下载
+
+从 [Releases](https://github.com/medking82/g-helper/releases) 下载 `GHelper_Rust.exe`，直接运行，不需要安装。
+放在哪个文件夹都可以，设置保存在 `%APPDATA%\asus-laptop-control`。程序没有签名，第一次运行时 Windows 可能会提醒。
+
 ## 使用前
 
 - 先退出 G-Helper。`GHelper.exe` 运行时，本程序不写入任何设置。
@@ -52,7 +57,7 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 cargo build --release --locked -p asus-laptop-control
 ```
 
-程序在 `target\release\asus-laptop-control.exe`。要安装或更新到 Program Files，以管理员身份运行：
+程序在 `target\release\asus-laptop-control.exe`，可以直接运行。要安装或更新到 Program Files，以管理员身份运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\app\install.ps1 -Source target\release\asus-laptop-control.exe

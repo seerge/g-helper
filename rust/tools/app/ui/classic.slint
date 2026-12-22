@@ -12,7 +12,7 @@ component Reading inherits Label {
 
 // 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
 export component ClassicWindow inherits Window {
-    title: "ASUS Laptop Control — " + App.status.model;
+    title: "G-Helper-Rust — " + App.status.model;
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
