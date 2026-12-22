@@ -4,6 +4,7 @@ import { App, Change, CurvePoint, Extra, Words } from "state.slint";
 import { Swatch, ColorLayer } from "color.slint";
 import { Plot } from "chart.slint";
 import { GadgetButton } from "gadget.slint";
+import { DonateBadge } from "donate.slint";
 
 export global Tone {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -76,10 +77,13 @@ export component Act inherits Rectangle {
     in property <bool> plain: false;
     in property <color> accent: Tone.ink;
     in property <string> tip;
+    // 文字左边的图标。
+    in property <image> icon;
+    property <length> shift: root.icon.width > 0 ? 9px : 0px;
     callback clicked();
     if root.tip != "": Tooltip { Hint { text: root.tip; } }
     height: 28px;
-    min-width: label.preferred-width + (root.plain ? 8px : 24px);
+    min-width: label.preferred-width + 2 * root.shift + (root.plain ? 8px : 24px);
     border-radius: 7px;
     opacity: root.enabled ? 1 : 0.45;
     background: touch.pressed ? (root.primary ? root.accent.mix(Tone.ground, 0.75) : Tone.line.mix(Tone.ground, 0.7))
@@ -92,7 +96,16 @@ export component Act inherits Rectangle {
     accessible-label: root.text;
     accessible-enabled: root.enabled;
     accessible-action-default => { touch.clicked(); }
+    if root.shift > 0px: Image {
+        x: (parent.width - label.preferred-width) / 2 - 9px;
+        width: 14px;
+        height: 14px;
+        source: root.icon;
+        colorize: label.color;
+    }
     label := T {
+        x: root.shift;
+        width: parent.width;
         text: root.text;
         horizontal-alignment: center;
         color: root.primary ? Tone.on-accent : Tone.ink;
@@ -378,6 +391,8 @@ component Group inherits VerticalLayout {
 component Dial inherits HorizontalLayout {
     in property <string> name;
     in property <string> unit;
+    // 代替数值和单位的文字。
+    in property <string> shown;
     // 滑到尽头表示不限制。
     in property <bool> none;
     in property <int> minimum;
@@ -408,7 +423,7 @@ component Dial inherits HorizontalLayout {
         width: 62px;
         horizontal-alignment: right;
         font-size: 12px;
-        text: root.none ? @tr("None") : (root.centred && range.value > 0 ? "+" : "") + range.value + root.unit;
+        text: root.shown != "" ? root.shown : root.none ? @tr("None") : (root.centred && range.value > 0 ? "+" : "") + range.value + root.unit;
     }
 }
 
@@ -716,7 +731,7 @@ component AskSheet inherits Rectangle {
 // 点托盘图标时弹出的面板，固定在工作区右下角，不能拖动。操作与源码的主窗口一样：日常
 // 选项都在这里，曲线、设置和读数在旁边展开，再按一次收起。
 export component ModernPanel inherits Window {
-    title: "GHelper_Rust";
+    title: Words.window-title(App.status);
     icon: @image-url("icons/app.png");
     background: Tone.panel;
     default-font-family: App.status.font != "" ? App.status.font : "Bahnschrift";
@@ -1052,7 +1067,7 @@ export component ModernPanel inherits Window {
                     committed(v) => { App.act("charge", v, 0); }
                 }
             }
-            Act { height: 24px; primary: App.status.charge-full; text: "100%"; enabled: root.on; clicked => { App.act("charge-full", App.status.charge-full ? 0 : 1, 0); } }
+            Act { height: 24px; primary: App.status.charge-full; text: "100%"; tip: @tr("One time charge to 100%"); enabled: root.on; clicked => { App.act("charge-full", App.status.charge-full ? 0 : 1, 0); } }
         }
         Rectangle { height: 1px; background: Tone.line; }
         // 平时是最近一次改动；指向某行名称时换成它的依据。
@@ -1308,7 +1323,7 @@ export component ModernWindow inherits Window {
                                 proof: !App.status.admin ? @tr("Needs administrator") : App.status.tuning-applied ? @tr("Applied") : @tr("Saved, not applied");
                                 Dial {
                                     name: @tr("Limit");
-                                    unit: " °C";
+                                    shown: self.value < App.status.temp-max ? Words.temp(self.value) : @tr("Default");
                                     minimum: App.status.temp-min;
                                     maximum: App.status.temp-max;
                                     accent: self.value < App.status.temp-max ? Tone.cpu : Tone.quiet;
@@ -1426,13 +1441,22 @@ export component ModernWindow inherits Window {
         }
 
         if root.page == 1: HorizontalLayout {
-            alignment: start;
+            spacing: 12px;
             Pick {
-                width: 560px;
+                width: 488px;
                 label: @tr("Settings");
                 model: [@tr("Automation and keys"), @tr("Light and Windows"), @tr("Overlay")];
                 index: root.sheet;
                 selected(i) => { root.sheet = i; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            DonateBadge {
+                // 文字较长时加宽，不让数字盖住文字。
+                width: max(120px, give.min-width + 24px);
+                height: 30px;
+                accent: Tone.ask;
+                fore: Tone.on-accent;
+                give := Act { width: 100%; height: 100%; icon: @image-url("icons/heart.png"); text: App.status.donate-thanks ? @tr("Thank You") : @tr("Donate"); clicked => { App.open-link("donate"); } }
             }
         }
         if root.page == 1 && root.sheet == 0: HorizontalLayout {
@@ -1480,6 +1504,16 @@ export component ModernWindow inherits Window {
                     Act { text: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
                     Act { text: @tr("Classic view"); clicked => { App.open-window("classic"); } }
                     Act { text: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
+                }
+                // `panelACPI`，配置里有 `debug=1` 才有。
+                if App.debug: Group {
+                    title: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result);
+                    HorizontalLayout {
+                        spacing: 8px;
+                        command := LineEdit { width: 110px; accessible-label: @tr("Address"); placeholder-text: @tr("Address"); text: "110034"; }
+                        param := LineEdit { width: 90px; accessible-label: @tr("Value"); placeholder-text: @tr("Value"); text: "0x0303"; }
+                        Act { text: @tr("Send"); enabled: root.on; clicked => { App.test-acpi(command.text, param.text); } }
+                    }
                 }
                 HorizontalLayout {
                     alignment: start;

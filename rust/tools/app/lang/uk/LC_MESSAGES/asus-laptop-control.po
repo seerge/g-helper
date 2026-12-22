@@ -469,6 +469,9 @@ msgstr "Від батареї"
 msgid "One Zone"
 msgstr "Одна зона"
 
+msgid "One time charge to 100%"
+msgstr "Одноразовий заряд до 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Оптимальна яскравість екрана"
 

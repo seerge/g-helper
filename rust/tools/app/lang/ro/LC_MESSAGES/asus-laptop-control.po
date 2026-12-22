@@ -340,6 +340,9 @@ msgstr "Mereu activat"
 msgid "On Battery"
 msgstr "Pe baterie"
 
+msgid "One time charge to 100%"
+msgstr "Încarcă o dată la 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Luminozitate optimă a ecranului"
 

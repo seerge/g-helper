@@ -3,9 +3,9 @@ import { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, O
 import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay } from "classic.slint";
 import { ModernWindow, ModernPanel } from "modern.slint";
 import { DeviceWindow } from "device.slint";
-import { Overlay, OverlayRow, OverlayBlocks } from "overlay.slint";
+import { Grid, Overlay, OverlayRow, OverlayBlocks } from "overlay.slint";
 
-export { Overlay, OverlayRow, OverlayBlocks }
+export { Grid, Overlay, OverlayRow, OverlayBlocks }
 
 export { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, OptionRow, Extra, Light, Words, Field, KeyCap, Gadget, Gear }
 export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay, ModernWindow, ModernPanel, DeviceWindow }
@@ -13,24 +13,30 @@ export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverla
 // `ToastIcon`。
 export enum ToastIcon { none, brightness-up, brightness-down, backlight-up, backlight-down, touchpad, microphone, microphone-mute, fn-lock, battery, charger, controller }
 
-// 屏幕下方的短暂提示。
+// 屏幕下方的短暂提示（`ToastForm`）。尺寸都是屏幕像素，不随 Windows 缩放变化。
 export component Toast inherits Window {
     in property <string> message;
+    // `toastText.Length`。
+    in property <int> letters;
     in property <ToastIcon> picture;
-    property <length> shift: root.picture == ToastIcon.none ? 0px : 34px;
-    in property <string> font;
+    property <length> shift: root.picture == ToastIcon.none ? 0px : 40phx;
+    // 源码的宽度按字母估算；本程序自己的中文提示较长，放不下时加宽。
+    property <length> fit: max(300phx, (100 + root.letters * 22) * 1phx, label.preferred-width + 2 * root.shift + 20phx);
+    // 应有的宽度，用来认出窗口已经换好大小。
+    out property <physical-length> wide: root.fit;
     title: "GHelper_Rust";
     no-frame: true;
     always-on-top: true;
-    background: #202020;
-    default-font-family: root.font != "" ? root.font : "Segoe UI";
-    height: 52px;
-    width: max(200px, label.preferred-width + 48px + root.shift);
+    background: transparent;
+    default-font-family: "Segoe UI";
+    height: 100phx;
+    width: root.fit;
+    Rectangle { border-radius: 10phx; background: black.with-alpha(150 / 255); }
     if root.picture != ToastIcon.none: Image {
-        x: 16px;
-        y: (parent.height - self.height) / 2;
-        width: 28px;
-        height: 28px;
+        x: 18phx;
+        y: 18phx;
+        width: 64phx;
+        height: 64phx;
         source: root.picture == ToastIcon.brightness-up ? @image-url("icons/toast-brightness-up.png")
             : root.picture == ToastIcon.brightness-down ? @image-url("icons/toast-brightness-down.png")
             : root.picture == ToastIcon.backlight-up ? @image-url("icons/toast-backlight-up.png")
@@ -45,12 +51,14 @@ export component Toast inherits Window {
     }
     label := Text {
         x: root.shift;
-        width: parent.width - root.shift;
+        width: parent.width;
+        height: 100%;
         text: root.message;
         // 屏幕阅读器读出提示，不需要焦点。
         accessible-live-region: polite;
         color: #ffffff;
-        font-size: 16px;
+        font-size: 36phx;
+        font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -90,8 +98,10 @@ export component Tray inherits SystemTrayIcon {
     clicked => { root.open(); }
 
     Menu {
+        MenuItem { title: @tr("Mode"); enabled: false; }
         for name[i] in root.modes: MenuItem { title: name; checkable: true; checked: root.mode == i; enabled: root.writable; activated => { root.act("mode-pick", i); } }
         MenuSeparator { }
+        if root.gpu-supported || root.mux-supported: MenuItem { title: @tr("GPU Mode"); enabled: false; }
         if root.gpu-supported: MenuItem { title: @tr("Eco"); checkable: true; checked: root.gpu == 1 && !root.gpu-auto; enabled: root.writable && !root.switching; activated => { root.act("gpu", 1); } }
         if root.gpu-supported || root.mux-supported: MenuItem { title: @tr("Standard"); checkable: true; checked: root.gpu == 0 && !(root.gpu-auto && root.gpu-supported); enabled: root.writable && !root.switching; activated => { root.act("gpu", 0); } }
         if root.mux-supported: MenuItem { title: @tr("Ultimate"); checkable: true; checked: root.gpu == 2; enabled: root.writable && !root.switching; activated => { root.act("gpu", 2); } }

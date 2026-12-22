@@ -7,6 +7,9 @@ msgstr ""
 msgid "A previous value could not be restored. Restart the app before changing anything else."
 msgstr "先前有一個值沒有恢復成功。請重新啟動程式後再做改動。"
 
+msgid "ACPI DEVS Test"
+msgstr "ACPI DEVS 測試"
+
 msgid "ASUS background services"
 msgstr "ASUS 背景服務"
 
@@ -18,6 +21,9 @@ msgstr "自適應 ANC"
 
 msgid "Add"
 msgstr "新增"
+
+msgid "Address"
+msgstr "位址"
 
 msgid "Advanced"
 msgstr "進階"
@@ -784,6 +790,9 @@ msgstr "單區"
 msgid "One line"
 msgstr "單行"
 
+msgid "One time charge to 100%"
+msgstr "僅本次將電力充滿"
+
 msgid "Only in games"
 msgstr "只在遊戲中顯示"
 
@@ -976,6 +985,9 @@ msgstr "滾輪"
 msgid "Secondary"
 msgstr "次要"
 
+msgid "Send"
+msgstr "傳送"
+
 msgid "Serial"
 msgstr "序號"
 
@@ -1167,6 +1179,9 @@ msgstr "更新驅動"
 
 msgid "Use this curve"
 msgstr "套用這條曲線"
+
+msgid "Value"
+msgstr "數值"
 
 msgid "Version"
 msgstr "版本"

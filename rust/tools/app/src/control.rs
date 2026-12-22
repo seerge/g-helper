@@ -28,7 +28,7 @@ use asus_acpi::write::{
 use asus_acpi::{
     DeviceId, FanDevice, Firmware, ReadOnlyAcpi, WindowsAcpiWriter, dsts_device_value,
     dsts_fan_hysteresis, gpu_eco_device, normalize_battery_charge_limit, open_read_only,
-    open_write_coordinator, running_foreign_writer,
+    open_write_coordinator, parse_devs_test, running_foreign_writer, set_battery_charge_limit_wmi,
 };
 use asus_model::ModelIdentity;
 use asus_planner::silicon::nvidia::MAX_CLOCK_MHZ;
@@ -517,6 +517,29 @@ impl Control {
             coordinator: open_write_coordinator(authority).map_err(|error| error.to_string())?,
             _turn: turn,
         })
+    }
+
+    /// `ButtonACPISend_Click`：固件返回什么都算完成，由面板显示。只有配置里有
+    /// `debug=1` 时可用；与其他写入一样先过检查、再拿写入锁。
+    pub fn send_acpi_test(&self, command: &str, value: &str) -> Result<i32, String> {
+        if !self.is("debug") {
+            return Err("debug is not set".to_owned());
+        }
+        let (device, status) = parse_devs_test(command, value)?;
+        self.gate()?;
+        let name = format!("TestACPI {:08X} {status:04X}", device.raw());
+        let writer = Self::coordinator(self.accepted_authority()?)?;
+        let result = match writer.send_devs_test(device, status) {
+            Ok(result) => result,
+            // 源码不看 `DeviceIoControl` 是否成功，失败时结果是 0；这里另外记下原因。
+            Err(WriteError::Io(error)) => {
+                journal::write(&format!("{name}: {error}"));
+                0
+            }
+            Err(error) => return Err(format!("{name}: {}", self.write_error(&error))),
+        };
+        journal::write(&format!("{name} = {status} : {}", devs_status(result)));
+        Ok(result)
     }
 
     fn mux_device(&self) -> DeviceId {
@@ -1737,6 +1760,29 @@ pub(crate) fn windows_proof() -> String {
     )
 }
 
+/// `DeviceSet` 写日志时的结果。
+fn devs_status(result: i32) -> String {
+    if result == 1 {
+        "OK".to_owned()
+    } else {
+        result.to_string()
+    }
+}
+
+/// `DeviceSetWmi`：ACPI 驱动打不开时经 WMI 写一次充电上限，失败只记日志。
+fn write_charge_wmi(limit: i32) -> bool {
+    match set_battery_charge_limit_wmi(limit) {
+        Ok(result) => {
+            journal::write(&format!("WMI DEVS = {limit} : {}", devs_status(result)));
+            result == 1
+        }
+        Err(error) => {
+            journal::write(&format!("WMI DEVS: {error}"));
+            false
+        }
+    }
+}
+
 /// `Charge`：登录之前以 SYSTEM 身份写入充电上限，再点亮键盘，然后退出。
 pub fn apply_at_boot(model: ModelIdentity, memory: Memory) -> Result<(), String> {
     let control = Control::new(
@@ -1750,11 +1796,13 @@ pub fn apply_at_boot(model: ModelIdentity, memory: Memory) -> Result<(), String>
         control.wake_keyboard();
     }
     let mut result = Ok(());
-    if control
+    let limit = control
         .saved_charge_limit()
-        .is_some_and(|limit| limit < BATTERY_LIMIT_MAX)
+        .filter(|limit| *limit < BATTERY_LIMIT_MAX);
+    // 与源码一样，打不开驱动就立刻改经 WMI 写。没有写成时才等驱动就绪。
+    if let Some(limit) = limit
+        && !(open_read_only().is_err() && write_charge_wmi(limit))
     {
-        // 驱动可能还没就绪。
         for _ in 0..BOOT_TRIES {
             result = control.write_charge();
             if result.is_ok() || control.locked() {

@@ -481,6 +481,9 @@ msgstr "Pilde"
 msgid "One Zone"
 msgstr "Tek Bölge"
 
+msgid "One time charge to 100%"
+msgstr "Tek seferlik %100'e kadar şarj"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimum Ekran Parlaklığı"
 

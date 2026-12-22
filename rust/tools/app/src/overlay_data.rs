@@ -124,48 +124,141 @@ pub struct Chart {
     pub gpu_area: String,
     pub cpu_line: String,
     pub gpu_line: String,
+    /// `_totalPen` 的点线。
+    pub total_line: String,
 }
 
-/// 两块叠加面积和它们的上沿。横坐标 0 至 120，纵坐标 0 至 `rows`；
-/// 峰值至少按 10 W 计算，与 `DrawStackedChart` 相同。
-pub fn chart(history: &[(f32, f32)], rows: f32) -> Chart {
-    use std::fmt::Write;
-    if history.len() < 2 {
-        return Default::default();
+/// 图上保留的次数；还没有读数的位置画成 0 W。
+pub const HISTORY: usize = 60;
+
+/// `S`：单精度的尺寸乘以缩放，舍去小数。
+pub fn scaled(scale: f32, base: i32) -> i32 {
+    (base as f32 * scale) as i32
+}
+
+/// `textY`：文字离这一行顶部的像素数。`Math.Round` 把一半舍入到偶数。
+pub fn text_nudge(scale: f32) -> i32 {
+    scale.round_ties_even() as i32
+}
+
+/// `DrawBatteryIcon` 的 `fillH`：电量对应的像素数。
+pub fn battery_fill(scale: f32, level: i32) -> i32 {
+    let body = scaled(scale, 15) - scaled(scale, 2).max(1);
+    let inner = body - 2 * scaled(scale, 1).max(1);
+    (f64::from(inner * level.clamp(0, 100)) / 100.).round_ties_even() as i32
+}
+
+/// 负载条的格子，单位是屏幕像素。
+#[derive(Debug, PartialEq)]
+pub struct BarCells {
+    pub count: i32,
+    pub height: i32,
+    /// 每格连同一个像素的间隔。
+    pub pitch: i32,
+    /// 离这一行顶部的距离。
+    pub top: i32,
+}
+
+/// `PerformPaint` 的 `numCells`：条高大致固定，格子和间隔都是整数个像素。
+pub fn bar_cells(scale: f32) -> BarCells {
+    const GAP: i32 = 1;
+    let height = scaled(scale, 1).max(1);
+    let pitch = height + GAP;
+    let count = ((scaled(scale, 15) + GAP) / pitch).max(2);
+    let bar = count * height + (count - 1) * GAP;
+    BarCells {
+        count,
+        height,
+        pitch,
+        top: (scaled(scale, 18) - bar) / 2 - scaled(scale, 1),
     }
-    let peak = history
+}
+
+/// 两块叠加面积、它们的上沿和总功耗的点线，坐标范围是 `width` 乘 `height`；
+/// 峰值至少按 10 W 计算，与 `DrawStackedChart` 相同。`dot` 是点线的粗细。
+pub fn chart(history: &[(f32, f32)], width: f32, height: f32, dot: f32) -> Chart {
+    use std::fmt::Write;
+    let recent = &history[history.len().saturating_sub(HISTORY)..];
+    let mut points = [(0f32, 0f32); HISTORY];
+    points[HISTORY - recent.len()..].copy_from_slice(recent);
+    let peak = points
         .iter()
         .fold(10f32, |peak, (cpu, gpu)| peak.max(cpu + gpu));
-    let start = 60usize.saturating_sub(history.len());
-    let across = |index: usize| (start + index) as f32 * 120. / 59.;
-    let height = |watts: f32| rows - watts / peak * rows;
-    let line = |top: &dyn Fn(&(f32, f32)) -> f32| {
+    let line = |top: &dyn Fn(&(f32, f32)) -> f32| -> Vec<(f32, f32)> {
+        let step = width / (HISTORY - 1) as f32;
+        (points.iter().enumerate())
+            .map(|(index, point)| (index as f32 * step, height - top(point) / peak * height))
+            .collect()
+    };
+    let path = |points: &mut dyn Iterator<Item = &(f32, f32)>| {
         let mut path = String::new();
-        for (index, point) in history.iter().enumerate() {
+        for (index, (x, y)) in points.enumerate() {
             let command = if index == 0 { 'M' } else { 'L' };
-            let _ = write!(
-                path,
-                "{command} {:.1} {:.1} ",
-                across(index),
-                height(top(point))
-            );
+            let _ = write!(path, "{command} {x:.2} {y:.2} ");
         }
         path
     };
-    let area = |top: &dyn Fn(&(f32, f32)) -> f32, bottom: &dyn Fn(&(f32, f32)) -> f32| {
-        let mut path = line(top);
-        for (index, point) in history.iter().enumerate().rev() {
-            let _ = write!(path, "L {:.1} {:.1} ", across(index), height(bottom(point)));
-        }
-        path.push('Z');
-        path
+    let base = line(&|_| 0.);
+    let cpu = line(&|point| point.0);
+    let total = line(&|point| point.0 + point.1);
+    let area = |top: &[(f32, f32)], bottom: &[(f32, f32)]| {
+        path(&mut top.iter().chain(bottom.iter().rev())) + "Z"
     };
     Chart {
-        cpu_area: area(&|point| point.0, &|_| 0.),
-        gpu_area: area(&|point| point.0 + point.1, &|point| point.0),
-        cpu_line: line(&|point| point.0),
-        gpu_line: line(&|point| point.0 + point.1),
+        cpu_area: area(&cpu, &base),
+        gpu_area: area(&total, &cpu),
+        cpu_line: path(&mut cpu.iter()),
+        gpu_line: path(&mut total.iter()),
+        total_line: dotted(&total, dot),
     }
+}
+
+/// `DashStyle.Dot`：点和间隔都与线一样粗，经过折点时不重新开始。
+/// Slint 的 `stroke-dash-array` 只接受固定的长度，不能随缩放变化，所以在这里切开。
+fn dotted(points: &[(f32, f32)], dot: f32) -> String {
+    use std::fmt::Write;
+    let mut path = String::new();
+    if dot <= 0. {
+        return path;
+    }
+    // 当前这一段（点或间隔）还剩多长。
+    let (mut drawn, mut left, mut started) = (true, dot, false);
+    for pair in points.windows(2) {
+        let ((x, y), (to_x, to_y)) = (pair[0], pair[1]);
+        let length = (to_x - x).hypot(to_y - y);
+        let at = |along: f32| {
+            let part = along / length;
+            (x + (to_x - x) * part, y + (to_y - y) * part)
+        };
+        let mut along = 0.;
+        while along < length {
+            if drawn && !started {
+                let (x, y) = at(along);
+                let _ = write!(path, "M {x:.2} {y:.2} ");
+                started = true;
+            }
+            let step = left.min(length - along);
+            along += step;
+            left -= step;
+            if drawn {
+                let (x, y) = at(along);
+                let _ = write!(path, "L {x:.2} {y:.2} ");
+            }
+            // 剩下的长度小到加不上去时也算画完，免得停在原处。
+            if left <= dot * 0.001 {
+                (drawn, left, started) = (!drawn, dot, false);
+            } else if step < dot * 0.001 {
+                break;
+            }
+        }
+    }
+    path
+}
+
+/// `FlushSession`：游戏在渲染时每次都交出缓冲区，否则每秒一次。
+pub fn flush_due(rate: f64, since_last: i64, frequency: i64) -> bool {
+    const MIN_FLUSH_FPS: f64 = 10.;
+    rate >= MIN_FLUSH_FPS || since_last >= frequency
 }
 
 /// `SampleFps`：最近一秒内的平均帧率；超过四秒没有新帧就是 0。
@@ -343,17 +436,95 @@ mod tests {
 
     #[test]
     fn chart_stacks_gpu_on_cpu() {
-        let Chart {
-            cpu_area: cpu,
-            gpu_area: gpu,
-            cpu_line,
-            ..
-        } = chart(&[(10., 10.), (5., 0.)], 100.);
-        assert_eq!(cpu_line, "M 118.0 50.0 L 120.0 75.0 ");
-        assert_eq!(
-            cpu,
-            "M 118.0 50.0 L 120.0 75.0 L 120.0 100.0 L 118.0 100.0 Z"
+        let lines = chart(&[(10., 10.), (5., 0.)], 118., 100., 1.5);
+        // 还没有读数的位置贴着底边。
+        assert!(lines.cpu_line.starts_with("M 0.00 100.00 L 2.00 100.00 "));
+        assert!(
+            lines
+                .cpu_line
+                .ends_with("L 114.00 100.00 L 116.00 50.00 L 118.00 75.00 ")
         );
-        assert_eq!(gpu, "M 118.0 0.0 L 120.0 75.0 L 120.0 75.0 L 118.0 50.0 Z");
+        assert!(lines.gpu_line.ends_with("L 116.00 0.00 L 118.00 75.00 "));
+        assert!(lines.cpu_area.ends_with("L 2.00 100.00 L 0.00 100.00 Z"));
+        assert!(
+            lines
+                .gpu_area
+                .contains("L 116.00 0.00 L 118.00 75.00 L 118.00 75.00 L 116.00 50.00 ")
+        );
+        assert_eq!(lines.gpu_line.matches(['M', 'L']).count(), HISTORY);
+    }
+
+    #[test]
+    fn chart_keeps_the_newest_points_and_a_minimum_peak() {
+        let mut history = vec![(500., 0.); 5];
+        history.extend([(5., 0.); HISTORY]);
+        let lines = chart(&history, 59., 10., 1.);
+        assert!(lines.cpu_line.starts_with("M 0.00 5.00 "));
+        assert!(lines.cpu_line.ends_with("L 59.00 5.00 "));
+    }
+
+    #[test]
+    fn total_line_is_dotted_across_corners() {
+        assert_eq!(
+            dotted(&[(0., 0.), (5., 0.)], 1.),
+            "M 0.00 0.00 L 1.00 0.00 M 2.00 0.00 L 3.00 0.00 M 4.00 0.00 L 5.00 0.00 "
+        );
+        // 第二个点跨过折点，不断开。
+        assert_eq!(
+            dotted(&[(0., 0.), (5., 0.), (5., 3.)], 2.),
+            "M 0.00 0.00 L 2.00 0.00 M 4.00 0.00 L 5.00 0.00 L 5.00 1.00 "
+        );
+        assert_eq!(dotted(&[(0., 0.), (5., 0.)], 0.), "");
+        // 240 个像素的平线，点和间隔各 1.5。
+        let flat = chart(&[], 240., 74., 1.5).total_line;
+        assert_eq!(flat.matches('M').count(), 80);
+    }
+
+    #[test]
+    fn bars_use_whole_pixel_cells() {
+        // 默认大小：缩放 2，正好十格。
+        let cells = |count, height, pitch, top| BarCells {
+            count,
+            height,
+            pitch,
+            top,
+        };
+        assert_eq!(bar_cells(2.), cells(10, 2, 3, 1));
+        assert_eq!(bar_cells(1.), cells(8, 1, 2, 0));
+        assert_eq!(bar_cells(1.4), cells(11, 1, 2, 1));
+        assert_eq!(bar_cells(3.), cells(11, 3, 4, 2));
+        assert_eq!(scaled(1.4, 15), 21);
+        assert_eq!(scaled(2.2, 8), 17);
+    }
+
+    #[test]
+    fn sizes_are_cut_in_single_precision() {
+        let size = |percent: i32, base| scaled(2. * (percent as f32 / 100.), base);
+        assert_eq!(size(130, 90), 233);
+        assert_eq!([120, 30, 90].map(|base| size(105, base)), [251, 62, 188]);
+        assert_eq!(size(210, 120), 503);
+        // 双精度的乘积在这里会少一个像素。
+        assert_eq!(
+            [120, 30, 90, 5].map(|base| size(90, base)),
+            [216, 54, 162, 9]
+        );
+    }
+
+    #[test]
+    fn halves_round_to_even() {
+        assert_eq!([2., 2.5, 3., 4.5].map(text_nudge), [2, 2, 3, 4]);
+        // 默认大小时里面高 22。
+        assert_eq!(
+            [0, 75, 100, 120].map(|level| battery_fill(2., level)),
+            [0, 16, 22, 22]
+        );
+        assert_eq!(battery_fill(1., 83), 9);
+    }
+
+    #[test]
+    fn flushes_follow_the_frame_rate() {
+        assert!(flush_due(10., 0, 1000));
+        assert!(!flush_due(9.9, 999, 1000));
+        assert!(flush_due(0., 1000, 1000));
     }
 }

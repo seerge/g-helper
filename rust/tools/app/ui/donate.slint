@@ -2,7 +2,9 @@
 import { App } from "state.slint";
 import { Classic, RButton } from "classic-kit.slint";
 
-export component DonateButton inherits Rectangle {
+export component DonateBadge inherits Rectangle {
+    in property <color> accent;
+    in property <color> fore;
     property <int> badge: App.status.donate-badge;
     // 数字变大时弹几下：每 30 ms 向目标靠近三成。
     property <int> seen;
@@ -37,28 +39,34 @@ export component DonateButton inherits Rectangle {
             MenuSeparator { }
             MenuItem { title: @tr("Cancel"); }
         }
-        RButton {
-            width: 100%; height: 100%;
-            text: App.status.donate-thanks ? @tr("Thank You") : @tr("Donate");
-            icon: @image-url("icons/heart.png");
-            inline-icon: true;
-            secondary: true;
-            clicked => { App.open-link("donate"); }
-        }
+        @children
     }
     if root.badge > 0: Rectangle {
         x: root.width - root.height / 2 - self.width / 2;
         y: root.height / 2 - self.height / 2;
         width: 14px * root.pop; height: self.width;
         border-radius: self.width / 2;
-        background: Classic.turbo;
+        background: root.accent;
         Text {
             text: root.badge;
-            color: white;
+            color: root.fore;
             font-size: 10.5px * root.pop;
             font-weight: 700;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+    }
+}
+
+export component DonateButton inherits DonateBadge {
+    accent: Classic.turbo;
+    fore: white;
+    RButton {
+        width: 100%; height: 100%;
+        text: App.status.donate-thanks ? @tr("Thank You") : @tr("Donate");
+        icon: @image-url("icons/heart.png");
+        inline-icon: true;
+        secondary: true;
+        clicked => { App.open-link("donate"); }
     }
 }

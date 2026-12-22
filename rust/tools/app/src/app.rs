@@ -52,7 +52,7 @@ use windows_sys::Win32::Globalization::{
 };
 use windows_sys::Win32::System::Threading::{
     CreateEventW, GetCurrentProcess, INFINITE, NORMAL_PRIORITY_CLASS, SetEvent, SetPriorityClass,
-    WaitForSingleObject,
+    SetProcessWorkingSetSize, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     VK_LWIN, VK_MEDIA_PLAY_PAUSE, VK_OEM_1, VK_SNAPSHOT, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
@@ -60,15 +60,15 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DeleteMenu, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetSystemMenu, GetWindowLongPtrW,
-    HTCAPTION, MF_BYCOMMAND, SC_MOVE, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_SHOWNORMAL,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
-    SetWindowLongPtrW, SetWindowPos, SystemParametersInfoW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+    DeleteMenu, GWL_EXSTYLE, GWL_STYLE, GetSystemMenu, GetWindowLongPtrW, HTCAPTION, MF_BYCOMMAND,
+    SC_MOVE, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_SHOWNORMAL, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, SystemParametersInfoW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
 };
 
 mod gadgets;
 mod options;
+mod toast;
 use crate::ally::manager::{Ally, Command as AllyCommand, fps_text};
 use crate::matrix::manager::{Command as MatrixCommand, Matrix};
 use gadgets::{Gadgets, parse_color};
@@ -83,9 +83,10 @@ use ui::{
     OptionRow, Reading, Status, Toast, ToastIcon, Tray, UpdateRow, Words,
 };
 
-const SENSOR_INTERVAL: Duration = Duration::from_secs(1);
-const SETTINGS_EVERY: u32 = 5;
-const PERIPHERALS_EVERY: u32 = 60;
+/// `sensor_timer` 的默认值（毫秒）。
+const SENSOR_TIMER: i32 = 1000;
+const SETTINGS_INTERVAL: Duration = Duration::from_secs(5);
+const PERIPHERALS_INTERVAL: Duration = Duration::from_secs(60);
 /// 图上保留的历史点数。
 const TRAIL: usize = 180;
 /// `SetAutoModes` 的 `skipDelay`：刚套用过就不再重复，唤醒时间隔更长。
@@ -114,7 +115,6 @@ const XGM_RANGE: Range = Range {
 };
 /// 窗口隐藏这么久之后卸载 NVIDIA 的程序库。
 const GPU_IDLE: Duration = Duration::from_secs(10);
-const TOAST_TIME: Duration = Duration::from_secs(2);
 /// 询问是否更新本程序的对话框，见 `Dialog.kind`。
 const OFFER: i32 = 3;
 /// 询问是否重启；没有等待确认的写入时表示已经写好了。
@@ -253,7 +253,9 @@ const CUSTOM_COLORS: &str = "aura_color_custom";
 struct Core {
     control: Arc<Control>,
     reader: mpsc::Sender<()>,
-    visible: Arc<AtomicBool>,
+    /// 每隔多少毫秒读一次传感器；0 是不读，见 `interface::sensor_interval`。
+    sensor_wait: Arc<AtomicI32>,
+    sensor_timer: i32,
     hotkeys: Hotkeys,
     prefs: Prefs,
     startup: bool,
@@ -313,6 +315,8 @@ struct Core {
     /// 还没回来的查询数；窗口打开和刷新时各查 BIOS 和驱动。
     checking: u8,
     updates_error: String,
+    /// 调试面板最近一次的结果，空字符串为还没有。
+    acpi_result: String,
     serial: String,
     /// 比当前版本新的发布。
     release: Option<Release>,
@@ -325,6 +329,8 @@ struct Core {
     toast: Option<Toast>,
     overlay: Option<GameOverlay>,
     overlay_timer: slint::Timer,
+    /// 浮层关着时保管的功耗图读数。
+    overlay_history: Vec<(f32, f32)>,
     /// 键盘灯没有因为闲置而关掉。
     backlight_active: bool,
     /// 屏幕翻成帐篷，键盘灯关着。
@@ -402,10 +408,15 @@ pub fn run() -> Result<(), String> {
     let control = Arc::new(Control::new(model.clone(), prefs.memory.clone()));
     control.attach_lights();
     crate::windows_settings::attach_settings(&control);
-    let visible = Arc::new(AtomicBool::new(control.is("sensors_always")));
+    let sensor_timer = (control.option("sensor_timer"))
+        .filter(|wait| *wait > 0)
+        .unwrap_or(SENSOR_TIMER);
+    let always = control.is("sensors_always");
+    let sensor_wait = interface::sensor_interval(sensor_timer, false, always, false);
+    let sensor_wait = Arc::new(AtomicI32::new(sensor_wait));
     let (reader, requests) = mpsc::channel();
     control.attach_reader(reader.clone());
-    spawn_reader(Arc::clone(&control), Arc::clone(&visible), requests);
+    spawn_reader(Arc::clone(&control), Arc::clone(&sensor_wait), requests);
     let ending = Arc::clone(&control);
     let allowed = || matches!(asus_acpi::running_foreign_writer(), Ok(None));
     let devices = Arc::new(Devices::start(allowed, |found| {
@@ -468,7 +479,8 @@ pub fn run() -> Result<(), String> {
     let core = Core {
         control,
         reader,
-        visible,
+        sensor_wait,
+        sensor_timer,
         hotkeys,
         startup: startup::scheduled().unwrap_or(false),
         pawn: smu::installed(),
@@ -515,6 +527,7 @@ pub fn run() -> Result<(), String> {
         overlay_settings: None,
         checking: 0,
         updates_error: String::new(),
+        acpi_result: String::new(),
         serial: String::new(),
         release: None,
         release_checked: None,
@@ -525,6 +538,7 @@ pub fn run() -> Result<(), String> {
         toast: None,
         overlay: None,
         overlay_timer: slint::Timer::default(),
+        overlay_history: Vec::new(),
         backlight_active: true,
         tent: false,
         gadgets: Gadgets::new(devices, matrix, ally),
@@ -615,25 +629,32 @@ pub fn run() -> Result<(), String> {
         }
     });
     let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
-        with(|core| {
-            core.share_backlight();
-            if core.main_visible() {
-                core.gadgets.refresh(false);
-            }
-            if core
-                .busy
-                .as_ref()
-                .is_some_and(|(request, ..)| request.long())
-            {
-                core.push();
-            }
-            // 托盘提示在指向托盘时更新。
-            if !core.visible.load(Ordering::Acquire) && over_taskbar() {
-                let _ = core.reader.send(());
-            }
-        });
-    });
+    let mut hovered = false;
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_secs(1),
+        move || {
+            with(|core| {
+                core.share_backlight();
+                if core.main_visible() {
+                    core.gadgets.refresh(false);
+                }
+                if core
+                    .busy
+                    .as_ref()
+                    .is_some_and(|(request, ..)| request.long())
+                {
+                    core.push();
+                }
+                // `TrayIcon_MouseMove`：托盘提示在指向托盘时更新，至少隔两秒。
+                hovered =
+                    !hovered && core.sensor_wait.load(Ordering::Acquire) == 0 && over_taskbar();
+                if hovered {
+                    let _ = core.reader.send(());
+                }
+            });
+        },
+    );
     let idle = slint::Timer::default();
     let refresh = with(|core| core.control.option("keyboard_timeout_refresh"));
     let refresh = refresh.flatten().filter(|wait| *wait > 0).unwrap_or(1000);
@@ -699,13 +720,16 @@ fn single_instance(show: bool) -> Option<isize> {
     }
 }
 
-/// 注册表里的型号带有重复的主板名，例如 `… GA401QM_GA401QM`。
 fn position(modes: &[i32], mode: i32) -> i32 {
     modes.iter().position(|item| *item == mode).unwrap_or(0) as i32
 }
 
+/// `GetModelShort`：注册表里的型号带有重复的主板名，例如 `… GA401QM_GA401QM`。
 fn display_model(model: &str) -> &str {
-    model.split('_').next().unwrap_or(model)
+    match model.rfind('_') {
+        Some(end) if end > 0 => &model[..end],
+        _ => model,
+    }
 }
 
 /// Windows 显示语言的区域名称。
@@ -774,27 +798,34 @@ fn select_translation(locale: &str) {
     }
 }
 
-/// 窗口可见时每秒读传感器；全部隐藏时停在这里等请求。
-fn spawn_reader(control: Arc<Control>, visible: Arc<AtomicBool>, requests: mpsc::Receiver<()>) {
+/// 按 `sensor_wait` 的间隔读传感器；为 0 时停在这里等请求。
+fn spawn_reader(control: Arc<Control>, sensor_wait: Arc<AtomicI32>, requests: mpsc::Receiver<()>) {
     std::thread::spawn(move || {
         let mut reader = Reader::new(Arc::clone(&control));
         control.note_gpu(&mut reader);
-        // 窗口每次打开只试着加载一次，显卡关着时不会每秒重试。
+        // 窗口每次打开只试着加载一次，显卡关着时不会一直重试。
         let mut tried = false;
-        let mut round = 0u32;
         let mut refresh = true;
-        let sensor_interval = control
-            .option("sensor_timer")
-            .filter(|wait| *wait > 0)
-            .map_or(SENSOR_INTERVAL, |wait| Duration::from_millis(wait as u64));
+        let every = || {
+            let wait = sensor_wait.load(Ordering::Acquire);
+            (wait > 0).then(|| Duration::from_millis(wait as u64))
+        };
+        // 上次读传感器、设置和外设的时间。
+        let (mut sensed, mut configured, mut listed) = (None, None, None);
+        let left = |last: Option<Instant>, every: Duration| {
+            last.map_or(Duration::ZERO, |last| every.saturating_sub(last.elapsed()))
+        };
         loop {
             let held = control.gpu_held(&mut reader);
             if !held {
                 control.try_gpu_search(&mut reader);
             }
-            let shown = visible.load(Ordering::Acquire);
+            let wait = every();
+            let shown = wait.is_some();
             tried &= shown && !held;
-            if refresh || shown {
+            let sensors = refresh || wait.is_some_and(|wait| left(sensed, wait).is_zero());
+            let settings = refresh || shown && left(configured, SETTINGS_INTERVAL).is_zero();
+            if sensors || settings {
                 // 托盘提示只要显卡温度，固件报得出来就不必加载。
                 let needed = shown || reader.snapshot.sensors.gpu_temperature.is_none();
                 if needed
@@ -806,32 +837,39 @@ fn spawn_reader(control: Arc<Control>, visible: Arc<AtomicBool>, requests: mpsc:
                     tried = true;
                     reader.load_gpu();
                 }
-                reader.sample_cpu();
-                reader.read_sensors(control.shows_gpu_power.load(Ordering::Acquire));
-                if refresh || round.is_multiple_of(SETTINGS_EVERY) {
+                if sensors {
+                    sensed = Some(Instant::now());
+                    reader.sample_cpu();
+                    reader.read_sensors(control.shows_gpu_power.load(Ordering::Acquire));
+                }
+                if settings {
+                    configured = Some(Instant::now());
                     reader.read_settings();
                 }
-                if round.is_multiple_of(PERIPHERALS_EVERY) {
+                if listed.is_none() || shown && left(listed, PERIPHERALS_INTERVAL).is_zero() {
+                    listed = Some(Instant::now());
                     // 先送出一次结果，外设查询可能要等几百毫秒。
                     let snapshot = reader.snapshot.clone();
                     post(move |core| core.receive(snapshot));
                     reader.read_peripherals();
                 }
-                round = round.wrapping_add(1);
                 let snapshot = reader.snapshot.clone();
                 post(move |core| core.receive(snapshot));
             }
-            refresh = if visible.load(Ordering::Acquire) {
-                match requests.recv_timeout(sensor_interval) {
+            // 正在切到节能时等它放开，不去找显卡。
+            let search = (control.gpu_search_wait())
+                .filter(|_| !held)
+                .unwrap_or(FOREVER);
+            refresh = if let Some(wait) = every() {
+                let wait = left(sensed, wait)
+                    .min(left(configured, SETTINGS_INTERVAL))
+                    .min(search);
+                match requests.recv_timeout(wait) {
                     Ok(()) => true,
                     Err(mpsc::RecvTimeoutError::Timeout) => false,
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             } else {
-                // 正在切到节能时等它放开，不去找显卡。
-                let search = (control.gpu_search_wait())
-                    .filter(|_| !held)
-                    .unwrap_or(FOREVER);
                 let idle = if reader.gpu_loaded() {
                     GPU_IDLE
                 } else {
@@ -1078,6 +1116,9 @@ impl Core {
         app.on_set_custom(|slot, command| {
             with(|core| core.set_custom(slot, &command));
         });
+        app.on_test_acpi(|command, value| {
+            with(|core| core.test_acpi(command.into(), value.into()));
+        });
         app.on_refresh_updates(|| {
             with(Core::check_updates);
         });
@@ -1114,7 +1155,9 @@ impl Core {
         app.on_resized(move || {
             let place = match view {
                 View::Device => with(|core| core.beside_main()),
-                _ => Some(Place::Corner),
+                // 刚打开时内容变了，仍按打开时的位置摆放。
+                _ if OPENING.load(Ordering::Acquire) => Some(Place::Corner),
+                _ => Some(Place::Resized),
             };
             if let Some(place) = place {
                 settle(weak.clone(), place, view == View::Device, false, 0);
@@ -1142,7 +1185,7 @@ impl Core {
         self.push();
     }
 
-    /// `Settings_VisibleChanged`：窗口第一次出现 1.5 秒后换成新数字。
+    /// `Settings_VisibleChanged`：按钮第一次出现 1.5 秒后换成新数字。
     fn pop_badge(&mut self) {
         let (badge, from) = self.donate.badge();
         if from < badge && !self.donate_popped {
@@ -1195,6 +1238,8 @@ impl Core {
             self.find_gpu();
         } else if page == 1 {
             self.load_options();
+            // 新版的捐款按钮在设置页上。
+            self.pop_badge();
         }
     }
 
@@ -1238,7 +1283,8 @@ impl Core {
             show(self.panel.as_ref(), Place::Corner)
         };
         if shown {
-            self.visible.store(true, Ordering::Release);
+            self.sensor_wait
+                .store(self.sensor_interval(), Ordering::Release);
             let _ = self.reader.send(());
             self.gadgets.refresh(true);
             self.check_release();
@@ -1247,6 +1293,11 @@ impl Core {
     }
 
     fn hide_all(&mut self) {
+        self.hide_windows();
+        self.trim_memory(None);
+    }
+
+    fn hide_windows(&mut self) {
         for window in [
             self.classic.as_ref().map(ComponentHandle::window),
             self.fans.as_ref().map(ComponentHandle::window),
@@ -1262,7 +1313,7 @@ impl Core {
             let _ = window.hide();
         }
         self.close_gadget();
-        self.visible.store(self.overlay_reads(), Ordering::Release);
+        self.update_reading();
     }
 
     /// `SettingsToggle`：看得见但没有焦点时先提到前面，再按一次才隐藏。
@@ -1299,6 +1350,8 @@ impl Core {
         } else if view == View::Modern {
             // 窗口此时还没有隐藏，稍后再更新面板上的按钮。
             post(Self::push);
+        } else if view == View::Updates {
+            self.trim_memory(None);
         }
     }
 
@@ -1311,7 +1364,27 @@ impl Core {
             "overlay" => self.overlay_settings.as_ref().map(ComponentHandle::window),
             _ => None,
         };
-        window.is_some_and(|window| window.is_visible() && window.hide().is_ok())
+        let closed = window.is_some_and(|window| window.is_visible() && window.hide().is_ok());
+        if closed && name == "updates" {
+            self.trim_memory(None);
+        }
+        closed
+    }
+
+    /// `MemoryHelper.TrimAfter`：把用不到的内存还给系统，`gc` 为 0 时不做。
+    /// 等这一轮事件结束、窗口隐藏或释放之后才执行；`after` 断开前最多等三秒。
+    fn trim_memory(&self, after: Option<mpsc::Receiver<()>>) {
+        if self.control.option("gc") == Some(0) {
+            return;
+        }
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            std::thread::spawn(move || {
+                if let Some(after) = after {
+                    let _ = after.recv_timeout(Duration::from_secs(3));
+                }
+                unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+            });
+        });
     }
 
     fn open_window(&mut self, name: &str) {
@@ -1371,7 +1444,7 @@ impl Core {
             "classic" | "modern" => {
                 self.prefs.classic = name == "classic";
                 self.save_prefs();
-                self.hide_all();
+                self.hide_windows();
                 self.show_main();
             }
             _ => {}
@@ -2249,6 +2322,7 @@ impl Core {
             |(_, what, since)| (what.into(), since.elapsed().as_secs() as i32),
         );
         let clamp = self.control.clamps_fans();
+        let debug = self.control.is("debug");
         let ui_mode = self.control.text("ui_mode");
         let dark = interface::dark_theme(ui_mode.as_deref(), crate::care::dark_taskbar);
         FORCED_DARK.store(dark.map_or(-1, i32::from), Ordering::Release);
@@ -2264,6 +2338,8 @@ impl Core {
             app.set_chart_rpm(self.chart_rpm);
             app.set_busy(busy.clone());
             app.set_busy_seconds(seconds);
+            app.set_debug(debug);
+            app.set_acpi_result(self.acpi_result.as_str().into());
             let mut dialog = self.dialog.clone();
             dialog.open &= self.dialog_view == view;
             app.set_dialog(dialog);
@@ -2316,24 +2392,16 @@ impl Core {
             .set_mux_supported(status.mux_supported && !status.no_gpu);
         self.tray.set_writable(status.writable);
         self.tray.set_switching(!busy.is_empty());
-        let line = |name: &str, temp: i32, fan: &str| {
-            let comma = if fan.is_empty() { "" } else { ", " };
-            format!("{name} {}{comma}{fan}", status_format::degrees(Some(temp)))
-        };
-        let mut lines = Vec::new();
-        if status.cpu_temp > 0 {
-            lines.push(line("CPU", status.cpu_temp, &status.cpu_fan_text));
-        }
-        if status.gpu_temp > 0 {
-            lines.push(line("GPU", status.gpu_temp, &status.gpu_fan_text));
-        }
-        if !status.power_flow.is_empty() {
-            lines.push(status.power_flow.to_string());
-        }
-        if lines.is_empty() {
-            lines.push(String::from("GHelper_Rust"));
-        }
-        self.tray.set_summary(lines.join("\n").into());
+        let tip = self.snapshot.as_ref().map(|snapshot| {
+            let battery = snapshot.sensors.battery;
+            status_format::tray_tip(
+                (status.cpu_temp, &status.cpu_fan_text),
+                (status.gpu_temp, &status.gpu_fan_text),
+                battery.map_or(0, |battery| battery.rate_mw),
+            )
+        });
+        let tip = tip.unwrap_or_else(|| String::from("GHelper_Rust"));
+        self.tray.set_summary(tip.into());
     }
 
     fn message(&mut self, view: View, title: String, body: String) {
@@ -2440,7 +2508,7 @@ impl Core {
             "overlay-opacity" => {
                 let alpha = (first.clamp(0, 100) * 255 + 50) / 100;
                 self.control.set_option("overlay_alpha", alpha);
-                self.tick_overlay();
+                self.refresh_overlay();
                 return self.push();
             }
             "overlay-battery" => {
@@ -2448,7 +2516,7 @@ impl Core {
                 let state = Look::load(&self.control, &self.prefs.overlay).battery;
                 let state = overlay_data::next_battery_state(state);
                 self.control.set_option(&overlay::battery_key(mode), state);
-                self.tick_overlay();
+                self.refresh_overlay();
                 return self.push();
             }
             "overlay-games" | "overlay-mode" | "overlay-size" | "overlay-block" => {
@@ -2465,7 +2533,7 @@ impl Core {
                     self.stop_overlay();
                     self.show_overlay();
                 }
-                self.tick_overlay();
+                self.refresh_overlay();
                 return self.push();
             }
             "calibrate" => Ok(Action::CalibrateFans),
@@ -3220,13 +3288,15 @@ impl Core {
             );
             let exclude = self.control.text("overlay_exclude").unwrap_or_default();
             match GameOverlay::new(names, &exclude, self.prefs.overlay.games_only) {
-                Ok(overlay) => {
+                Ok(mut overlay) => {
+                    overlay.history = std::mem::take(&mut self.overlay_history);
                     self.control.reset_cpu_power.store(true, Ordering::Release);
                     events::WATCH_FOREGROUND
                         .store(self.prefs.overlay.games_only, Ordering::Release);
                     connect_overlay(&overlay.window);
                     self.overlay = Some(overlay);
-                    let mut round = 0;
+                    // 第一次就取读数，之后每秒一次。
+                    let mut round = 4;
                     let mode = slint::TimerMode::Repeated;
                     self.overlay_timer.start(mode, OVERLAY_POLL, move || {
                         round = (round + 1) % 5;
@@ -3249,8 +3319,13 @@ impl Core {
     fn stop_overlay(&mut self) {
         events::WATCH_FOREGROUND.store(false, Ordering::Release);
         self.overlay_timer.stop();
-        if let Some(overlay) = self.overlay.take() {
+        if let Some(mut overlay) = self.overlay.take() {
             let _ = overlay.window.hide();
+            self.overlay_history = std::mem::take(&mut overlay.history);
+            // 帧率的线程结束之前，内核的缓冲区还算在本程序的内存里。
+            let tracing = overlay.tracing();
+            drop(overlay);
+            self.trim_memory(tracing);
         }
     }
 
@@ -3263,7 +3338,7 @@ impl Core {
         };
         self.control
             .set_text(key, &format!("{:06X}", color.clamp(0, 0xFF_FF_FF)));
-        self.tick_overlay();
+        self.refresh_overlay();
         self.push();
     }
 
@@ -3290,6 +3365,15 @@ impl Core {
         self.update_reading();
     }
 
+    /// 设置变了：只重画浮层。
+    fn refresh_overlay(&mut self) {
+        if let Some(overlay) = &mut self.overlay {
+            let look = Look::load(&self.control, &self.prefs.overlay);
+            overlay.refresh(&self.prefs.overlay, &look, self.snapshot.as_ref());
+        }
+        self.update_reading();
+    }
+
     fn overlay_reads(&self) -> bool {
         self.display_on && self.overlay.as_ref().is_some_and(|overlay| !overlay.hidden)
     }
@@ -3303,9 +3387,17 @@ impl Core {
         }
     }
 
-    /// 主窗口或浮层看得见时才读传感器。
+    /// 主窗口或浮层看得见时才读传感器；要读得更快时立刻读一次。
     fn update_reading(&self) {
         self.update_gpu_power();
+        let wait = self.sensor_interval();
+        let before = self.sensor_wait.swap(wait, Ordering::AcqRel);
+        if wait > 0 && (before == 0 || wait < before) {
+            let _ = self.reader.send(());
+        }
+    }
+
+    fn sensor_interval(&self) -> i32 {
         let main = [
             self.classic.as_ref().map(ComponentHandle::window),
             self.panel.as_ref().map(ComponentHandle::window),
@@ -3314,16 +3406,14 @@ impl Core {
         .into_iter()
         .flatten()
         .any(slint::Window::is_visible);
-        let reads = main || self.overlay_reads() || self.control.is("sensors_always");
-        if self.visible.swap(reads, Ordering::AcqRel) != reads && reads {
-            let _ = self.reader.send(());
-        }
+        let always = self.control.is("sensors_always");
+        interface::sensor_interval(self.sensor_timer, main, always, self.overlay_reads())
     }
 
     fn change_overlay(&mut self, change: impl FnOnce(&mut crate::prefs::Overlay)) {
         change(&mut self.prefs.overlay);
         self.save_prefs();
-        self.tick_overlay();
+        self.refresh_overlay();
         self.push();
     }
 
@@ -3435,10 +3525,6 @@ impl Core {
             if init {
                 control.init_number_pad();
                 log("screen colours", control.write_visual());
-                log(
-                    "colour gamut",
-                    control.write_gamut(control.option("gamut"), true),
-                );
                 services::stop_named(&[SMART_DISPLAY]);
                 control.fix_standard_half_state();
                 let (armoury, problem) = (services::armoury_running(), care::gpu_problem());
@@ -3465,6 +3551,8 @@ impl Core {
         match event {
             Event::DisplayOff if self.display_on => {
                 self.display_on = false;
+                // `SuspendForDisplayOff`
+                self.stop_overlay();
                 self.update_reading();
                 self.background("keyboard light", |control| {
                     log("XG Mobile", control.shut_down_xgm());
@@ -3481,6 +3569,10 @@ impl Core {
                     with(|core| {
                         if !core.set_auto_modes(false, false, true) {
                             core.background("charge limit", Control::write_charge);
+                        }
+                        // `ResumeForDisplayOn`；这一秒里屏幕可能又关了。
+                        if core.display_on {
+                            core.show_overlay();
                         }
                     });
                 });
@@ -3977,34 +4069,6 @@ impl Core {
         queued.chain(busy).find_map(pick)
     }
 
-    /// 屏幕下方的短暂提示，不取得焦点。
-    fn toast(&mut self, text: String) {
-        self.toast_icon(text, ToastIcon::None);
-    }
-
-    fn toast_icon(&mut self, text: String, icon: ToastIcon) {
-        if self.control.is("disable_osd") {
-            return;
-        }
-        if self.toast.is_none() {
-            self.toast = Toast::new().ok();
-        }
-        let Some(toast) = &self.toast else { return };
-        toast.set_message(text.into());
-        toast.set_picture(icon);
-        toast.set_font(self.font.into());
-        if show_toast(toast) {
-            let weak = toast.as_weak();
-            // 同一个计时器：新的提示重新计时。
-            let mode = slint::TimerMode::SingleShot;
-            self.toast_timer.start(mode, TOAST_TIME, move || {
-                if let Some(toast) = weak.upgrade() {
-                    let _ = toast.hide();
-                }
-            });
-        }
-    }
-
     /// `Timer_Elapsed`：闲置后关键盘灯，有操作时恢复。用户设过时间才执行。
     fn backlight_timeout(&mut self) {
         self.share_backlight();
@@ -4236,37 +4300,6 @@ fn recover_mux(control: Arc<Control>) {
     });
 }
 
-/// 显示提示窗口但不抢走焦点。
-fn show_toast(toast: &Toast) -> bool {
-    let previous = unsafe { GetForegroundWindow() };
-    if toast.show().is_err() {
-        return false;
-    }
-    let weak = toast.as_weak();
-    slint::Timer::single_shot(Duration::from_millis(30), move || {
-        let Some(toast) = weak.upgrade() else { return };
-        let Some(window) = handle(toast.window()) else {
-            return;
-        };
-        unsafe {
-            let mut area = RECT::default();
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0);
-            let size = toast.window().size();
-            let left = (area.left + area.right - size.width as i32) / 2;
-            let top = area.bottom - size.height as i32 * 2;
-            let style = GetWindowLongPtrW(window, GWL_EXSTYLE);
-            let style = style | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize;
-            SetWindowLongPtrW(window, GWL_EXSTYLE, style);
-            let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
-            SetWindowPos(window, null_mut(), left, top, 0, 0, flags);
-            if GetForegroundWindow() == window {
-                SetForegroundWindow(previous);
-            }
-        }
-    });
-    true
-}
-
 /// Windows“动画效果”开关；读不到时按开启处理。
 fn animations_enabled() -> bool {
     let mut enabled = 1i32;
@@ -4282,6 +4315,8 @@ enum Place {
     Centre,
     /// 与源码一样靠工作区右下角。
     Corner,
+    /// 主窗口换了大小（`SettingsForm_Resize`）：在 ROG Ally 上也靠右下角。
+    Resized,
     /// 右边缘和下边缘对齐到给定坐标。
     LeftOf(i32, i32),
 }
@@ -4293,9 +4328,15 @@ fn show<W: ComponentHandle + 'static>(window: Option<&W>, place: Place) -> bool 
     if window.show().is_err() {
         return false;
     }
+    if matches!(place, Place::Corner) {
+        OPENING.store(true, Ordering::Release);
+    }
     settle(window.as_weak(), place, first, true, 100);
     true
 }
+
+/// 主窗口刚打开，还没有放到位置上。
+static OPENING: AtomicBool = AtomicBool::new(false);
 
 /// ROG Ally：主窗口离屏幕下边缘远一些。
 static HANDHELD: AtomicBool = AtomicBool::new(false);
@@ -4342,8 +4383,14 @@ fn settle<W: ComponentHandle + 'static>(
                 DeleteMenu(GetSystemMenu(handle, 0), SC_MOVE, MF_BYCOMMAND);
                 round_corners(handle);
             }
-            if first || matches!(place, Place::Corner) {
+            if first || matches!(place, Place::Corner | Place::Resized) {
                 move_to(window, handle, place);
+            }
+            if take_focus && matches!(place, Place::Corner) {
+                // 打开时改过的内容在下一轮事件之前才通知换了大小。
+                slint::Timer::single_shot(Duration::ZERO, || {
+                    OPENING.store(false, Ordering::Release);
+                });
             }
             if take_focus {
                 SetForegroundWindow(handle);
@@ -4374,8 +4421,10 @@ unsafe fn move_to(window: &slint::Window, handle: HWND, place: Place) {
     let (right, bottom) = match place {
         Place::LeftOf(x, y) => (x, y),
         // `IsTaskbarTop`：任务栏在上方时靠右上角。
-        Place::Corner if area.top > 0 => (area.right - gap, area.top + gap + height),
-        Place::Corner => (area.right - gap, area.bottom - gap),
+        Place::Corner | Place::Resized if area.top > 0 => {
+            (area.right - gap, area.top + gap + height)
+        }
+        Place::Corner | Place::Resized => (area.right - gap, area.bottom - gap),
         Place::Centre => (
             (area.left + area.right + width) / 2,
             (area.top + area.bottom + height) / 2,

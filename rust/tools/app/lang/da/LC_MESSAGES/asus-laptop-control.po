@@ -394,6 +394,9 @@ msgstr "På batteri"
 msgid "One Zone"
 msgstr "En zone"
 
+msgid "One time charge to 100%"
+msgstr "Engangsopladning til 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimal skærmlysstyrke"
 

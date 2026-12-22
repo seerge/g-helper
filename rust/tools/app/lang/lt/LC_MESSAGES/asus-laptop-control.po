@@ -505,6 +505,9 @@ msgstr "Veikiant iš baterijos"
 msgid "One Zone"
 msgstr "Viena zona"
 
+msgid "One time charge to 100%"
+msgstr "Vienkartinė įkrova iki 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimalus ekrano ryškumas"
 

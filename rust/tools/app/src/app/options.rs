@@ -327,6 +327,22 @@ impl Core {
         });
     }
 
+    /// `ButtonACPISend_Click`：调试面板的“发送”。出错只记日志，与源码相同。
+    pub(super) fn test_acpi(&self, command: String, value: String) {
+        // 没有 `debug=1` 时界面上没有这一栏，这里也不接受。
+        if !self.control.is("debug") {
+            return;
+        }
+        let control = Arc::clone(&self.control);
+        std::thread::spawn(move || match control.send_acpi_test(&command, &value) {
+            Ok(result) => post(move |core| {
+                core.acpi_result = result.to_string();
+                core.push();
+            }),
+            Err(error) => log("ACPI DEVS Test", Err(error)),
+        });
+    }
+
     /// 环境光线程不能在这些时候改键盘灯。
     pub(super) fn share_backlight(&self) {
         let blocked = self.lid_closed || self.tent || !self.backlight_active;

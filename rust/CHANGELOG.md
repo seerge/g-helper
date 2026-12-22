@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.295.2 (2026-12-23)
+
+The remaining small differences from G-Helper 0.295.
+
+- Overlay: the dotted line for total power, the axis line, use bars in cells, and G-Helper's text sizes and spacing. It stops while the display is off and keeps its chart when you turn it off and on.
+- If the ASUS driver does not answer when Windows starts, the saved charge limit is set through WMI. Untested.
+- `"debug": 1` shows G-Helper's panel for sending ACPI commands. Wrong values can change fan or power settings, and nothing is undone.
+- On-screen messages have G-Helper's size, place and look, and no longer take the focus.
+- The tray menu has headings, and its tooltip shows the same text as G-Helper's.
+- Readings are refreshed every 2 seconds, and memory is returned to Windows when the window closes. `gc` set to 0 turns that off.
+- The new interface has the Donate button, and its temperature limit follows Fahrenheit.
+- Fixed: the saved color gamut was written at every start, and `sensors_always` stopped working once the window was hidden.
+
+[What is still different](docs/differences.md)
+
+### 中文
+
+补上与 G-Helper 0.295 之间剩下的小差异。
+
+- 浮层：总功耗虚线、坐标轴线、分格的占用条，以及与 G-Helper 相同的字号和间距。屏幕关闭时停止，关掉再打开后图表仍在。
+- 开机时 ASUS 驱动没有回应，会改经 WMI 设置已保存的充电上限。未经实测。
+- `"debug": 1` 会显示 G-Helper 的 ACPI 指令面板。写错数值可能改变风扇或电源设置，而且不会自动还原。
+- 屏幕提示的大小、位置和外观与 G-Helper 相同，也不再抢走焦点。
+- 托盘菜单加上分组标题，托盘提示文字与 G-Helper 相同。
+- 读数每 2 秒更新一次；关闭窗口后把内存还给 Windows，`gc` 设为 0 可以关掉。
+- 新版界面有捐款按钮，温度上限也会跟随华氏度显示。
+- 修正：每次启动都会写入保存的色域；窗口隐藏后 `sensors_always` 不再有效。
+
+[还有哪些不同](docs/differences.md)（英文）
+
 ## 0.295.1 (2026-12-22)
 
 G-Helper is still at 0.295. This version fixes the differences found by comparing the port with its source again. They were not listed before. Tested on a GA401QM; what needs other hardware follows the source and is untested.

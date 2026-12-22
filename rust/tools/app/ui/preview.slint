@@ -10,7 +10,7 @@ component Fill {
             model: "ROG Zephyrus G14 GA401QM", cpu-temp: 62, cpu-fan: 2900, gpu-temp: 59, gpu-fan: 0, cpu-fan-text: "2900RPM", gpu-fan-text: "0RPM", gpu-name: "NVIDIA GeForce RTX 3060 Laptop GPU",
             mode: 0, gpu: 0, gpu-auto: true, gpu-supported: true, hz: 120, max-hz: 120, screen-auto: true,
             power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, charge: 96.4, startup: true, fn-lock: 0,
-            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295.1", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
+            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295.2", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
             xgm: -1, xgm-light: -1, apply-fans: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 50, overlay-battery: -1, overlay-cpu-color: 3988735, overlay-gpu-color: 65360, overlay-cpu-hex: "#3CDCFF", overlay-gpu-hex: "#00FF50", overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60, can-calibrate: true,
             ram: "6.0 / 15.4 GB", health: "91%", power-flow: "", app-memory: "18 MB"
         };
@@ -47,6 +47,11 @@ export component PreviewCustomClassic inherits ClassicWindow { Fill { } Custom {
 export component PreviewCustomFans inherits ClassicFans { Fill { } Custom { } }
 export component PreviewCustomModern inherits ModernWindow { Fill { } Custom { } }
 export component PreviewCustomPanel inherits ModernPanel { Fill { } Custom { } }
+// 捐款按钮上有数字；`thanks` 为点过之后。
+component Donating { in property <bool> thanks; init => { App.status.donate-badge = root.thanks ? 0 : 3; App.status.donate-thanks = root.thanks; } }
+export component PreviewDonate inherits ModernWindow { page: 1; Fill { } Donating { } }
+export component PreviewThanks inherits ModernWindow { page: 1; Fill { } Donating { thanks: true; } }
+export component PreviewDonateClassic inherits ClassicWindow { Fill { } Donating { } }
 export component PreviewClassic inherits ClassicWindow { Fill { } }
 // 没有 Eco 的机型。
 component NoEco { in property <bool> mux; init => { App.status.gpu-supported = false; App.status.stop-gpu = true; App.status.mux-supported = root.mux; App.status.clocks-known = false; App.status.fahrenheit = true; } }
@@ -60,6 +65,8 @@ export component PreviewNoGpuPanel inherits ModernPanel { Fill { } NoEco { } ini
 export component PreviewGpuTab inherits ClassicFans { Fill { } init => { App.status.no-offsets = true; } tab: 1; }
 export component PreviewFans inherits ClassicFans { Fill { } }
 export component PreviewExtra inherits ClassicExtra { Fill { } }
+export component PreviewExtraDebug inherits ClassicExtra { Fill { } init => { App.debug = true; App.acpi-result = "1"; } }
+export component PreviewSettingsDebug inherits ModernWindow { Fill { } init => { App.debug = true; App.acpi-result = "1"; } page: 1; }
 export component PreviewDialog inherits ClassicWindow {
     Fill { }
     init => { App.dialog = { open: true, kind: 0, title: "Switch to Turbo?", body: "The CPU is loaded for 1 to 4 minutes while the fans confirm the change.", detail: "If the fans do not follow, Balanced is written back." }; }
@@ -97,16 +104,17 @@ export component PreviewSettings3 inherits ModernWindow { Fill { } Changes { } i
 export component PreviewOverlayConfig inherits ClassicOverlay { Fill { } }
 import { Overlay } from "overlay.slint";
 export component PreviewOverlay inherits Overlay {
-    unit: 1px;
+    scale: 1;
+    text-nudge: 1;
     fps: "118";
     show: { fps: true, temp: true, fans: true, chart: true, power: true, usage: true, clocks: true, memory: true, names: true, battery: true };
-    gpu: { name: "RTX 3060", temp: "GPU: 71°", fan: "4100RPM", power: "78.4W", usage: 96, clock: "1605MHz", memory: "4.1GB", memory-usage: 68 };
-    cpu: { name: "Ryzen 5900HS", temp: "CPU: 82°", fan: "4300RPM", power: "34.9W", usage: 41, clock: "3900MHz", memory: "11.2GB", memory-usage: 72 };
+    gpu: { name: "RTX 3060", temp: "GPU: 71°", fan: "4100", power: "78.4W", usage: 96, clock: "1605MHz", memory: "4.1GB", memory-usage: 68 };
+    cpu: { name: "Ryzen 5900HS", temp: "CPU: 82°", fan: "4300", power: "34.9W", usage: 41, clock: "3900MHz", memory: "11.2GB", memory-usage: 72 };
     cpu-area: "M 0 26 L 40 24 L 80 27 L 120 22 L 120 37 L 0 37 Z";
     gpu-area: "M 0 8 L 40 4 L 80 9 L 120 1 L 120 22 L 80 27 L 40 24 L 0 26 Z";
     cpu-line: "M 0 26 L 40 24 L 80 27 L 120 22";
     gpu-line: "M 0 8 L 40 4 L 80 9 L 120 1";
-    battery-level: "83%"; battery-percent: 83; battery-charging: true; battery-rate: "+96.1";
+    battery-level: "83%"; battery-fill: 9; battery-charging: true; battery-rate: "+96.1";
 }
 export component PreviewOverlayLine inherits PreviewOverlay {
     init => { self.show = { fps: true, temp: true, chart: true, power: true, one-line: true }; }

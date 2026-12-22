@@ -391,10 +391,9 @@ impl Control {
                     after,
                     undo(Choice::Gamut(previous)),
                     move |control| {
-                        control
-                            .restore_on_error(control.write_gamut(Some(gamut), false), || {
-                                control.write_gamut(Some(previous), false)
-                            })?;
+                        control.restore_on_error(control.write_gamut(Some(gamut)), || {
+                            control.write_gamut(Some(previous))
+                        })?;
                         control.set_option("gamut", gamut);
                         Ok(accepted_proof())
                     },

@@ -21,7 +21,7 @@ component FanReading inherits Reading {
 
 // 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
 export component ClassicWindow inherits Window {
-    title: "GHelper_Rust — " + App.status.model;
+    title: Words.window-title(App.status);
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
@@ -552,7 +552,7 @@ export component ClassicWindow inherits Window {
         property <int> actual: App.status.charge-limit;
         changed actual => { self.value = self.actual; }
     }
-    RButton {
+    full := RButton {
         x: 344px; y: root.k3 + 469.5px; width: 34.5px; height: 16px;
         text: "100%";
         small: true;
@@ -571,7 +571,7 @@ export component ClassicWindow inherits Window {
         x: 200px; y: root.k3 + 492px; width: 179.5px; height: 20px;
         horizontal-alignment: right;
         color: Classic.muted;
-        text: battery.has-hover && App.status.health != "" ? @tr("Battery Health") + ": " + App.status.health : @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
+        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.status.health != "" ? @tr("Battery Health") + ": " + App.status.health : @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
         accessible-role: AccessibleRole.button;
         accessible-label: self.text;
         accessible-action-default => { App.act("battery-report", 0, 0); }
@@ -934,7 +934,7 @@ export component ClassicFans inherits Window {
             // 核显降压占的高度。
             property <length> igpu: App.status.undervolts-igpu ? 65px : 0px;
             Title { x: 10px; y: 11px; icon: @image-url("icons/gauge.png"); text: @tr("CPU Temperature Limit"); }
-            Label { x: 190px; y: 11px; width: 69px; height: 20px; horizontal-alignment: right; text: Words.temp(temp.value); }
+            Label { x: 190px; y: 11px; width: 69px; height: 20px; horizontal-alignment: right; text: temp.value < App.status.temp-max ? Words.temp(temp.value) : @tr("Default"); }
             temp := Slider {
                 x: 8px; y: 34px; width: 255px;
                 label: @tr("CPU Temperature Limit");
@@ -1147,6 +1147,24 @@ component IconLink inherits Rectangle {
     TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// ACPI 测试的输入框（`textACPICommand`、`textACPIParam`）。
+component TestField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> text <=> input.text;
+    height: 20px;
+    background: Classic.button;
+    border-width: 0.5px;
+    border-color: Classic.border;
+    input := TextInput {
+        x: 4px; width: parent.width - 8px; height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        color: Classic.fore;
+        accessible-label: root.label;
+    }
+    if input.text == "": Label { x: 4px; width: parent.width - 8px; height: 100%; text: root.label; overflow: elide; color: Classic.muted; accessible-role: none; }
+}
+
 // 两个小箭头的数字框（`NumericUpDown`）。
 component Stepper inherits Rectangle {
     in property <string> label;
@@ -1223,9 +1241,11 @@ export component ClassicExtra inherits Window {
     }
     property <length> shift: max(0, root.rank(16) - 1) * 22px;
     // 只有部分机型有的开关和下拉框占的高度；原有的开关之间留有两行空位。
-    property <length> lists: 545px + root.shift + root.checks;
+    // `panelACPI`，配置里有 `debug=1` 才有。
+    property <length> acpi: App.debug ? 34px : 0px;
+    property <length> lists: 545px + root.shift + root.checks + root.acpi;
     property <length> checks: max(0, App.option-checks.length + (App.status.xgm-light >= 0 ? 1 : 0) - 1) * 20.5px;
-    property <length> more: root.checks + (App.option-lists.length + (App.e-cores.length > 0 ? 1 : 0)) * 27px;
+    property <length> more: root.acpi + root.checks + (App.option-lists.length + (App.e-cores.length > 0 ? 1 : 0)) * 27px;
     height: 612px + root.shift + root.more;
     property <bool> dark: Classic.dark;
     changed dark => {
@@ -1344,8 +1364,21 @@ export component ClassicExtra inherits Window {
     Section { x: 8px; y: 330px + root.shift; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
     IconLink { x: 448px; y: 335px + root.shift; icon: @image-url("icons/search.png"); label: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
     IconLink { x: 468px; y: 335px + root.shift; icon: @image-url("icons/log.png"); label: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
+    if App.debug: Rectangle {
+        x: 0; y: 361px + root.shift; width: 100%; height: 24px;
+        Title { x: 20px; icon: @image-url("icons/heartbeat.png"); text: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result); }
+        command := TestField { x: 241px; width: 121px; label: @tr("Address"); text: "110034"; }
+        param := TestField { x: 366px; width: 64px; label: @tr("Value"); text: "0x0303"; }
+        RButton {
+            x: 435px; width: 53px; height: 24px;
+            text: @tr("Send");
+            secondary: true;
+            enabled: root.on;
+            clicked => { App.test-acpi(command.text, param.text); }
+        }
+    }
     VerticalLayout {
-        x: 20px; y: 361px + root.shift; width: 468px;
+        x: 20px; y: 361px + root.shift + root.acpi; width: 468px;
         alignment: start;
         spacing: 2.5px;
         if App.status.aspm >= 0: Check {

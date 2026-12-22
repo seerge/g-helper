@@ -8,8 +8,8 @@ use asus_model::ModelIdentity;
 use asus_planner::display::visual::{
     RetryState, SettingKind, SplendidAvailability, SplendidCall, SplendidDispatch, SplendidResult,
     VisualObservation, VisualOptions, VisualSetting, classify_splendid_output, dimming_call,
-    dimming_followup, gamut_modes, init_gamut, set_gamut, set_visual, setting_followup,
-    splendid_calls, visual_modes,
+    dimming_followup, gamut_modes, set_gamut, set_visual, setting_followup, splendid_calls,
+    visual_modes,
 };
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -242,14 +242,9 @@ impl Control {
         set_visual(options, observed, &self.model)
     }
 
-    /// `SetGamut`；`init` 时只恢复设过的色域。
-    pub fn write_gamut(&self, mode: Option<i32>, init: bool) -> Result<(), String> {
-        let setting = if init {
-            init_gamut(mode, false, &self.model)
-        } else {
-            set_gamut(mode, false, &self.model)
-        };
-        setting.map_or(Ok(()), |setting| {
+    /// `SetGamut`。源码的 `InitGamut` 没有调用者，所以启动时不恢复色域。
+    pub fn write_gamut(&self, mode: Option<i32>) -> Result<(), String> {
+        set_gamut(mode, false, &self.model).map_or(Ok(()), |setting| {
             self.splendid_setting(SettingKind::Gamut, setting.call)
         })
     }

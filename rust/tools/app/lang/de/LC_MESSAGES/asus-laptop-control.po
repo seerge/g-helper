@@ -394,6 +394,9 @@ msgstr "Immer an"
 msgid "On Battery"
 msgstr "Im Akkubetrieb"
 
+msgid "One time charge to 100%"
+msgstr "Einmalig auf 100% aufladen"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimale Bildschirmhelligkeit"
 

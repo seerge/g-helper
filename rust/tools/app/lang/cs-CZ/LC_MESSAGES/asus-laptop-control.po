@@ -460,6 +460,9 @@ msgstr "Na baterii"
 msgid "One Zone"
 msgstr "Jedna zóna"
 
+msgid "One time charge to 100%"
+msgstr "Jednorázově nabít na 100 %"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimální jas displeje"
 

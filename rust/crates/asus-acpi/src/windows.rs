@@ -89,7 +89,7 @@ pub struct WindowsAcpiWriter {
 
 const WRITE_MUTEX_NAME: &str = "Global\\AsusLaptopControlRustAcpiWriter";
 
-struct CrossProcessWriteLease {
+pub(crate) struct CrossProcessWriteLease {
     handle: isize,
 }
 
@@ -123,6 +123,15 @@ impl CrossProcessWriteLease {
     }
 }
 
+/// The write lock, granted only while no other ASUS control program runs.
+pub(crate) fn exclusive_writer() -> Result<CrossProcessWriteLease, AcpiError> {
+    let write_lease = CrossProcessWriteLease::acquire()?;
+    if let Some(found) = running_foreign_writer()? {
+        return Err(AcpiError::ForeignWriterRunning(found));
+    }
+    Ok(write_lease)
+}
+
 impl Drop for CrossProcessWriteLease {
     fn drop(&mut self) {
         unsafe {
@@ -135,10 +144,7 @@ impl Drop for CrossProcessWriteLease {
 
 impl WindowsAcpiWriter {
     pub(crate) fn open_write(_authority: &WriteAuthority) -> Result<Self, AcpiError> {
-        let write_lease = CrossProcessWriteLease::acquire()?;
-        if let Some(found) = running_foreign_writer()? {
-            return Err(AcpiError::ForeignWriterRunning(found));
-        }
+        let write_lease = exclusive_writer()?;
         let path: Vec<u16> = ATKACPI_PATH.encode_utf16().chain([0]).collect();
         let handle = unsafe {
             CreateFileW(

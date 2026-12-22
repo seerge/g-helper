@@ -439,6 +439,9 @@ msgstr "배터리 사용 시"
 msgid "One Zone"
 msgstr "단일 영역"
 
+msgid "One time charge to 100%"
+msgstr "이번만 100%까지 충전"
+
 msgid "Optimal Display Brightness"
 msgstr "최적 디스플레이 밝기"
 

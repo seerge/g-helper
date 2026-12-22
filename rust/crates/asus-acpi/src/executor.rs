@@ -7,8 +7,8 @@
 use crate::{
     AcpiControlRequest, AcpiError, AcpiWriteRequest, DEVS_METHOD_ID, DSTS_OUTPUT_SIZE, DeviceId,
     FanDevice, INIT_METHOD_ID, LISTENER_POLL_CODE, LISTENER_REGISTER_CODE, ScanHit, WDOG_METHOD_ID,
-    WmiDevsRequest, call_method_request, classify_scan_buffer, device_get_large_request,
-    listener_poll_request, listener_register_request, scan_range_ids,
+    call_method_request, classify_scan_buffer, device_get_large_request, listener_poll_request,
+    listener_register_request, scan_range_ids,
 };
 
 /// The minimal boundary needed to execute an ACPI `DeviceIoControl` request.
@@ -16,9 +16,11 @@ pub trait AcpiTransport: Send {
     fn control(&mut self, request: &AcpiControlRequest) -> Result<Vec<u8>, AcpiError>;
 }
 
-/// WMI uses named properties and therefore has its own transport boundary.
-pub trait WmiTransport {
-    fn device_set_wmi(&mut self, request: &WmiDevsRequest) -> Result<i32, AcpiError>;
+/// WMI uses named properties and therefore has its own transport boundary. It is
+/// private to the crate: a request may name any device.
+#[cfg(any(windows, test))]
+pub(crate) trait WmiTransport {
+    fn device_set_wmi(&mut self, request: &crate::WmiDevsRequest) -> Result<i32, AcpiError>;
 }
 
 /// Errors that preserve whether a failure happened while decoding a scan item
@@ -346,36 +348,45 @@ where
     }
 }
 
-pub struct WmiExecutor<T> {
+/// `DeviceSetWmi`, limited to the battery charge limit.
+#[cfg(any(windows, test))]
+pub(crate) struct WmiExecutor<T> {
     transport: T,
 }
 
+#[cfg(any(windows, test))]
 impl<T> WmiExecutor<T>
 where
     T: WmiTransport,
 {
-    pub fn new(transport: T) -> Self {
+    pub(crate) fn new(transport: T) -> Self {
         Self { transport }
     }
 
-    pub fn device_set_wmi(
+    /// One `DEVS` call for `DeviceId::BATTERY_LIMIT`; returns the firmware status.
+    /// 100 % is the firmware default, which the boot task does not write.
+    pub(crate) fn set_battery_charge_limit(
         &mut self,
-        device: DeviceId,
-        status: i32,
+        limit: i32,
     ) -> Result<i32, AcpiExecutorError> {
+        if !(crate::BATTERY_LIMIT_MIN..crate::BATTERY_LIMIT_MAX).contains(&limit) {
+            return Err(AcpiExecutorError::InvalidInput(format!(
+                "charge limit {limit}"
+            )));
+        }
         self.transport
-            .device_set_wmi(&crate::wmi_devs_scalar_request(device, status))
+            .device_set_wmi(&crate::wmi_devs_scalar_request(
+                DeviceId::BATTERY_LIMIT,
+                limit,
+            ))
             .map_err(AcpiExecutorError::Transport)
-    }
-
-    pub fn into_inner(self) -> T {
-        self.transport
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::WmiDevsRequest;
     use std::collections::VecDeque;
 
     #[derive(Default)]
@@ -479,11 +490,44 @@ mod tests {
         assert_eq!(transport.requests[1].control_code, LISTENER_POLL_CODE);
 
         let mut wmi = WmiExecutor::new(FakeWmi::default());
-        assert_eq!(wmi.device_set_wmi(DeviceId::BATTERY_LIMIT, 80).unwrap(), 1);
+        assert_eq!(wmi.set_battery_charge_limit(80).unwrap(), 1);
         assert_eq!(
-            wmi.into_inner().requests,
-            vec![crate::wmi_devs_scalar_request(DeviceId::BATTERY_LIMIT, 80)]
+            wmi.transport.requests,
+            vec![WmiDevsRequest {
+                device_id: DeviceId::new(0x0012_0057),
+                status: 80,
+            }]
         );
+    }
+
+    #[test]
+    fn wmi_charge_limit_rejects_values_outside_the_range_before_calling() {
+        let mut wmi = WmiExecutor::new(FakeWmi::default());
+        for limit in [i32::MIN, -1, 0, 39, 100, 101, i32::MAX] {
+            assert!(matches!(
+                wmi.set_battery_charge_limit(limit),
+                Err(AcpiExecutorError::InvalidInput(_))
+            ));
+        }
+        assert!(wmi.transport.requests.is_empty());
+        for limit in [40, 99] {
+            assert_eq!(wmi.set_battery_charge_limit(limit).unwrap(), 1);
+        }
+        assert_eq!(wmi.transport.requests.len(), 2);
+    }
+
+    #[test]
+    fn wmi_charge_limit_makes_one_attempt() {
+        struct Broken(usize);
+        impl WmiTransport for Broken {
+            fn device_set_wmi(&mut self, _: &WmiDevsRequest) -> Result<i32, AcpiError> {
+                self.0 += 1;
+                Err(AcpiError::NotImplemented)
+            }
+        }
+        let mut wmi = WmiExecutor::new(Broken(0));
+        assert!(wmi.set_battery_charge_limit(80).is_err());
+        assert_eq!(wmi.transport.0, 1);
     }
 
     #[test]

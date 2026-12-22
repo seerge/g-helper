@@ -321,6 +321,10 @@ export struct KeyCap { legend: string, x: float, y: float, width: float, height:
 export struct Gadget { id: int, name: string, kind: int, ready: bool, charging: bool, level: int, percent: int, show-percent: bool }
 
 export global Words {
+    // 主窗口的标题：以管理员身份运行时是长横线。
+    pure public function window-title(status: Status) -> string {
+        "GHelper_Rust " + (status.admin ? "—" : "-") + " " + status.model
+    }
     // 显卡模式按钮下面的说明（`labelTipGPU`）；id 和按钮相同，4 是 XG Mobile。
     pure public function gpu-tip(id: int) -> string {
         id == 1 ? @tr("Disables dGPU to save battery") : id == 0 ? @tr("Enables dGPU for standard use")
@@ -677,6 +681,12 @@ export global App {
     in property <string> updates-error;
     in property <bool> updates-loading;
     in property <string> serial;
+
+    // 配置里有 `debug=1`：显示 ACPI 测试一栏；最近一次的结果，没有时为空。
+    in property <bool> debug;
+    in property <string> acpi-result;
+    // 十六进制的指令和数值。
+    callback test-acpi(string, string);
 
     // 请求一次写入，随后由对话框或提案区确认。
     callback act(string, int, int);

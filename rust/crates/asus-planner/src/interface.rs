@@ -22,6 +22,21 @@ pub fn ally_top(screen_height: i32, window_height: i32) -> i32 {
     (screen_height - 110 - window_height).max(10)
 }
 
+/// `RefreshSensors` with its timer, and `HardwareOverlay._timer`: milliseconds between two
+/// readings, 0 for none. The timer of the window keeps its own period, but a reading waits for
+/// 2 s, or 6 s when only `sensors_always` asks for it. The overlay always reads each second.
+pub fn sensor_interval(timer: i32, visible: bool, always: bool, overlay: bool) -> i32 {
+    let throttle = if visible { 2000 } else { 6000 };
+    let timer = timer.max(1);
+    let window = (throttle + timer - 1) / timer * timer;
+    match (visible || always, overlay) {
+        (true, true) => window.min(1000),
+        (true, false) => window,
+        (false, true) => 1000,
+        (false, false) => 0,
+    }
+}
+
 /// Number of starts and the last click on the donate button; -1 is never.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Donate {
@@ -101,6 +116,26 @@ mod tests {
     fn the_ally_window_keeps_its_distance_from_the_edges() {
         assert_eq!(ally_top(1080, 800), 170);
         assert_eq!(ally_top(1080, 1000), 10);
+    }
+
+    #[test]
+    fn sensors_follow_the_throttle_and_the_overlay() {
+        for (timer, visible, always, overlay, wait) in [
+            (1000, true, false, false, 2000),
+            (1000, true, true, false, 2000),
+            (1000, false, true, false, 6000),
+            (1000, false, false, false, 0),
+            (1000, false, false, true, 1000),
+            (1000, true, false, true, 1000),
+            (1500, true, false, false, 3000),
+            (5000, true, false, false, 5000),
+            (5000, true, false, true, 1000),
+            (500, true, false, true, 1000),
+            (300, true, false, false, 2100),
+        ] {
+            let found = sensor_interval(timer, visible, always, overlay);
+            assert_eq!(found, wait, "{timer} {visible} {always} {overlay}");
+        }
     }
 
     #[test]

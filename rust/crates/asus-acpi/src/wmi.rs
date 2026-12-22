@@ -1,5 +1,8 @@
 //! Windows WMI implementation for the upstream `DeviceSetWmi` and event query.
 //!
+//! `DEVS` is reachable only through `crate::set_battery_charge_limit_wmi`: the
+//! transport trait is private to this crate, so no caller can pick a device.
+//!
 //! The COM apartment is owned by `WindowsWmi`. A value and its event
 //! subscription must stay on the thread that created them because WMI COM
 //! proxies are apartment-bound.
@@ -18,10 +21,12 @@ use windows::Win32::System::Wmi::{
 };
 use windows::core::{BSTR, GUID, PCWSTR};
 
-use crate::{AcpiError, WMI_EVENT_QUERY, WmiDevsRequest, WmiTransport};
+use crate::executor::WmiTransport;
+use crate::{AcpiError, WMI_EVENT_QUERY, WmiDevsRequest};
 
 const CLSID_WBEM_LOCATOR: GUID = GUID::from_u128(0x4590_f811_1d3a_11d0_891f_00aa_004b_2e24);
 const WMI_NAMESPACE: &str = r"ROOT\WMI";
+const WMI_CLASS: &str = "AsusAtkWmi_WMNB";
 const WMI_CLASS_QUERY: &str = "SELECT * FROM AsusAtkWmi_WMNB";
 const WMI_METHOD: &str = "DEVS";
 
@@ -68,10 +73,10 @@ impl Drop for ComApartment {
 
 /// A connected `root\\wmi` service used for real WMI `DEVS` calls.
 pub struct WindowsWmi {
-    // Keep the COM guard before interface fields so the interfaces are dropped
-    // first, followed by `CoUninitialize`.
-    _com: ComApartment,
     services: IWbemServices,
+    // Fields drop in declaration order: the COM guard stays last so that
+    // `CoUninitialize` runs after the interfaces are released.
+    _com: ComApartment,
 }
 
 impl WindowsWmi {
@@ -114,8 +119,8 @@ impl WindowsWmi {
         // `AsusAtkWmi_WMNB` is looked up only for `DEVS`: Windows denies it to a
         // normal user, who may still subscribe to the events.
         Ok(Self {
-            _com: com,
             services,
+            _com: com,
         })
     }
 
@@ -149,11 +154,28 @@ impl WmiTransport for WindowsWmi {
     fn device_set_wmi(&mut self, request: &WmiDevsRequest) -> Result<i32, AcpiError> {
         let input = variant_u32(request.device_id.raw());
         let status = variant_u32(request.status);
-        let (object, object_path) = find_wmi_object(&self.services)?;
+        let object_path = find_wmi_object(&self.services)?;
 
+        // `GetMethod` works only on a class definition, not on the instance, so
+        // .NET's `GetMethodParameters` fetches the class as well.
+        let mut class = None;
+        unsafe {
+            self.services
+                .GetObject(
+                    &BSTR::from(WMI_CLASS),
+                    WBEM_FLAG_RETURN_WBEM_COMPLETE,
+                    None,
+                    Some(&mut class),
+                    None,
+                )
+                .map_err(|error| AcpiError::DriverUnavailable(format!("WMI class: {error}")))?;
+        }
+        let class = class.ok_or_else(|| {
+            AcpiError::DriverUnavailable("WMI returned no class definition".to_owned())
+        })?;
         let mut input_signature = None;
         unsafe {
-            object
+            class
                 .GetMethod(
                     &BSTR::from(WMI_METHOD),
                     0,
@@ -270,7 +292,8 @@ impl WmiEvent {
     }
 }
 
-fn find_wmi_object(services: &IWbemServices) -> Result<(IWbemClassObject, BSTR), AcpiError> {
+/// Path of the first `AsusAtkWmi_WMNB` instance.
+fn find_wmi_object(services: &IWbemServices) -> Result<BSTR, AcpiError> {
     let language = BSTR::from("WQL");
     let query = BSTR::from(WMI_CLASS_QUERY);
     let enumerator = unsafe {
@@ -303,17 +326,18 @@ fn find_wmi_object(services: &IWbemServices) -> Result<(IWbemClassObject, BSTR),
             .Get(&BSTR::from("__PATH"), 0, &mut path, None, None)
             .map_err(|error| AcpiError::DriverUnavailable(format!("WMI object path: {error}")))?;
     }
-    let object_path = variant_bstr_copy(&mut path)
-        .ok_or_else(|| AcpiError::DriverUnavailable("WMI object path was not a BSTR".to_owned()))?;
-    Ok((object, object_path))
+    variant_bstr_copy(&mut path)
+        .ok_or_else(|| AcpiError::DriverUnavailable("WMI object path was not a BSTR".to_owned()))
 }
 
+/// Automation has no unsigned 32-bit form of `CIM_UINT32`; WMI and .NET carry it
+/// as `VT_I4` with the same bits.
 fn variant_u32(value: u32) -> VARIANT {
     let mut variant = VARIANT::default();
     unsafe {
         let inner = &mut *variant.Anonymous.Anonymous;
-        inner.vt = VT_UI4;
-        inner.Anonymous.ulVal = value;
+        inner.vt = VT_I4;
+        inner.Anonymous.lVal = value as i32;
     }
     variant
 }

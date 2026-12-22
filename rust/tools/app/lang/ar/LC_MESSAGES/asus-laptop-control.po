@@ -484,6 +484,9 @@ msgstr "على البطارية"
 msgid "One Zone"
 msgstr "منطقة واحدة"
 
+msgid "One time charge to 100%"
+msgstr "شحن لمرة واحدة إلى 100٪"
+
 msgid "Optimal Display Brightness"
 msgstr "السطوع الأمثل للشاشة"
 

@@ -421,6 +421,9 @@ msgstr "Sempre attivo"
 msgid "On Battery"
 msgstr "A batteria"
 
+msgid "One time charge to 100%"
+msgstr "Carica una volta al 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Luminosità display ottimale"
 

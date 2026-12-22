@@ -209,5 +209,10 @@
 "Switch to FHD Mode": ["切換到 FHD 模式", "切换到 FHD 模式"],
 "Switch to UHD Mode": ["切換到 UHD 模式", "切换到 UHD 模式"],
 "Yes": ["是", "是"],
-"{0}Hz refresh rate to save battery": ["維持{0}Hz以節省電量", "调整刷新率为{0}Hz以节省电量"]
+"{0}Hz refresh rate to save battery": ["維持{0}Hz以節省電量", "调整刷新率为{0}Hz以节省电量"],
+"ACPI DEVS Test": ["ACPI DEVS 測試", "ACPI DEVS 测试"],
+"Address": ["位址", "地址"],
+"Value": ["數值", "数值"],
+"Send": ["傳送", "发送"],
+"One time charge to 100%": ["僅本次將電力充滿", "一次性充电至 100%"]
 }

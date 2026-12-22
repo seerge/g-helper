@@ -502,6 +502,9 @@ msgstr "Akkumulátoron"
 msgid "One Zone"
 msgstr "Egy Zóna"
 
+msgid "One time charge to 100%"
+msgstr "Egyszeri 100%-os feltöltés"
+
 msgid "Optimal Display Brightness"
 msgstr "Optimális kijelző fényerő"
 

@@ -406,6 +406,9 @@ msgstr "Luôn bật"
 msgid "On Battery"
 msgstr "Khi dùng pin"
 
+msgid "One time charge to 100%"
+msgstr "Sạc 1 lần đến 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Độ sáng màn hình tối ưu"
 

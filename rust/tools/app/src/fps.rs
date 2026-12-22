@@ -3,11 +3,14 @@
 //! 需要管理员权限。Windows 10 的图形内核没有 Present_Info，改数 DXGI 的 Present 和内核的翻页。
 
 use crate::dynamic_lighting::windows_build;
-use crate::overlay_data::frame_rate;
+use crate::overlay_data::{flush_due, frame_rate};
 use crate::snapshot::wide;
 use std::collections::VecDeque;
 use std::ptr::{null, null_mut};
-use std::sync::{LazyLock, Mutex};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Duration;
 use windows_sys::Win32::System::Diagnostics::Etw::{
     CONTROLTRACE_HANDLE, CloseTrace, ControlTraceW, ENABLE_TRACE_PARAMETERS,
     ENABLE_TRACE_PARAMETERS_VERSION_2, EVENT_CONTROL_CODE_DISABLE_PROVIDER,
@@ -40,7 +43,9 @@ fn present() -> (&'static GUID, u16, u64) {
     }
 }
 /// 一秒的帧，最多到 360 帧。
-const WINDOW: usize = 361;
+const WINDOW: usize = 360;
+/// `FlushIntervalMs`：内核自己大约每秒才交出一次事件。
+const FLUSH_INTERVAL: Duration = Duration::from_millis(200);
 
 struct Frames {
     process: u32,
@@ -54,6 +59,53 @@ static FRAMES: Mutex<Frames> = Mutex::new(Frames {
     times: VecDeque::new(),
     dxgi: false,
 });
+
+fn frames() -> MutexGuard<'static, Frames> {
+    FRAMES.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+/// `SampleFps`，连同当前计数和每秒的计数。
+fn sample() -> (f64, i64, i64) {
+    let (mut now, mut frequency) = (0, 0);
+    let mut frames = frames();
+    unsafe {
+        QueryPerformanceCounter(&mut now);
+        QueryPerformanceFrequency(&mut frequency);
+    }
+    let frequency = frequency.max(1);
+    let rate = frame_rate(frames.times.make_contiguous(), now, frequency);
+    (rate, now, frequency)
+}
+
+/// `_flushTimer`：游戏在渲染时每 200 毫秒让内核交出事件，否则每秒一次。
+/// 前台是桌面程序时没有事件可取，一直等到换程序，不占 CPU；`wake` 断开时结束。
+fn flush(session: CONTROLTRACE_HANDLE, wake: &Receiver<()>) {
+    let mut last = 0;
+    loop {
+        // 先看目标再等：之后的更换会留在 `wake` 里，不会错过。
+        if frames().process == 0 {
+            if wake.recv().is_err() {
+                return;
+            }
+            continue;
+        }
+        match wake.recv_timeout(FLUSH_INTERVAL) {
+            Ok(()) => continue,
+            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+        let (rate, now, frequency) = sample();
+        if flush_due(rate, now - last, frequency) {
+            last = now;
+            control(session, EVENT_TRACE_CONTROL_FLUSH);
+        }
+    }
+}
+
+fn control(session: CONTROLTRACE_HANDLE, code: u32) {
+    let mut settings = properties();
+    unsafe { ControlTraceW(session, null_mut(), &mut settings.trace, code) };
+}
 
 /// 会话属性后面要留出名称的位置。
 #[repr(C)]
@@ -97,7 +149,7 @@ unsafe extern "system" fn record(event: *mut EVENT_RECORD) {
     if !flip && (!from(provider) || descriptor.Id != id) {
         return;
     }
-    let mut frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
+    let mut frames = frames();
     if frames.process != 0 && frames.process == header.ProcessId {
         if flip && frames.dxgi {
             return;
@@ -113,6 +165,10 @@ unsafe extern "system" fn record(event: *mut EVENT_RECORD) {
 pub struct FpsMonitor {
     session: CONTROLTRACE_HANDLE,
     trace: PROCESSTRACE_HANDLE,
+    wake: Option<Sender<()>>,
+    flusher: Option<JoinHandle<()>>,
+    /// `_fpsTask`：读事件的线程结束时断开。
+    pub ended: Option<Receiver<()>>,
 }
 
 impl FpsMonitor {
@@ -133,7 +189,7 @@ impl FpsMonitor {
             if status != 0 {
                 return Err(format!("StartTrace: {status}"));
             }
-            let mut frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
+            let mut frames = frames();
             // `_targetPid = -1`：还没有目标，但不是暂停。
             (frames.process, frames.dxgi) = (u32::MAX, false);
             frames.times.clear();
@@ -141,6 +197,9 @@ impl FpsMonitor {
             let mut monitor = Self {
                 session,
                 trace: PROCESSTRACE_HANDLE { Value: u64::MAX },
+                wake: None,
+                flusher: None,
+                ended: None,
             };
             monitor.enable()?;
             let mut log = EVENT_TRACE_LOGFILEW {
@@ -156,8 +215,16 @@ impl FpsMonitor {
                 return Err(String::from("OpenTrace failed"));
             }
             monitor.trace = trace;
+            let (wake, woken) = channel();
+            monitor.wake = Some(wake);
+            monitor.flusher = Some(std::thread::spawn(move || flush(session, &woken)));
             // 阻塞到 CloseTrace。
-            std::thread::spawn(move || ProcessTrace(&trace, 1, null_mut(), null_mut()));
+            let (running, ended) = channel::<()>();
+            monitor.ended = Some(ended);
+            std::thread::spawn(move || {
+                ProcessTrace(&trace, 1, null_mut(), null_mut());
+                drop(running);
+            });
             Ok(monitor)
         }
     }
@@ -207,7 +274,7 @@ impl FpsMonitor {
     /// 0 表示不计帧，同时让系统停止送事件。
     pub fn watch(&self, process: u32) {
         let paused = {
-            let mut frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
+            let mut frames = frames();
             if frames.process == process {
                 return;
             }
@@ -217,6 +284,9 @@ impl FpsMonitor {
             frames.dxgi = false;
             paused
         };
+        if let Some(wake) = &self.wake {
+            let _ = wake.send(());
+        }
         if process == 0 {
             let code = EVENT_CONTROL_CODE_DISABLE_PROVIDER;
             unsafe { EnableTraceEx2(self.session, present().0, code, 0, 0, 0, 0, null()) };
@@ -225,30 +295,20 @@ impl FpsMonitor {
         }
     }
 
-    /// 最近一秒的平均帧率。先让内核交出缓冲区里的事件，供下次读取。
+    /// 最近一秒的平均帧率。
     pub fn sample(&self) -> i32 {
-        let (mut now, mut frequency) = (0, 0);
-        let rate = {
-            let mut frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
-            unsafe {
-                QueryPerformanceCounter(&mut now);
-                QueryPerformanceFrequency(&mut frequency);
-            }
-            frame_rate(frames.times.make_contiguous(), now, frequency.max(1))
-        };
-        self.control(EVENT_TRACE_CONTROL_FLUSH);
-        rate.round() as i32
-    }
-
-    fn control(&self, code: u32) {
-        let mut settings = properties();
-        unsafe { ControlTraceW(self.session, null_mut(), &mut settings.trace, code) };
+        sample().0.round() as i32
     }
 }
 
 impl Drop for FpsMonitor {
     fn drop(&mut self) {
-        self.control(EVENT_TRACE_CONTROL_STOP);
+        // 先等取事件的线程结束，免得它用到已经关闭的会话。
+        self.wake = None;
+        if let Some(flusher) = self.flusher.take() {
+            let _ = flusher.join();
+        }
+        control(self.session, EVENT_TRACE_CONTROL_STOP);
         if self.trace.Value != u64::MAX {
             unsafe { CloseTrace(self.trace) };
         }

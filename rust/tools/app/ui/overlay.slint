@@ -1,7 +1,7 @@
-// 游戏浮层。尺寸沿用 G-Helper `HardwareOverlay` 的基准值，再乘以 unit。
+// 游戏浮层。尺寸沿用 G-Helper `HardwareOverlay` 的基准值，再经 `Grid.s` 换成整数个像素。
 
 export struct OverlayRow {
-    // 名称、温度等已经格式化；读不到时为空。
+    // 名称、温度等已经格式化；读不到时为空。fan 只有数字，单位另用小字。
     name: string,
     temp: string,
     fan: string,
@@ -37,147 +37,259 @@ global Ink {
     out property <color> neutral: #ebebeb;
 }
 
-component Mono inherits Text {
-    in property <length> unit;
-    font-family: "Consolas";
-    font-size: 13 * root.unit;
-    vertical-alignment: center;
-    height: 18 * root.unit;
-    horizontal-stretch: 0;
+// `S`：尺寸乘以缩放后舍去小数，得到整数个像素。
+export global Grid {
+    // `GetScale`：一个基准单位有几个屏幕像素。
+    in-out property <float> scale: 2;
+    // 一个屏幕像素。
+    in-out property <length> pixel: 1px;
+    out property <length> unit: root.scale * root.pixel;
+    // 负载条的格数、每格的高度和间距，以及离这一行顶部的距离，单位是像素；由 `overlay_data::bar_cells` 计算。
+    in-out property <int> bar-cells: 8;
+    in-out property <int> cell-height: 1;
+    in-out property <int> cell-pitch: 2;
+    in-out property <int> bar-top: 0;
+    // 文字离这一行顶部的距离，单位是像素；由 `overlay_data::text_nudge` 计算。
+    in-out property <int> text-nudge: 2;
+    // Slint 用双精度计算，有些缩放会比源码少一个像素，所以程序改用 `overlay_data::scaled`；这里的算法只供预览。
+    pure callback scaled(int, float) -> int;
+    scaled(base, scale) => { floor(base * scale) }
+    pure public function s(base: int) -> length {
+        return root.scaled(base, root.scale) * root.pixel;
+    }
+    // 不小于零的长度舍去小数。
+    pure public function whole(size: length) -> length {
+        return floor(size / root.pixel + 0.001) * root.pixel;
+    }
+    out property <length> line: root.s(18);
+    // `textY`：文字离这一行顶部的距离。
+    out property <length> text-top: root.text-nudge * root.pixel;
 }
 
+component Mono inherits Text {
+    y: Grid.text-top;
+    font-family: "Consolas";
+    font-size: 13 * Grid.unit;
+}
+
+// 靠右的数值；比这一列宽时向左伸出，与源码相同。
+component Value inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+    height: Grid.line;
+    Mono { x: parent.width - self.width; text: root.text; color: root.tint; }
+}
+
+// `DrawUsageBar`：从下往上点亮，不满一格也算一格。
 component Bar inherits Rectangle {
-    in property <length> unit;
     in property <int> percent;
     in property <color> tint;
     in property <color> dim;
-    width: 5 * root.unit;
-    Rectangle {
-        y: 1 * root.unit;
+    property <int> lit: clamp(ceil(root.percent * Grid.bar-cells / 100), 0, Grid.bar-cells);
+    width: Grid.s(5);
+    height: Grid.line;
+    for index in Grid.bar-cells: Rectangle {
+        x: 0;
+        y: (Grid.bar-top + index * Grid.cell-pitch) * Grid.pixel;
         width: 100%;
-        height: 15 * root.unit;
-        background: root.dim;
-        Rectangle {
-            y: parent.height - self.height;
-            width: 100%;
-            height: parent.height * clamp(root.percent, 0, 100) / 100;
-            background: root.tint;
-        }
+        height: Grid.cell-height * Grid.pixel;
+        background: index >= Grid.bar-cells - root.lit ? root.tint : root.dim;
+    }
+}
+
+// `DrawTempFan`：温度，紧接着风扇转速，单位用小字。
+component TempFan inherits Rectangle {
+    in property <OverlayRow> data;
+    in property <OverlayBlocks> show;
+    in property <color> tint;
+    width: Grid.s(root.show.temp && root.show.fans ? 128 : root.show.temp || root.show.fans ? 64 : 0);
+    height: Grid.line;
+    if root.show.temp: Mono { x: 0; text: root.data.temp; color: root.tint; }
+    if root.show.fans && root.data.fan != "": Rectangle {
+        // 温度连同末尾的空格共九个字符；Consolas 每个字符宽 1126/2048。
+        x: root.show.temp ? 9 * 13 * 0.5498 * Grid.unit : 0;
+        width: digits.width;
+        digits := Mono { x: 0; text: root.data.fan; color: root.tint; }
+        Mono { x: digits.width + 2 * Grid.unit; font-size: 8.5 * Grid.unit; text: "RPM"; color: root.tint; }
     }
 }
 
 // 图表左侧的名称、温度和风扇。
 component Left inherits HorizontalLayout {
-    in property <length> unit;
     in property <OverlayRow> data;
     in property <OverlayBlocks> show;
     in property <color> tint;
-    if root.show.names: Mono { unit: root.unit; width: 98 * root.unit; text: root.data.name; color: root.tint; overflow: elide; }
-    if root.show.temp: Mono { unit: root.unit; width: 64 * root.unit; text: root.data.temp; color: root.tint; }
-    if root.show.fans: Mono { unit: root.unit; width: 64 * root.unit; text: root.data.fan; color: root.tint; }
+    if root.show.names: HorizontalLayout {
+        padding-right: Grid.s(8);
+        Rectangle {
+            width: Grid.s(90);
+            height: Grid.line;
+            clip: true;
+            Mono { x: 0; text: root.data.name; color: root.tint; }
+        }
+    }
+    if root.show.temp || root.show.fans: TempFan { data: root.data; show: root.show; tint: root.tint; }
 }
 
 // 图表右侧的功耗、负载、频率和内存。
 component Right inherits HorizontalLayout {
-    in property <length> unit;
     in property <OverlayRow> data;
     in property <OverlayBlocks> show;
     in property <color> tint;
     in property <color> dim;
-    if root.show.power: Mono { unit: root.unit; width: 50 * root.unit; horizontal-alignment: right; text: root.data.power; color: root.tint; }
-    if root.show.usage: HorizontalLayout {
-        padding-left: 11 * root.unit;
-        spacing: 4 * root.unit;
-        Mono { unit: root.unit; width: 30 * root.unit; horizontal-alignment: right; text: root.data.usage < 0 ? "" : root.data.usage + "%"; color: root.tint; }
-        Bar { unit: root.unit; percent: root.data.usage; tint: root.tint; dim: root.dim; }
+    if root.show.power: HorizontalLayout {
+        padding-left: Grid.s(4);
+        Value { width: Grid.s(46); text: root.data.power; tint: root.tint; }
     }
-    if root.show.clocks: Mono { unit: root.unit; width: 62 * root.unit; horizontal-alignment: right; text: root.data.clock; color: root.tint; }
+    if root.show.usage: HorizontalLayout {
+        padding-left: Grid.s(11);
+        spacing: Grid.s(4);
+        Value { width: Grid.s(30); text: root.data.usage < 0 ? "" : root.data.usage + "%"; tint: root.tint; }
+        Bar { percent: root.data.usage; tint: root.tint; dim: root.dim; }
+    }
+    if root.show.clocks: HorizontalLayout {
+        padding-left: Grid.s(8);
+        Value { width: Grid.s(54); text: root.data.clock; tint: root.tint; }
+    }
     if root.show.memory: HorizontalLayout {
-        padding-left: 8 * root.unit;
-        spacing: 4 * root.unit;
-        Mono { unit: root.unit; width: 54 * root.unit; horizontal-alignment: right; text: root.data.memory; color: root.tint; }
-        Bar { unit: root.unit; percent: root.data.memory-usage; tint: root.tint; dim: root.dim; }
+        padding-left: Grid.s(8);
+        spacing: Grid.s(4);
+        Value { width: Grid.s(54); text: root.data.memory; tint: root.tint; }
+        Bar { percent: root.data.memory-usage; tint: root.tint; dim: root.dim; }
     }
 }
 
+// 图里的路径，坐标就是逻辑像素，不再缩放。
+component Plot inherits Path {
+    width: 100%;
+    height: 100%;
+    fit: preserve;
+    stroke-miter-limit: 10;
+}
+
+// `DrawStackedChart`：GPU 叠在 CPU 上面，总功耗的点线在最上层。
 component Chart inherits Rectangle {
-    // SVG 路径，宽 120、高 rows（与图的像素比例相同，Path 才会填满）；GPU 叠在 CPU 上面。
-    in property <float> rows;
+    in property <length> inner-height;
     in property <string> cpu-area;
     in property <string> gpu-area;
     in property <string> cpu-line;
     in property <string> gpu-line;
-    clip: true;
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-area; fill: Ink.cpu-fill; }
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-line; stroke: Ink.cpu; stroke-width: 1.5px; }
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-area; fill: Ink.gpu-fill; }
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-line; stroke: Ink.gpu; stroke-width: 1.5px; }
+    in property <string> total-line;
+    width: Grid.s(120);
+    height: root.inner-height;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        clip: true;
+        Plot { commands: root.cpu-area; fill: Ink.cpu-fill; }
+        // 两条线的粗细是 1.5 个像素，不随缩放变化。
+        Plot { commands: root.cpu-line; stroke: Ink.cpu; stroke-width: 1.5 * Grid.pixel; }
+        Plot { commands: root.gpu-area; fill: Ink.gpu-fill; }
+        Plot { commands: root.gpu-line; stroke: Ink.gpu; stroke-width: 1.5 * Grid.pixel; }
+        // `_totalPen`
+        Plot { commands: root.total-line; stroke: #c8c8c8; stroke-width: 0.75 * Grid.unit; }
+    }
+    // `_axPen`：以图的底边为中心，一半在图外，所以不裁剪。
+    Path {
+        y: parent.height - Grid.s(2);
+        width: 100%;
+        height: 2 * Grid.s(2);
+        fit: preserve;
+        stroke: #505050;
+        stroke-width: 0.5 * Grid.unit;
+        MoveTo { x: 0; y: Grid.s(2) / 1px; }
+        LineTo { x: root.width / 1px; y: Grid.s(2) / 1px; }
+    }
 }
 
 // `DrawBatteryIcon`：充电时有闪电。
 component BatteryIcon inherits Rectangle {
-    in property <length> unit;
-    in property <int> level;
+    // 点亮的高度，单位是像素；由 `overlay_data::battery_fill` 计算。
+    in property <int> fill;
     in property <bool> charging;
-    width: 8 * root.unit;
-    height: 18 * root.unit;
-    Rectangle { x: 2 * root.unit; y: 0.5 * root.unit; width: 4 * root.unit; height: 2 * root.unit; background: Ink.neutral; }
-    body := Rectangle {
+    property <length> border: max(Grid.pixel, Grid.s(1));
+    property <length> nub-width: max(2 * Grid.pixel, Grid.s(4));
+    property <length> nub-height: max(Grid.pixel, Grid.s(2));
+    width: Grid.s(8);
+    height: Grid.line;
+    Rectangle {
         x: 0;
-        y: 2.5 * root.unit;
-        width: 8 * root.unit;
-        height: 13 * root.unit;
-        border-width: 1 * root.unit;
-        border-color: Ink.neutral;
-        inside := Rectangle {
-            x: 1 * root.unit;
-            y: 1 * root.unit;
-            width: 6 * root.unit;
-            height: 11 * root.unit;
-            background: #4e4e4e80;
-            Rectangle {
-                y: parent.height - self.height;
-                width: 100%;
-                height: parent.height * clamp(root.level, 0, 100) / 100;
-                background: Ink.neutral;
-            }
+        y: Grid.whole((Grid.line - Grid.s(15)) / 2) - Grid.s(1);
+        width: 100%;
+        height: Grid.s(15);
+        Rectangle {
+            x: Grid.whole((parent.width - self.width) / 2);
+            y: 0;
+            width: root.nub-width;
+            height: root.nub-height;
+            background: Ink.neutral;
         }
-        if root.charging: Path {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: 7.2 * root.unit;
-            height: 8.32 * root.unit;
-            viewbox-width: 7.2;
-            viewbox-height: 8.32;
-            fill: #191919;
-            commands: "M 4.32 0 L 1.08 4.576 L 3.24 4.576 L 2.52 8.32 L 6.12 3.744 L 3.6 3.744 Z";
+        Rectangle {
+            x: 0;
+            y: root.nub-height;
+            width: 100%;
+            height: parent.height - root.nub-height;
+            border-width: root.border;
+            border-color: Ink.neutral;
+            Rectangle {
+                x: root.border;
+                y: root.border;
+                width: parent.width - 2 * root.border;
+                height: parent.height - 2 * root.border;
+                background: #4e4e4e80;
+                Rectangle {
+                    y: parent.height - self.height;
+                    width: 100%;
+                    height: root.fill * Grid.pixel;
+                    background: Ink.neutral;
+                }
+            }
+            if root.charging: Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: parent.width * 0.9;
+                height: parent.height * 0.64;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                fit: ImageFit.fill;
+                fill: #191919;
+                commands: "M 60 0 L 15 55 L 45 55 L 35 100 L 85 45 L 50 45 Z";
+            }
         }
     }
 }
 
 // 电池的两格：电量和图标、功率和单位。
 component Charge inherits HorizontalLayout {
-    in property <length> unit;
     in property <string> level;
-    in property <int> percent;
+    in property <int> fill;
     in property <bool> charging;
-    padding-left: 8 * root.unit;
-    spacing: 2 * root.unit;
-    Mono { unit: root.unit; width: 38 * root.unit; horizontal-alignment: right; text: root.level; color: Ink.neutral; }
-    BatteryIcon { unit: root.unit; level: root.percent; charging: root.charging; }
+    padding-left: Grid.s(8);
+    spacing: Grid.s(2);
+    Value { width: Grid.s(38); text: root.level; tint: Ink.neutral; }
+    BatteryIcon { fill: root.fill; charging: root.charging; }
 }
 
 component Rate inherits HorizontalLayout {
-    in property <length> unit;
     in property <string> rate;
-    padding-left: 8 * root.unit;
-    spacing: 2 * root.unit;
-    Mono { unit: root.unit; width: 38 * root.unit; horizontal-alignment: right; text: root.rate; color: Ink.neutral; }
-    Mono { unit: root.unit; width: 8 * root.unit; horizontal-alignment: center; text: root.rate == "" ? "" : "W"; color: Ink.neutral; }
+    padding-left: Grid.s(8);
+    spacing: Grid.s(2);
+    Value { width: Grid.s(38); text: root.rate; tint: Ink.neutral; }
+    Rectangle {
+        width: Grid.s(8);
+        height: Grid.line;
+        Mono { x: (parent.width - self.width) / 2; text: root.rate == "" ? "" : "W"; color: Ink.neutral; }
+    }
 }
 
 export component Overlay inherits Window {
-    in property <length> unit: 2px;
+    in-out property <float> scale <=> Grid.scale;
+    in-out property <length> pixel <=> Grid.pixel;
+    in-out property <int> bar-cells <=> Grid.bar-cells;
+    in-out property <int> cell-height <=> Grid.cell-height;
+    in-out property <int> cell-pitch <=> Grid.cell-pitch;
+    in-out property <int> bar-top <=> Grid.bar-top;
+    in-out property <int> text-nudge <=> Grid.text-nudge;
     in property <OverlayBlocks> show;
     in property <string> fps;
     in property <OverlayRow> gpu;
@@ -186,6 +298,7 @@ export component Overlay inherits Window {
     in property <string> gpu-area;
     in property <string> cpu-line;
     in property <string> gpu-line;
+    in property <string> total-line;
     in-out property <color> cpu-color <=> Ink.cpu;
     in-out property <color> gpu-color <=> Ink.gpu;
     in-out property <color> cpu-fill <=> Ink.cpu-fill;
@@ -193,7 +306,7 @@ export component Overlay inherits Window {
     // 背景的不透明度，0 至 1；文字和图不受影响。
     in property <float> back-alpha: 0.5;
     in property <string> battery-level;
-    in property <int> battery-percent;
+    in property <int> battery-fill;
     in property <bool> battery-charging;
     in property <string> battery-rate;
     // 按着 Ctrl+Shift+Alt 时可以拖动、点击和滚动。
@@ -208,51 +321,62 @@ export component Overlay inherits Window {
     always-on-top: true;
     background: transparent;
     width: body.preferred-width;
-    height: body.preferred-height;
+    // 与显示哪些内容无关。
+    height: 2 * Grid.s(4) + root.inner-height;
 
-    Rectangle { width: 100%; height: 100%; border-radius: 3 * root.unit; background: black.with-alpha(root.back-alpha); }
+    property <length> inner-height: root.show.one-line ? Grid.line : 2 * Grid.line + Grid.s(1);
+
+    Rectangle { width: 100%; height: 100%; border-radius: Grid.s(3); background: black.with-alpha(root.back-alpha); }
 
     body := HorizontalLayout {
-        padding-left: 8 * root.unit;
-        padding-right: 8 * root.unit;
-        padding-top: 4 * root.unit;
-        padding-bottom: 4 * root.unit;
-        if root.show.fps: Mono {
-            unit: root.unit;
-            min-width: 60 * root.unit;
-            height: root.show.one-line ? 18 * root.unit : 37 * root.unit;
-            font-size: root.show.one-line ? 15 * root.unit : 30 * root.unit;
-            font-weight: 700;
-            horizontal-alignment: center;
-            color: Ink.gpu;
-            text: root.fps;
+        padding-left: Grid.s(8);
+        padding-right: Grid.s(8);
+        padding-top: Grid.s(4);
+        padding-bottom: Grid.s(4);
+        if root.show.fps: HorizontalLayout {
+            padding-right: Grid.s(8);
+            Rectangle {
+                width: Grid.s(52);
+                height: root.inner-height;
+                Text {
+                    x: (parent.width - self.width) / 2;
+                    y: 0;
+                    font-family: "Consolas";
+                    font-size: root.inner-height / 1.15;
+                    font-weight: 700;
+                    color: Ink.gpu;
+                    text: root.fps;
+                }
+            }
         }
-        if root.show.one-line && root.show.chart: Chart { rows: 18; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; }
+        if root.show.one-line && root.show.chart: HorizontalLayout {
+            padding-right: Grid.s(8);
+            Chart { inner-height: root.inner-height; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; total-line: root.total-line; }
+        }
         if root.show.one-line: HorizontalLayout {
-            padding-left: 8 * root.unit;
-            Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
-            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
-            if root.show.battery: Charge { unit: root.unit; level: root.battery-level; percent: root.battery-percent; charging: root.battery-charging; }
-            Rectangle { width: 12 * root.unit; }
-            Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
-            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
+            Left { data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Right { data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
+            if root.show.battery: Charge { level: root.battery-level; fill: root.battery-fill; charging: root.battery-charging; }
+            Rectangle { width: Grid.s(8); }
+            Left { data: root.cpu; show: root.show; tint: Ink.cpu; }
+            Right { data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
+            if root.show.battery: Rate { rate: root.battery-rate; }
         }
         if !root.show.one-line: VerticalLayout {
-            spacing: 1 * root.unit;
-            Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
-            Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+            spacing: Grid.s(1);
+            Left { data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Left { data: root.cpu; show: root.show; tint: Ink.cpu; }
         }
-        if !root.show.one-line && root.show.chart: Chart { rows: 37; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; }
+        if !root.show.one-line && root.show.chart: Chart { inner-height: root.inner-height; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; total-line: root.total-line; }
         if !root.show.one-line: VerticalLayout {
-            spacing: 1 * root.unit;
-            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
-            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
+            spacing: Grid.s(1);
+            Right { data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
+            Right { data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
         }
-        if root.show.battery && root.show.one-line: Rate { unit: root.unit; rate: root.battery-rate; }
         if root.show.battery && !root.show.one-line: VerticalLayout {
-            spacing: 1 * root.unit;
-            Charge { unit: root.unit; level: root.battery-level; percent: root.battery-percent; charging: root.battery-charging; }
-            Rate { unit: root.unit; rate: root.battery-rate; }
+            spacing: Grid.s(1);
+            Charge { level: root.battery-level; fill: root.battery-fill; charging: root.battery-charging; }
+            Rate { rate: root.battery-rate; }
         }
     }
     TouchArea {

@@ -4,16 +4,19 @@
 //! `UpdateLayeredWindow` 显示，与源码的分层窗口相同；系统不接受时整个窗口用同一个不透明度。
 
 use crate::app::handle;
-use crate::app::ui::{Overlay as Window, OverlayBlocks, OverlayRow};
+use crate::app::ui::{Grid, Overlay as Window, OverlayBlocks, OverlayRow};
 use crate::control::Control;
 use crate::fps::FpsMonitor;
-use crate::overlay_data::{battery_state, chart, is_desktop_program};
+use crate::overlay_data::{
+    HISTORY, bar_cells, battery_fill, battery_state, chart, is_desktop_program, scaled, text_nudge,
+};
 use crate::prefs::Overlay as Prefs;
 use crate::services::process_name;
 use crate::snapshot::{GpuReading, Snapshot};
 use crate::windows_settings::{battery_percent, on_ac_power};
 use slint::{Color, ComponentHandle, PhysicalPosition};
 use std::ptr::{null, null_mut};
+use std::sync::mpsc::Receiver;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, SIZE};
 use windows_sys::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
@@ -32,7 +35,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     UpdateLayeredWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
-const HISTORY: usize = 60;
 /// `MinGameFps`、`_gameTicks`：连续两次达到这个帧率才算游戏。
 const GAME_FPS: i32 = 6;
 const GAME_TICKS: u32 = 2;
@@ -60,6 +62,8 @@ pub struct Look {
     /// 所在屏幕的设备名；主屏为空。
     screen: String,
     ally: bool,
+    /// 需要帧率：显示帧率，或者只在游戏中显示。
+    frames: bool,
 }
 
 pub fn battery_key(mode: i32) -> String {
@@ -86,6 +90,7 @@ impl Look {
             ),
             screen: control.text("overlay_screen").unwrap_or_default(),
             ally: control.model.is_ally(),
+            frames: prefs.shows("fps") || prefs.games_only,
         }
     }
 }
@@ -93,7 +98,12 @@ impl Look {
 pub struct GameOverlay {
     pub window: Window,
     fps: Option<FpsMonitor>,
-    history: Vec<(f32, f32)>,
+    /// 已经试过一次；没有管理员权限时不再重试。
+    fps_tried: bool,
+    /// 功耗图的读数；浮层关掉时由 `Core` 保管，再打开时接着画。
+    pub history: Vec<(f32, f32)>,
+    /// `_currentFps`。
+    rate: i32,
     names: (String, String),
     /// `overlay_exclude`：另外当作桌面程序的名称。
     excluded: Vec<String>,
@@ -113,12 +123,12 @@ pub struct GameOverlay {
 }
 
 impl GameOverlay {
-    /// 需要在界面线程上建立。没有管理员权限时没有帧率。
+    /// 需要在界面线程上建立。
     pub fn new(names: (String, String), exclude: &str, games_only: bool) -> Result<Self, String> {
         let window = Window::new().map_err(|error| error.to_string())?;
-        let fps = FpsMonitor::start()
-            .inspect_err(|error| eprintln!("overlay frame rate: {error}"))
-            .ok();
+        window
+            .global::<Grid>()
+            .on_scaled(|base, scale| scaled(scale, base));
         let previous = unsafe { GetForegroundWindow() };
         window.show().map_err(|error| error.to_string())?;
         unsafe { SetForegroundWindow(previous) };
@@ -135,8 +145,10 @@ impl GameOverlay {
                 .map(|name| name.trim().to_lowercase())
                 .filter(|name| !name.is_empty())
                 .collect(),
-            fps,
+            fps: None,
+            fps_tried: false,
             history: Vec::new(),
+            rate: 0,
             names,
             foreground: 0,
             desktop: false,
@@ -153,6 +165,21 @@ impl GameOverlay {
 
     fn handle(&self) -> Option<HWND> {
         handle(self.window.window())
+    }
+
+    /// 帧率的线程结束时断开。
+    pub fn tracing(&mut self) -> Option<Receiver<()>> {
+        self.fps.as_mut().and_then(|fps| fps.ended.take())
+    }
+
+    /// `EnsureFpsMonitor`：需要帧率时才订阅，之后一直用到浮层关闭。没有管理员权限时没有帧率。
+    fn ensure_fps(&mut self, look: &Look) {
+        if look.frames && !self.fps_tried {
+            self.fps_tried = true;
+            self.fps = FpsMonitor::start()
+                .inspect_err(|error| eprintln!("overlay frame rate: {error}"))
+                .ok();
+        }
     }
 
     fn style(&mut self, handle: HWND) {
@@ -180,19 +207,9 @@ impl GameOverlay {
         if self.whole {
             return;
         }
-        let done = self.window.window().take_snapshot().is_ok_and(|image| {
-            self.presented = (image.width(), image.height());
-            let pixels: Vec<u32> = (image.as_slice().iter())
-                .map(|pixel| {
-                    let premultiplied =
-                        |value: u8| (u32::from(value) * u32::from(pixel.a) + 127) / 255;
-                    u32::from(pixel.a) << 24
-                        | premultiplied(pixel.r) << 16
-                        | premultiplied(pixel.g) << 8
-                        | premultiplied(pixel.b)
-                })
-                .collect();
-            unsafe { show_pixels(handle, &pixels, self.presented) }
+        let done = picture(self.window.window()).is_some_and(|(pixels, size)| {
+            self.presented = size;
+            unsafe { show_pixels(handle, &pixels, size, None, 255) }
         });
         if !done {
             crate::journal::write("overlay: per-pixel transparency is unavailable");
@@ -220,6 +237,7 @@ impl GameOverlay {
 
     /// 按着 Ctrl+Shift+Alt 且鼠标在浮层上时可以操作，免得挡住游戏里的点击。
     pub fn poll_keys(&mut self, look: &Look) {
+        self.ensure_fps(look);
         let Some(handle) = self.handle() else { return };
         let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
         let (mut cursor, mut area) = (POINT::default(), RECT::default());
@@ -243,16 +261,26 @@ impl GameOverlay {
         }
     }
 
+    /// `Tick`：每秒一次。
     pub fn tick(&mut self, prefs: &Prefs, look: &Look, snapshot: Option<&Snapshot>) {
-        let rate = self.frame_rate();
+        self.rate = self.frame_rate();
+        let Some(handle) = self.handle() else { return };
+        self.follow_game(handle, prefs);
+        if let Some(snapshot) = snapshot.filter(|_| !self.hidden) {
+            self.record(snapshot);
+        }
+        self.refresh(prefs, look, snapshot);
+    }
+
+    /// `RefreshSettings`、`ApplyScale`：只按现有的读数重画，不往图里加读数。
+    pub fn refresh(&mut self, prefs: &Prefs, look: &Look, snapshot: Option<&Snapshot>) {
         let Some(handle) = self.handle() else { return };
         self.style(handle);
-        self.follow_game(handle, prefs, rate);
         if self.hidden {
             return;
         }
         let Some(snapshot) = snapshot else { return };
-        self.fill(prefs, look, snapshot, rate);
+        self.fill(prefs, look, snapshot);
         self.present(handle, look);
         self.settle(handle, prefs, look);
     }
@@ -274,8 +302,8 @@ impl GameOverlay {
     }
 
     /// `UpdateGameVisibility`。
-    fn follow_game(&mut self, handle: HWND, prefs: &Prefs, rate: i32) {
-        self.ticks = if rate >= GAME_FPS && !self.desktop {
+    fn follow_game(&mut self, handle: HWND, prefs: &Prefs) {
+        self.ticks = if self.rate >= GAME_FPS && !self.desktop {
             self.ticks + 1
         } else {
             0
@@ -305,7 +333,21 @@ impl GameOverlay {
         }
     }
 
-    fn fill(&mut self, prefs: &Prefs, look: &Look, snapshot: &Snapshot, rate: i32) {
+    /// 往功耗图里加一次读数。
+    fn record(&mut self, snapshot: &Snapshot) {
+        let sensors = &snapshot.sensors;
+        let active = snapshot.gpu_temperature().is_some();
+        let gpu = sensors.gpu.power_w.filter(|_| active);
+        self.history.push((
+            sensors.cpu_power.unwrap_or_default().max(0.) as f32,
+            gpu.unwrap_or_default().max(0.) as f32,
+        ));
+        if self.history.len() > HISTORY {
+            self.history.remove(0);
+        }
+    }
+
+    fn fill(&mut self, prefs: &Prefs, look: &Look, snapshot: &Snapshot) {
         let sensors = &snapshot.sensors;
         // `gpuActive`：读不到显卡温度时，除功耗数字外的读数也不显示。
         let active = snapshot.gpu_temperature().is_some();
@@ -323,7 +365,7 @@ impl GameOverlay {
         };
         let fan = |raw: Option<i32>| {
             raw.filter(|raw| *raw >= 0)
-                .map(|raw| format!("{}RPM", raw * 100))
+                .map(|raw| (raw * 100).to_string())
                 .unwrap_or_default()
         };
         let watts = |value: Option<f64>| value.map(|value| format!("{value:.1}W"));
@@ -331,22 +373,34 @@ impl GameOverlay {
         let gigabytes = |mib: u64| format!("{:.1}GB", mib as f64 / 1024.);
         let memory = active.then(|| gpu.vram_mib.unwrap_or_default());
 
-        self.history.push((
-            sensors.cpu_power.unwrap_or_default().max(0.) as f32,
-            gpu.power_w.unwrap_or_default().max(0.) as f32,
-        ));
-        if self.history.len() > HISTORY {
-            self.history.remove(0);
-        }
         let window = &self.window;
+        // `GetScale`：一个基准单位有几个屏幕像素。`factor` 是 Windows 的缩放。
+        let scale = BASE_SCALE * (prefs.size as f32 / 100.);
+        let factor = window.window().scale_factor();
+        window.set_scale(scale);
+        window.set_pixel(1. / factor);
+        window.set_text_nudge(text_nudge(scale));
+        let cells = bar_cells(scale);
+        window.set_bar_cells(cells.count);
+        window.set_cell_height(cells.height);
+        window.set_cell_pitch(cells.pitch);
+        window.set_bar_top(cells.top);
+        let height = if prefs.shows("one-line") {
+            scaled(scale, 18)
+        } else {
+            scaled(scale, 18) * 2 + scaled(scale, 1)
+        };
         let lines = chart(
             &self.history,
-            if prefs.shows("one-line") { 18. } else { 37. },
+            scaled(scale, 120) as f32 / factor,
+            height as f32 / factor,
+            scale * 0.75 / factor,
         );
         window.set_cpu_area(lines.cpu_area.into());
         window.set_gpu_area(lines.gpu_area.into());
         window.set_cpu_line(lines.cpu_line.into());
         window.set_gpu_line(lines.gpu_line.into());
+        window.set_total_line(lines.total_line.into());
         let paint = |color: i32| {
             let [_, red, green, blue] = color.to_be_bytes();
             (
@@ -360,8 +414,8 @@ impl GameOverlay {
         let (color, fill) = paint(look.gpu);
         window.set_gpu_color(color);
         window.set_gpu_fill(fill);
-        window.set_fps(if rate > 0 {
-            rate.to_string().into()
+        window.set_fps(if self.rate > 0 {
+            self.rate.to_string().into()
         } else {
             "--".into()
         });
@@ -411,7 +465,7 @@ impl GameOverlay {
         } else {
             "--".into()
         });
-        window.set_battery_percent(level);
+        window.set_battery_fill(battery_fill(scale, level));
         window.set_battery_charging(rate > 0);
         window.set_battery_rate(if rate == 0 {
             slint::SharedString::default()
@@ -432,8 +486,6 @@ impl GameOverlay {
             battery: look.battery != 0
                 && (look.ally || look.battery == 1 || on_ac_power() != Some(true)),
         });
-        let scale = window.window().scale_factor();
-        window.set_unit(BASE_SCALE * prefs.size as f32 / 100. / scale);
     }
 
     /// 留在最上层，并在内容宽度改变后仍贴着原来的角。
@@ -553,8 +605,30 @@ fn target_screen(name: &str) -> Option<MONITORINFOEXW> {
         })
 }
 
+/// 窗口现在的画面：预乘过透明度的 BGRA，以及大小。
+pub fn picture(window: &slint::Window) -> Option<(Vec<u32>, (u32, u32))> {
+    let image = window.take_snapshot().ok()?;
+    let pixels = (image.as_slice().iter())
+        .map(|pixel| {
+            let premultiplied = |value: u8| (u32::from(value) * u32::from(pixel.a) + 127) / 255;
+            u32::from(pixel.a) << 24
+                | premultiplied(pixel.r) << 16
+                | premultiplied(pixel.g) << 8
+                | premultiplied(pixel.b)
+        })
+        .collect();
+    Some((pixels, (image.width(), image.height())))
+}
+
 /// 用一张预乘过透明度的 BGRA 画面更新分层窗口。
-unsafe fn show_pixels(handle: HWND, pixels: &[u32], (width, height): (u32, u32)) -> bool {
+/// `position` 为 None 时留在原来的位置；`alpha` 再乘到整个画面上。
+pub unsafe fn show_pixels(
+    handle: HWND,
+    pixels: &[u32],
+    (width, height): (u32, u32),
+    position: Option<POINT>,
+    alpha: u8,
+) -> bool {
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -586,13 +660,13 @@ unsafe fn show_pixels(handle: HWND, pixels: &[u32], (width, height): (u32, u32))
             let blend = BLENDFUNCTION {
                 BlendOp: AC_SRC_OVER as u8,
                 BlendFlags: 0,
-                SourceConstantAlpha: 255,
+                SourceConstantAlpha: alpha,
                 AlphaFormat: AC_SRC_ALPHA as u8,
             };
             done = UpdateLayeredWindow(
                 handle,
                 null_mut(),
-                null(),
+                position.as_ref().map_or(null(), std::ptr::from_ref),
                 &size,
                 memory,
                 &POINT::default(),

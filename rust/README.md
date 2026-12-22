@@ -20,7 +20,7 @@ product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 | CPU time in 60 seconds | 16 ms | 422 ms |
 | RAM, working set | 24.9 MB | 113.3 MB |
 | RAM, private memory | 7.3 MB | 37.2 MB |
-| Disk, program | 20.8 MB | 6.2 MB |
+| Disk, program | 21.5 MB | 6.2 MB |
 | Disk, .NET 10 Desktop Runtime | not needed | 179.0 MB, shared with other apps |
 
 CPU and RAM were measured on the GA401QM with the NVIDIA GPU on. G-Helper was measured once.

@@ -21,7 +21,7 @@ pub mod executor;
 pub mod write;
 pub use executor::{
     AcpiExecutor, AcpiExecutorError, AcpiListener, AcpiTransport, ScanReport,
-    TufKeyboardPowerOptions, WmiExecutor, WmiTransport,
+    TufKeyboardPowerOptions,
 };
 pub use write::{
     AcpiKeyboard, AcpiWriteIo, BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, ChargeObservation,
@@ -37,6 +37,21 @@ pub fn open_write_coordinator(
 ) -> Result<WriteCoordinator<WindowsAcpiWriter>, AcpiError> {
     let writer = WindowsAcpiWriter::open_write(&authority)?;
     Ok(WriteCoordinator::new(authority, writer))
+}
+
+/// The `DeviceSetWmi` fallback of `Program.Charge`: writes the battery charge
+/// limit through WMI, and only while the ATKACPI driver cannot be opened. It
+/// takes the same write lock as the driver path and refuses while another ASUS
+/// control program runs. Returns the firmware status; 1 means accepted.
+#[cfg(windows)]
+pub fn set_battery_charge_limit_wmi(limit: i32) -> Result<i32, AcpiExecutorError> {
+    let _lease = windows::exclusive_writer()?;
+    if WindowsAcpi::open_read_only().is_ok() {
+        return Err(AcpiExecutorError::InvalidInput(
+            "the ATKACPI driver is available".to_owned(),
+        ));
+    }
+    executor::WmiExecutor::new(WindowsWmi::connect()?).set_battery_charge_limit(limit)
 }
 
 /// The device path used by the ASUS System Control Interface driver.
@@ -673,6 +688,37 @@ pub struct WmiDevsRequest {
     pub status: u32,
 }
 
+/// `ButtonACPISend_Click`：把调试面板的两段文字换成设备号和数值。规则同
+/// `Convert.ToInt32(文字, 进制)`：指令总是十六进制，数值含小写 `x` 时是十六进制，
+/// 否则是十进制；不去掉空白。
+pub fn parse_devs_test(command: &str, value: &str) -> Result<(DeviceId, i32), String> {
+    let status = if value.contains('x') {
+        convert_hex(value)?
+    } else {
+        // 十进制的写法和范围与 `i32::from_str` 相同。
+        value
+            .parse()
+            .map_err(|error| format!("{value:?}: {error}"))?
+    };
+    Ok((DeviceId::new(convert_hex(command)? as u32), status))
+}
+
+/// 十六进制可以带 `+` 和 `0x`，不能带负号；最高位为 1 时是负数，超过 32 位报错。
+fn convert_hex(text: &str) -> Result<i32, String> {
+    let digits = text.strip_prefix('+').unwrap_or(text);
+    let digits = digits
+        .strip_prefix("0x")
+        .or_else(|| digits.strip_prefix("0X"))
+        .unwrap_or(digits);
+    // `from_str_radix` 自己也接受 `+`，这里不能再有。
+    if digits.starts_with('+') {
+        return Err(format!("{text:?}: invalid digit found in string"));
+    }
+    u32::from_str_radix(digits, 16)
+        .map(|value| value as i32)
+        .map_err(|error| format!("{text:?}: {error}"))
+}
+
 pub fn devs_scalar_request(device: DeviceId, status: i32) -> AcpiWriteRequest {
     let mut args = Vec::with_capacity(8);
     args.extend_from_slice(&device.raw().to_le_bytes());
@@ -1073,6 +1119,67 @@ pub fn foreign_writer_image(path: &str) -> Option<&'static str> {
         .iter()
         .copied()
         .find(|image| image.eq_ignore_ascii_case(name))
+}
+
+#[cfg(test)]
+mod devs_test_parsing {
+    use super::{DeviceId, parse_devs_test};
+
+    #[test]
+    fn follows_convert_to_int32() {
+        let parse = |command, value| parse_devs_test(command, value).ok();
+        let device = DeviceId::new;
+        // 面板预填的内容。
+        assert_eq!(parse("110034", "0x0303"), Some((device(0x11_0034), 0x303)));
+        assert_eq!(parse("0x00120057", "80"), Some((device(0x12_0057), 80)));
+        assert_eq!(parse("0XfF", "+5"), Some((device(0xff), 5)));
+        assert_eq!(parse("+0x1", "-1"), Some((device(1), -1)));
+        // 十六进制的最高位是符号位。
+        assert_eq!(
+            parse("FFFFFFFF", "0x80000000"),
+            Some((device(u32::MAX), i32::MIN))
+        );
+        assert_eq!(parse("1", "2147483647"), Some((device(1), i32::MAX)));
+        assert_eq!(parse("1", "-2147483648"), Some((device(1), i32::MIN)));
+        // 前导零不算溢出。
+        assert_eq!(parse("0000000001", "0x0000000002"), Some((device(1), 2)));
+    }
+
+    #[test]
+    fn rejects_what_convert_to_int32_rejects() {
+        for command in [
+            "",
+            " 1",
+            "1 ",
+            "-1",
+            "0x",
+            "g",
+            "100000000",
+            "++1",
+            "0x+1",
+            "+",
+            "x1",
+        ] {
+            assert!(parse_devs_test(command, "0").is_err(), "{command:?}");
+        }
+        for value in [
+            "",
+            " 1",
+            "1 ",
+            "1A",
+            "0X10",
+            "2147483648",
+            "-2147483649",
+            "-0x1",
+            "0x",
+            "x",
+            "0x1g",
+            "0x100000000",
+            "1.5",
+        ] {
+            assert!(parse_devs_test("1", value).is_err(), "{value:?}");
+        }
+    }
 }
 
 #[cfg(test)]

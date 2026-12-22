@@ -334,6 +334,9 @@ msgstr "Selalu Aktif"
 msgid "On Battery"
 msgstr "Saat Baterai"
 
+msgid "One time charge to 100%"
+msgstr "Isi daya sekali hingga mencapai 100%"
+
 msgid "Optimal Display Brightness"
 msgstr "Kecerahan Layar Optimal"
 

@@ -1672,6 +1672,20 @@ where
         self.accepted(|_, io| execute_each(io, &requests))
     }
 
+    /// `ButtonACPISend_Click`：调试面板的一次 `DEVS`，返回固件的状态值。设备和数值由
+    /// 用户给出，没有检查、读回或恢复；调用方只在配置有 `debug=1` 时使用。
+    pub fn send_devs_test(&self, device: DeviceId, status: i32) -> Result<i32, WriteError> {
+        let mut answer = 0;
+        self.accepted(|_, io| {
+            let bytes = io
+                .execute(&devs_scalar_request(device, status))
+                .map_err(|error| WriteError::Io(error.to_string()))?;
+            answer = decode_write_status(&bytes)?;
+            Ok(())
+        })?;
+        Ok(answer)
+    }
+
     /// `ShutdownReset`、`SleepReset`：关机和睡眠前只写性能模式这一个端点。
     pub fn write_mode_reset(&self, mode: i32) -> Result<(), WriteError> {
         if !(0..=MODE_FULL_SPEED).contains(&mode) {
@@ -2503,6 +2517,39 @@ mod performance_mode_indirect_tests {
         );
         assert_eq!(c.init_device(), Err(WriteError::EndpointNotAllowed));
         assert!(c.io.lock().unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn devs_test_sends_one_request_and_returns_any_status() {
+        let coordinator = |statuses| {
+            WriteCoordinator::new(
+                WriteAuthority::authorize_saved_settings("GA401QM", "GA401QM.416", GA401QM, true)
+                    .unwrap(),
+                RecordIo {
+                    statuses,
+                    writes: vec![],
+                },
+            )
+        };
+        for status in [1, 0, -2] {
+            let c = coordinator(vec![status]);
+            assert_eq!(
+                c.send_devs_test(DeviceId::FAN_HYSTERESIS, 0x303),
+                Ok(status)
+            );
+            // 不重试，也不写回。
+            assert_eq!(
+                c.io.lock().unwrap().writes,
+                [(DeviceId::FAN_HYSTERESIS, 0x303)]
+            );
+        }
+        let c = coordinator(vec![]);
+        c.faulted.store(true, Ordering::Release);
+        assert_eq!(
+            c.send_devs_test(DeviceId::FAN_HYSTERESIS, 0x303),
+            Err(WriteError::Faulted)
+        );
+        assert!(c.io.lock().unwrap().writes.is_empty());
     }
 
     #[test]
