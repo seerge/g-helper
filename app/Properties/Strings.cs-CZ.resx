@@ -135,6 +135,9 @@
   <data name="AlertDGPUTitle" xml:space="preserve">
     <value>Eco režim</value>
   </data>
+  <data name="AlertExternalDisplay" xml:space="preserve">
+    <value>Vypadá to, že je externí obrazovka připojena k GPU, chcete GPU přesto deaktivovat?</value>
+  </data>
   <data name="AlertUltimateOff" xml:space="preserve">
     <value>Vypnutí Ultimátního režimu vyžaduje restartování</value>
   </data>
@@ -309,6 +312,12 @@
   <data name="BootSound" xml:space="preserve">
     <value>Přehrát zvuk při spuštění</value>
   </data>
+  <data name="BacklightDown" xml:space="preserve">
+    <value>Snížit podsvícení</value>
+  </data>
+  <data name="BacklightUp" xml:space="preserve">
+    <value>Zvýšit podsvícení</value>
+  </data>
   <data name="Brightness" xml:space="preserve">
     <value>Jas</value>
   </data>
@@ -392,6 +401,9 @@ Chcete přesto pokračovat?</value>
   <data name="EnergySettings" xml:space="preserve">
     <value>Nastavení spotřeby</value>
   </data>
+  <data name="EnhancedVibration" xml:space="preserve">
+    <value>Vylepšené vibrace</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>Export Profilu</value>
   </data>
@@ -400,6 +412,9 @@ Chcete přesto pokračovat?</value>
   </data>
   <data name="ExtraSettings" xml:space="preserve">
     <value>Extra nastavení</value>
+  </data>
+  <data name="ExtremeLowMotionBlur" xml:space="preserve">
+    <value>Extrémní snížení rozmazání pohybu</value>
   </data>
   <data name="FactoryDefaults" xml:space="preserve">
     <value>Výchozí nastavení</value>
@@ -442,6 +457,9 @@ Chcete přesto pokračovat?</value>
   </data>
   <data name="FnLockOn" xml:space="preserve">
     <value>FN-Lock zapnut</value>
+  </data>
+  <data name="WinLockToggle" xml:space="preserve">
+      <value>Přepnout Win-Lock</value>
   </data>
   <data name="GPUBoost" xml:space="preserve">
     <value>Dynamický Boost</value>
@@ -491,9 +509,6 @@ Chcete přesto pokračovat?</value>
   <data name="ImageRotation" xml:space="preserve">
     <value>Otočení obrázku</value>
   </data>
-  <data name="MatrixFlip" xml:space="preserve">
-    <value>Otočit o 180°</value>
-  </data>
   <data name="Import" xml:space="preserve">
     <value>Import Profilu</value>
   </data>
@@ -522,7 +537,7 @@ Chcete přesto pokračovat?</value>
     <value>Displej</value>
   </data>
   <data name="LEDStatusIndicators" xml:space="preserve">
-    <value>LED indikátory sdtavu</value>
+    <value>LED indikátory stavu</value>
   </data>
   <data name="Lid" xml:space="preserve">
     <value>Víko</value>
@@ -551,6 +566,9 @@ Chcete přesto pokračovat?</value>
   <data name="MatrixAudio" xml:space="preserve">
     <value>Audiovizualizér</value>
   </data>
+  <data name="MatrixAudioMode" xml:space="preserve">
+    <value>Režim visualizéru</value>
+  </data>
   <data name="MatrixBanner" xml:space="preserve">
     <value>Binární banner</value>
   </data>
@@ -574,6 +592,21 @@ Chcete přesto pokračovat?</value>
   </data>
   <data name="MatrixPicture" xml:space="preserve">
     <value>Obrázek</value>
+  </data>
+  <data name="MatrixRunningText" xml:space="preserve">
+    <value>Běžící text</value>
+  </data>
+  <data name="MatrixText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="MatrixTimeFormat" xml:space="preserve">
+    <value>Formát času</value>
+  </data>
+  <data name="MatrixDateFormat" xml:space="preserve">
+    <value>Formát data</value>
+  </data>
+  <data name="MatrixFlip" xml:space="preserve">
+    <value>Otočit o 180°</value>
   </data>
   <data name="MaxRefreshTooltip" xml:space="preserve">
     <value>Max. obn. frekvence pro nižší latenci</value>
@@ -755,6 +788,9 @@ Chcete přesto pokračovat?</value>
   <data name="RestartGPU" xml:space="preserve">
     <value>Něco používá dGPU a brání přepnutí do Eco režimu. Povolit G-Helperu zkusit restartovat dGPU ve Správci zařízení? (Na vlastní odpovědnost)</value>
   </data>
+  <data name="RestartingNVServices" xml:space="preserve">
+    <value>Restartování NV služeb...</value>
+  </data>
   <data name="RPM" xml:space="preserve">
     <value>Otáček za minutu</value>
   </data>
@@ -824,11 +860,17 @@ Chcete přesto pokračovat?</value>
   <data name="ToggleScreen" xml:space="preserve">
     <value>Přepnout obrazovku</value>
   </data>
+  <data name="ToggleTouchpad" xml:space="preserve">
+    <value>Přepnout touchpad</value>
+  </data>
   <data name="ToggleTouchscreen" xml:space="preserve">
     <value>Přepnout dotykový displej</value>
   </data>
   <data name="Touchscreen" xml:space="preserve">
     <value>Dotykový displej</value>
+  </data>
+  <data name="TrayIconMode" xml:space="preserve">
+    <value>Ikona v liště podle režimu výkonu</value>
   </data>
   <data name="Turbo" xml:space="preserve">
     <value>Turbo</value>
@@ -974,6 +1016,9 @@ Chcete přesto pokračovat?</value>
   <data name="AmbientModeResources" xml:space="preserve">
     <value>Ambientní režim může zvýšit spotřebu systémových prostředků</value>
   </data>
+  <data name="AmbientBacklight" xml:space="preserve">
+    <value>Senzor okolního světla</value>
+  </data>
   <data name="MouseMotionSync" xml:space="preserve">
     <value>Synchronizace pohybu</value>
   </data>
@@ -996,6 +1041,46 @@ a automaticky je spustí, jakmile je GPU zapnuté</value>
   <data name="DisablePCIeASPMTooltip" xml:space="preserve">
     <value>Zabraňuje zařízením PCIe vstoupit do nízkoenergetických nečinných stavů.
 Doporučeno, pokud zaznamenáváte náhodné zaseknutí nebo nereagující hardware.</value>
+  </data>
+  <data name="DisableStandbyNetworking" xml:space="preserve">
+    <value>Zakázat síť v moderním pohotovostním režimu</value>
+  </data>
+<data name="DisableStandbyNetworkingTooltip" xml:space="preserve">
+  <value>Zastaví úlohy na pozadí, jako je Windows Update,
+aby se zabránilo zahřívání notebooku ve spánku a vybíjení baterie.</value>
+</data>
+  <data name="Overlay" xml:space="preserve">
+    <value>Překryv</value>
+  </data>
+  <data name="OverlayChart" xml:space="preserve">
+    <value>Graf</value>
+  </data>
+  <data name="OverlayLabels" xml:space="preserve">
+    <value>Popisky</value>
+  </data>
+  <data name="OverlayLoad" xml:space="preserve">
+    <value>Zatížení</value>
+  </data>
+  <data name="OverlayModeComplete" xml:space="preserve">
+    <value>Kompletní</value>
+  </data>
+  <data name="OverlayModeFull" xml:space="preserve">
+    <value>Celý</value>
+  </data>
+  <data name="OverlayModeLight" xml:space="preserve">
+    <value>Lehký</value>
+  </data>
+  <data name="OverlayOnlyInGames" xml:space="preserve">
+    <value>Překryv pouze ve hrách</value>
+  </data>
+  <data name="OverlaySize" xml:space="preserve">
+    <value>Velikost</value>
+  </data>
+  <data name="OverlayTemperatures" xml:space="preserve">
+    <value>Teploty</value>
+  </data>
+  <data name="OverlayTransparency" xml:space="preserve">
+    <value>Průhlednost</value>
   </data>
   <data name="Power" xml:space="preserve">
     <value>Napájení</value>
@@ -1041,8 +1126,5 @@ Doporučeno, pokud zaznamenáváte náhodné zaseknutí nebo nereagující hardw
   </data>
   <data name="Background" xml:space="preserve">
     <value>Pozadí</value>
-  </data>
-  <data name="AmbientBacklight" xml:space="preserve">
-    <value>Senzor okolního světla</value>
   </data>
 </root>
