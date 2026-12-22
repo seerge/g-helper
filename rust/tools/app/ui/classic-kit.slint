@@ -4,6 +4,8 @@ import { App } from "state.slint";
 
 export global Classic {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    // 配置里的 `theme` 是 flat：控件不画边框和渐变。
+    out property <bool> flat: App.status.flat;
     out property <color> eco: #06b48a;
     out property <color> standard: #3aaeef;
     out property <color> turbo: #ff2020;
@@ -25,6 +27,20 @@ export component Label inherits Text {
     color: Classic.fore;
     font-size: 12px;
     vertical-alignment: center;
+}
+
+// `ToolTip` 的外观，放在 `Tooltip` 里。
+export component Tip inherits Rectangle {
+    in property <string> text;
+    background: Classic.button;
+    border-width: 0.5px;
+    border-color: Classic.gray;
+    HorizontalLayout {
+        padding: 5px;
+        padding-left: 7px;
+        padding-right: 7px;
+        Label { text: root.text; }
+    }
 }
 
 export component Title inherits Rectangle {
@@ -55,16 +71,20 @@ export component RButton inherits Rectangle {
     in property <bool> inline-icon: false;
     // 文字只给辅助工具读。
     in property <bool> icon-only: false;
+    // 放不下时换行，不省略。
+    in property <bool> wrapped: false;
     in property <bool> secondary: false;
     in property <bool> active: false;
     in property <bool> enabled: true;
     in property <bool> small: false;
     in property <color> accent: Classic.standard;
     callback clicked();
+    callback right-clicked();
+    out property <bool> hovered: touch.has-hover;
 
     property <color> base: root.secondary ? Classic.second : Classic.button;
     border-radius: 2.5px;
-    border-width: root.active ? 2.5px : 0.5px;
+    border-width: root.active ? 2.5px : Classic.flat ? 0px : 0.5px;
     border-color: root.active ? root.accent : (root.secondary ? Classic.border-second : Classic.border);
     background: touch.pressed ? root.base.darker(8%) : (touch.has-hover && root.enabled) ? (Classic.dark ? root.base.brighter(12%) : root.base.darker(3%)) : root.base;
 
@@ -75,7 +95,7 @@ export component RButton inherits Rectangle {
     accessible-checked: root.active;
     accessible-action-default => { touch.clicked(); }
 
-    if root.active: Rectangle {
+    if root.active && !Classic.flat: Rectangle {
         x: 2.5px;
         y: 2.5px;
         width: parent.width - 5px;
@@ -104,6 +124,7 @@ export component RButton inherits Rectangle {
             text: root.text;
             horizontal-alignment: center;
             overflow: elide;
+            wrap: root.wrapped ? word-wrap : no-wrap;
             font-size: root.small ? 9.5px : 12px;
             font-weight: root.small ? 700 : 400;
             color: !root.enabled || (root.small && !root.active) ? Classic.muted : Classic.fore;
@@ -136,6 +157,9 @@ export component RButton inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         clicked => { root.clicked(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && self.has-hover) { root.right-clicked(); }
+        }
     }
     if focus.has-focus: Rectangle {
         border-width: 1px;
@@ -152,7 +176,7 @@ export component Combo inherits Rectangle {
     callback selected(int);
     height: 22px;
     border-radius: 2px;
-    border-width: 0.5px;
+    border-width: Classic.flat ? 0px : 0.5px;
     border-color: Classic.border;
     background: Classic.button;
     accessible-role: combobox;
@@ -254,9 +278,12 @@ export component Check inherits Rectangle {
     in property <string> text;
     in property <bool> checked;
     in property <bool> enabled: true;
+    // 停在上面时显示的说明。
+    in property <string> tip;
     callback toggled(bool);
     height: 18px;
     min-width: layout.preferred-width;
+    if root.tip != "": Tooltip { Tip { text: root.tip; } }
     accessible-role: checkbox;
     accessible-label: root.text;
     accessible-checkable: true;
@@ -453,7 +480,7 @@ export component DialogLayer inherits Rectangle {
                     RButton {
                         width: 96px;
                         height: 26px;
-                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Apply");
+                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 5 ? @tr("Yes") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Apply");
                         clicked => { App.answer(true); }
                     }
                 }

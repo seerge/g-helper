@@ -97,10 +97,6 @@ pub fn classify_response(
     }
 }
 
-/// 一次写入后最多补读的次数。上游 `WriteForResponseImpl` 对错位报文会无限补读，
-/// Rust 侧加上上限，避免设备持续回送其他报文时卡住刷新线程。
-pub const DRAIN_READ_LIMIT: usize = 3;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExchangeStep {
     /// 最后一条响应可交给解析函数。错误头 `FF AA` 也在此列，由各解析函数按上游回退。
@@ -111,28 +107,23 @@ pub enum ExchangeStep {
     Discard,
 }
 
-/// 按 `WriteForResponseImpl` 的顺序判断一次写入后读到的响应序列：首条响应
-/// 检查错误头和空包，之后只按报文头匹配，补读次数受 `DRAIN_READ_LIMIT` 限制。
+/// 按 `WriteForResponseImpl` 的顺序判断一次写入后读到的响应：首条响应检查错误头
+/// 和空包，之后只按报文头匹配。对不上就一直读，直到读到要的那条或超时。
 pub fn response_exchange_step(
     padded_request: &[u8],
-    responses: &[&[u8]],
+    response: &[u8],
+    first: bool,
     match_length: usize,
 ) -> ExchangeStep {
-    let Some((last, earlier)) = responses.split_last() else {
-        return ExchangeStep::ReadAgain;
-    };
-    let stage = if earlier.is_empty() {
+    let stage = if first {
         ReadStage::Initial
     } else {
         ReadStage::DrainUnexpected
     };
-    match classify_response(padded_request, last, match_length, stage) {
+    match classify_response(padded_request, response, match_length, stage) {
         ResponseKind::Matched | ResponseKind::Error => ExchangeStep::Accept,
         ResponseKind::Empty => ExchangeStep::Discard,
-        ResponseKind::Other | ResponseKind::Truncated if earlier.len() < DRAIN_READ_LIMIT => {
-            ExchangeStep::ReadAgain
-        }
-        ResponseKind::Other | ResponseKind::Truncated => ExchangeStep::Discard,
+        ResponseKind::Other | ResponseKind::Truncated => ExchangeStep::ReadAgain,
     }
 }
 

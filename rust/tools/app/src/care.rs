@@ -18,6 +18,9 @@ use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_Registry_PropertyW, CM_Get_DevNode_Status, CM_Get_Device_ID_List_SizeW,
     CM_Get_Device_ID_ListW, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CR_SUCCESS,
 };
+use windows_sys::Win32::System::Power::{
+    POWER_PLATFORM_ROLE_V2, PlatformRoleDesktop, PowerDeterminePlatformRoleEx,
+};
 
 const DISPLAY_CLASS: &str = "{4d36e968-e325-11ce-bfc1-08002be10318}";
 const CHARGING_RATE_KEY: &str =
@@ -144,6 +147,11 @@ pub fn battery_report() -> Result<(), String> {
     .map_err(|error| format!("powershell.exe: {error}"))
 }
 
+/// `IsDesktop`：`PCSystemType` 就是电源平台角色。
+pub fn is_desktop() -> bool {
+    unsafe { PowerDeterminePlatformRoleEx(POWER_PLATFORM_ROLE_V2) == PlatformRoleDesktop }
+}
+
 impl Control {
     /// `Is(name) || (机型 && IsNotFalse(name))`。
     fn asks(&self, name: &str, model: bool) -> bool {
@@ -201,17 +209,19 @@ impl Control {
     /// `InitGPUMode`：固件说独显已关，显卡却还在。
     pub fn fix_eco_half_state(&self) {
         if self.model.is_eco_boot_fix()
-            && self.has_clocks()
+            && self.gpu_found()
             && self.read_scalar(self.eco_device()) == Some(1)
         {
+            self.hold_gpu();
             self.repeat_eco(1);
+            self.free_gpu();
         }
     }
 
     /// `CheckStandardHalfState`：固件说独显已开，却找不到显卡。
     pub fn fix_standard_half_state(&self) {
         let eco = self.read_scalar(self.eco_device());
-        if self.has_clocks() || eco != Some(0) || self.gpu_direct() {
+        if self.gpu_found() || eco != Some(0) || self.gpu_direct() {
             return;
         }
         if self.model.is_standard_force_fix() && self.option("standard_force_fix") != Some(0) {
@@ -243,7 +253,30 @@ impl Control {
     /// `IsForceSetGPUMode`：没有自动切换时，换电源后恢复用户选过的显卡模式。
     pub fn forced_gpu_mode(&self) -> Option<i32> {
         self.asks("gpu_mode_force_set", self.model.is_force_set_gpu_mode())
-            .then(|| self.option("gpu_mode"))?
+            .then(|| {
+                // G-Helper 的编号：0 节能、1 标准；本程序的正好相反。
+                let imported = || match self.option("gpu_mode")? {
+                    mode @ (0 | 1) => Some(1 - mode),
+                    mode => Some(mode),
+                };
+                self.memory()
+                    .options
+                    .get("gpu_mode")
+                    .copied()
+                    .or_else(imported)
+            })?
+    }
+
+    /// `InitGPUMode`：记下显卡实际的模式，不管是谁切换的。0 标准、1 节能、2 独显直连。
+    pub fn keep_gpu_mode(&self) {
+        let mode = if self.gpu_direct() {
+            2
+        } else {
+            i32::from(self.read_scalar(self.eco_device()) == Some(1))
+        };
+        if self.memory().options.get("gpu_mode") != Some(&mode) {
+            self.set_option("gpu_mode", mode);
+        }
     }
 
     /// `SetAsusChargeLimit`：让 ASUS 自己的程序看到相同的上限。

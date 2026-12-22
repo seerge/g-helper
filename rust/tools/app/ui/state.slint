@@ -1,12 +1,23 @@
 // 两套界面共用的状态和回调。每个窗口各有一份全局实例，由 Rust 逐个写入。
 
+import { Palette } from "std-widgets.slint";
+
 export struct Status {
     model: string,
     cpu-name: string,
     // 中日韩文字用 Windows 的界面字体；自动替代的字体会缺字。
     font: string,
+    // 捐款按钮上的数字；点过或选过菜单后按钮改为道谢。
+    donate-badge: int,
+    donate-thanks: bool,
+    // `NoGpu`：没有独显的机型。
+    no-gpu-model: bool,
+    // 固件有风扇曲线，可以测最高转速。
+    can-calibrate: bool,
     // Windows 关闭了动画效果。
     still: bool,
+    // 配置里的 `theme` 是 flat。
+    flat: bool,
     bios: string,
     // 未知温度和转速为 -1。
     cpu-temp: int,
@@ -16,6 +27,10 @@ export struct Status {
     // 第三个（中间）风扇，只有部分机型有。
     has-mid: bool,
     mid-fan: int,
+    // 转速或百分比，按 `fan_rpm`；没有读数时为空。
+    cpu-fan-text: string,
+    gpu-fan-text: string,
+    mid-fan-text: string,
     cpu-load: int,
     cpu-watts: float,
     gpu-watts: float,
@@ -48,6 +63,9 @@ export struct Status {
     gpu: int,
     gpu-auto: bool,
     gpu-supported: bool,
+    // 没有独显或没有可切换的端点时不显示这一组；没有 Eco 时给出关闭程序的按钮。
+    no-gpu: bool,
+    stop-gpu: bool,
     // 有 MUX，可以选 Ultimate；gpu-direct 是没有 MUX 但一直由独显输出的机型。
     mux-supported: bool,
     gpu-direct: bool,
@@ -94,6 +112,9 @@ export struct Status {
     auto-tuning: bool,
     tuning-applied: bool,
     clocks-known: bool,
+    gpu-name: string,
+    // 驱动不给可调的偏移范围。
+    no-offsets: bool,
     // 核心、显存偏移的上下限和频率上限的下限。
     core-min: int,
     core-max: int,
@@ -137,6 +158,12 @@ export struct Status {
     overlay-mode: int,
     overlay-size: int,
     overlay-opacity: int,
+    // -1 用电池时才显示、0 不显示、1 一直显示。
+    overlay-battery: int,
+    overlay-cpu-color: int,
+    overlay-gpu-color: int,
+    overlay-cpu-hex: string,
+    overlay-gpu-hex: string,
     // overlay_data.rs 中 BLOCKS 的次序，按位组合。
     overlay-blocks: int,
     // 0 慢、1 正常、2 快。
@@ -288,12 +315,31 @@ export struct Field {
     enabled: bool,
 }
 
-export struct KeyCap { legend: string, x: float, y: float, width: float, height: float, paint: int, bound: bool }
+export struct KeyCap { legend: string, x: float, y: float, width: float, height: float, paint: int, bound: bool, tip: string }
 
 // 主窗口上的一个外设。kind：0 鼠标、1 键盘、2 耳机、3 底座；level 为 0 至 5 格电量，-1 没有。
 export struct Gadget { id: int, name: string, kind: int, ready: bool, charging: bool, level: int, percent: int, show-percent: bool }
 
 export global Words {
+    // 显卡模式按钮下面的说明（`labelTipGPU`）；id 和按钮相同，4 是 XG Mobile。
+    pure public function gpu-tip(id: int) -> string {
+        id == 1 ? @tr("Disables dGPU to save battery") : id == 0 ? @tr("Enables dGPU for standard use")
+            : id == 2 ? @tr("Routes laptop screen to dGPU, maximizing FPS")
+            : id == 3 ? @tr("Switch to Eco on battery and to Standard when plugged in") : @tr("XGMobile toggle works only in Standard mode")
+    }
+    // `labelTipScreen`：0 自动、1 最低、2 最高、3 FHD 和 UHD。
+    pure public function screen-tip(id: int, status: Status) -> string {
+        id == 0 ? @tr("Sets {0}Hz to save battery, and back when plugged", status.min-hz)
+            : id == 1 ? @tr("{0}Hz refresh rate to save battery", status.min-hz) : id == 2 ? @tr("Max refresh rate for lower latency")
+            : status.fhd > 0 ? @tr("Switch to UHD Mode") : @tr("Switch to FHD Mode")
+    }
+    // `Extra` 窗口里的提示。
+    pure public function tip(id: string) -> string {
+        id == "aspm" ? @tr("Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware.")
+            : id == "standby" ? @tr("Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery.")
+            : id == "nvidia" ? @tr("Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled")
+            : @tr("Disable sleep on lid close when plugged in and external monitor is connected")
+    }
     pure public function mode(id: int, name: string) -> string {
         id == 0 ? @tr("Balanced") : id == 1 ? @tr("Turbo") : id == 2 ? @tr("Silent") : name
     }
@@ -366,9 +412,18 @@ export global Words {
     pure public function option-choices(row: OptionRow) -> [string] {
         row.id == "optimal-brightness" ? [@tr("Off"), @tr("On Always"), @tr("On Battery")] : row.options
     }
+    // 浮层里电池那一格的勾选框。
+    pure public function overlay-battery(state: int) -> string {
+        state == 0 ? @tr("Battery") : state > 0 ? @tr("Battery, always") : @tr("Battery, when unplugged")
+    }
     pure public function temp(celsius: int) -> string {
         App.status.fahrenheit ? Math.round(celsius * 9 / 5 + 32) + "°F" : celsius + "°C"
     }
+    // 曲线图横轴的刻度，不带单位。
+    pure public function degrees(celsius: int) -> int {
+        App.status.fahrenheit ? Math.round(celsius * 9 / 5 + 32) : celsius
+    }
+    pure public function unit() -> string { App.status.fahrenheit ? "°F" : "°C" }
     // `bits` 中有没有 `bit`。
     pure public function has(bits: int, bit: int) -> bool { Math.mod(Math.floor(bits / bit), 2) == 1 }
     pure public function paint(value: int) -> color {
@@ -508,6 +563,7 @@ export global Words {
             : name == "Straight" ? @tr("Straight")
             : name == "Strobe" ? @tr("Strobe")
             : name == "Sync with laptop" ? @tr("Sync with laptop")
+            : name == "Test Layout" ? @tr("Test Layout")
             : name == "Synchronize with mouse" ? @tr("Synchronize with mouse")
             : name == "System Default" ? @tr("System Default")
             : name == "Text" ? @tr("Text")
@@ -550,7 +606,6 @@ export global Gear {
     in property <length> limit: 900px;
     callback change(string, int);
     callback write(string, string);
-    callback typed(string, string);
 }
 
 export global App {
@@ -571,6 +626,9 @@ export global App {
     in property <[string]> cpu-rpm;
     in property <[string]> gpu-rpm;
     in property <[string]> mid-rpm;
+    // 曲线图的纵轴是转速还是百分比，点一下纵轴切换；不保存。
+    in property <bool> chart-rpm: true;
+    pure callback speed-label(int, int, bool) -> string;
     // 最近几分钟的温度和转速，旧的在前。
     in property <[CurvePoint]> cpu-trail;
     in property <[CurvePoint]> gpu-trail;
@@ -587,10 +645,15 @@ export global App {
     in property <[string]> modes;
     in property <[string]> custom-modes;
     callback rename-mode(string);
-    callback set-light(int, string);
+    // `aura_color_custom` 里的 14 个颜色，在颜色选择器里直接改；松开鼠标时保存。
+    in property <[int]> custom-colors;
+    callback save-colors();
+    // `#RRGGBB`；写错时为 -1。
+    pure callback parse-color(string) -> int;
+    pure callback color-text(int) -> string;
     in property <[Extra]> gpu-extras;
     in property <[Extra]> fan-extras;
-    in-out property <bool> clamp: true;
+    in property <bool> clamp: true;
 
     // 已连接的外设，最多三个；没有时为空。
     in property <[Gadget]> gadgets;
@@ -620,12 +683,15 @@ export global App {
     callback answer(bool);
     callback undo(int);
     callback set-custom(int, string);
-    callback move-point(int, int, int, int, bool);
+    // 风扇、第几点、温度、百分比、对齐到格子、全部点一起上下移动。
+    callback move-point(int, int, int, int, bool, bool);
     /// 松开曲线上的点。
     callback commit-curve();
     callback open-window(string);
     callback open-link(string);
     callback refresh-updates();
+    // 配置里的 `ui_mode` 指定了深浅，不再跟随 Windows。
+    public function set-dark(dark: bool) { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
     /// Windows 的浅色、深色切换后，标题栏也要跟着换。
     callback themed(bool);
     /// 主窗口的高度变了，要重新靠到角落。

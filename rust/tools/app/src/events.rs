@@ -5,7 +5,7 @@ use crate::snapshot::wide;
 use std::cell::RefCell;
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Power::{
     POWERBROADCAST_SETTING, RegisterPowerSettingNotification, RegisterSuspendResumeNotification,
@@ -22,8 +22,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, MSG,
     PBT_APMPOWERSTATUSCHANGE, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE,
     RegisterClassW, RegisterDeviceNotificationW, WINEVENT_OUTOFCONTEXT, WM_DEVICECHANGE,
-    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE, WNDCLASSW,
-    WTS_CONSOLE_CONNECT, WTS_SESSION_LOCK, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
+    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_WTSSESSION_CHANGE,
+    WNDCLASSW, WTS_CONSOLE_CONNECT, WTS_SESSION_LOCK, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
 };
 use windows_sys::core::GUID;
 
@@ -44,6 +44,10 @@ pub enum Event {
     EnergySaver(bool),
     /// 屏幕的数量、分辨率或刷新率变了。
     DisplayChanged,
+    /// 前台换成了这个进程的窗口；只在 `WATCH_FOREGROUND` 打开时通知。
+    Foreground(u32),
+    /// Windows 的设置变了，包括浅色和深色。
+    SettingsChanged,
     /// 即将睡眠；处理完才返回。
     Suspending,
     /// 正在关机或注销；处理完才返回。
@@ -64,6 +68,8 @@ thread_local! {
 }
 /// 本程序最近一次失去焦点的时间；`u64::MAX` 表示正持有焦点。
 static FOCUS_LOST: AtomicU64 = AtomicU64::new(0);
+/// 浮层只在游戏中显示时才需要知道前台程序。
+pub static WATCH_FOREGROUND: AtomicBool = AtomicBool::new(false);
 
 pub fn listen(handler: impl Fn(Event) + Send + 'static) {
     std::thread::spawn(move || {
@@ -137,6 +143,7 @@ unsafe extern "system" fn procedure(
     let event = match (message, wparam as u32) {
         (WM_DEVICECHANGE, DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) => Some(Event::HidChanged),
         (WM_DISPLAYCHANGE, _) => Some(Event::DisplayChanged),
+        (WM_SETTINGCHANGE, _) => Some(Event::SettingsChanged),
         (WM_ENDSESSION, 1..) => Some(Event::Ending),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK) => Some(Event::Locked),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK | WTS_SESSION_LOGON | WTS_CONSOLE_CONNECT) => {
@@ -186,6 +193,16 @@ unsafe extern "system" fn foreground_changed(
         FOCUS_LOST.store(u64::MAX, Ordering::Release);
     } else if FOCUS_LOST.load(Ordering::Acquire) == u64::MAX {
         FOCUS_LOST.store(unsafe { GetTickCount64() }, Ordering::Release);
+    }
+    if WATCH_FOREGROUND.load(Ordering::Acquire) {
+        let mut process = 0;
+        // 与源码一样看现在的前台窗口，通知到的时候可能又换了。
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut process) };
+        HANDLER.with_borrow(|handler| {
+            if let Some(handler) = handler {
+                handler(Event::Foreground(process));
+            }
+        });
     }
 }
 

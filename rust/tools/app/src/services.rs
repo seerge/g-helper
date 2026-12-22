@@ -14,8 +14,9 @@ use windows_sys::Win32::Security::AppLocker::{
     SAFER_SCOPEID_USER, SaferCloseLevel, SaferComputeTokenFromLevel, SaferCreateLevel,
 };
 use windows_sys::Win32::Security::{
-    SECURITY_MANDATORY_LABEL_AUTHORITY, SID, SID_AND_ATTRIBUTES, SetTokenInformation,
-    TOKEN_MANDATORY_LABEL, TokenIntegrityLevel,
+    DuplicateTokenEx, GetTokenInformation, SECURITY_MANDATORY_LABEL_AUTHORITY, SID,
+    SID_AND_ATTRIBUTES, SecurityImpersonation, SetTokenInformation, TOKEN_DUPLICATE,
+    TOKEN_MANDATORY_LABEL, TokenElevation, TokenIntegrityLevel, TokenPrimary,
 };
 use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
 use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
@@ -24,12 +25,15 @@ use windows_sys::Win32::System::Services::{
     SERVICE_QUERY_STATUS, SERVICE_STATUS, SERVICE_STOPPED,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateProcessAsUserW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
-    STARTF_USESHOWWINDOW, STARTUPINFOW, TerminateProcess,
+    CreateProcessAsUserW, CreateProcessWithTokenW, OpenProcess, OpenProcessToken,
+    PROCESS_INFORMATION, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW, STARTF_USESHOWWINDOW, STARTUPINFOW, TerminateProcess,
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// 源码给 `DuplicateTokenEx` 的访问权限。
+const SHELL_TOKEN_ACCESS: u32 = 0x018b;
 const SE_GROUP_INTEGRITY: u32 = 0x20;
 const MEDIUM_INTEGRITY: u32 = 0x2000;
 
@@ -199,7 +203,7 @@ pub fn set_asus(run: bool) -> Result<(), String> {
 }
 
 /// 同名的全部进程；名称不分大小写，不含扩展名。
-fn named(names: &[&str]) -> Vec<(u32, String)> {
+pub fn named(names: &[&str]) -> Vec<(u32, String)> {
     let mut ids = vec![0u32; 4096];
     let mut size = 0;
     let bytes = std::mem::size_of_val(&ids[..]) as u32;
@@ -275,10 +279,100 @@ unsafe fn lower_integrity(token: HANDLE) -> bool {
     }
 }
 
+/// `GetShellUserToken`：资源管理器所用的令牌。它本身也是管理员权限时不能用。
+fn shell_user_token() -> Option<HANDLE> {
+    unsafe {
+        let mut shell = 0;
+        GetWindowThreadProcessId(GetShellWindow(), &mut shell);
+        if shell == 0 {
+            return None;
+        }
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, shell);
+        if process.is_null() {
+            return None;
+        }
+        let mut source = null_mut();
+        let opened = OpenProcessToken(process, TOKEN_DUPLICATE, &mut source);
+        CloseHandle(process);
+        if opened == 0 {
+            return None;
+        }
+        let mut token = null_mut();
+        let copied = DuplicateTokenEx(
+            source,
+            SHELL_TOKEN_ACCESS,
+            null(),
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut token,
+        );
+        CloseHandle(source);
+        if copied == 0 {
+            return None;
+        }
+        let (mut elevated, mut size) = (0u32, 0);
+        let known = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut elevated).cast(),
+            size_of::<u32>() as u32,
+            &mut size,
+        );
+        if known == 0 || elevated != 0 {
+            CloseHandle(token);
+            return None;
+        }
+        Some(token)
+    }
+}
+
 /// 给出 `hidden_in` 时不显示窗口，并从该文件夹开始。
 fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
     let mut line = wide(command);
     let folder = hidden_in.map(wide);
+    let folder = folder.as_ref().map_or(null(), |folder| folder.as_ptr());
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        // 只有这个标志时显示方式为 0，即隐藏。
+        dwFlags: if hidden_in.is_some() {
+            STARTF_USESHOWWINDOW
+        } else {
+            0
+        },
+        ..STARTUPINFOW::default()
+    };
+    let mut process = PROCESS_INFORMATION::default();
+    let finish = |process: PROCESS_INFORMATION| unsafe {
+        CloseHandle(process.hProcess);
+        CloseHandle(process.hThread);
+    };
+    if let Some(token) = shell_user_token() {
+        let started = unsafe {
+            let started = CreateProcessWithTokenW(
+                token,
+                0,
+                null(),
+                line.as_mut_ptr(),
+                0,
+                null(),
+                folder,
+                &startup,
+                &mut process,
+            );
+            if started == 0 {
+                let error = std::io::Error::last_os_error();
+                crate::journal::write(&format!("CreateProcessWithTokenW: {error}"));
+            }
+            CloseHandle(token);
+            started
+        };
+        if started != 0 {
+            finish(process);
+            return true;
+        }
+        // 可能已经被改过。
+        line = wide(command);
+    }
     unsafe {
         let mut level = null_mut();
         if SaferCreateLevel(
@@ -307,17 +401,6 @@ fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
             CloseHandle(token);
             return false;
         }
-        let startup = STARTUPINFOW {
-            cb: size_of::<STARTUPINFOW>() as u32,
-            // 只有这个标志时显示方式为 0，即隐藏。
-            dwFlags: if hidden_in.is_some() {
-                STARTF_USESHOWWINDOW
-            } else {
-                0
-            },
-            ..STARTUPINFOW::default()
-        };
-        let mut process = PROCESS_INFORMATION::default();
         let started = CreateProcessAsUserW(
             token,
             null(),
@@ -327,14 +410,13 @@ fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
             0,
             0,
             null(),
-            folder.as_ref().map_or(null(), |folder| folder.as_ptr()),
+            folder,
             &startup,
             &mut process,
         );
         CloseHandle(token);
         if started != 0 {
-            CloseHandle(process.hProcess);
-            CloseHandle(process.hThread);
+            finish(process);
         }
         started != 0
     }
@@ -342,11 +424,19 @@ fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
 
 /// `StopNVService`、`RestartNVService`。
 pub fn set_nvidia(run: bool) -> Result<(), String> {
-    powershell(if run {
-        "$ErrorActionPreference='Stop'; Restart-Service -Name 'NVDisplay.ContainerLocalSystem','NvContainerLocalSystem' -Force"
-    } else {
-        "$ErrorActionPreference='Stop'; Stop-Service -Name 'NvContainerLocalSystem','NVDisplay.ContainerLocalSystem' -Force"
-    })
+    if run {
+        return powershell(
+            "$ErrorActionPreference='Stop'; Restart-Service -Name 'NVDisplay.ContainerLocalSystem','NvContainerLocalSystem' -Force",
+        );
+    }
+    // 源码分两条命令停止；只装了其中一个时，另一个的错误不能挡住它。
+    let stop = |name: &str| {
+        powershell(&format!(
+            "$ErrorActionPreference='Stop'; Stop-Service -Name '{name}' -Force"
+        ))
+    };
+    let first = stop("NvContainerLocalSystem");
+    stop("NVDisplay.ContainerLocalSystem").and(first)
 }
 
 /// `RestartNvContainer`。

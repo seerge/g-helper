@@ -83,6 +83,7 @@ pub fn page(store: &Store, xbox: bool, selected: Option<usize>) -> Page {
             height,
             rgb: 0x4c_4c50,
             bound: bound(button),
+            tip: String::new(),
         }
     });
     let mut below = Vec::new();

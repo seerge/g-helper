@@ -3,7 +3,7 @@
 //! 在 `devices.json` 里写 `keyboard_test` 或 `mouse_test`（USB 产品编号，例如 `"0x1A83"`），
 //! 或把 `headset_test` 设为 1。写入只记进日志。
 
-use super::{Gone, Kind, Port};
+use super::{Gone, Kind, Port, hex};
 
 pub struct Canned {
     kind: Kind,
@@ -53,8 +53,8 @@ impl Canned {
 
 impl Port for Canned {
     fn write(&mut self, packet: &[u8]) -> Result<(), Gone> {
-        let bytes: Vec<String> = packet.iter().take(21).map(|b| format!("{b:02X}")).collect();
-        crate::journal::write(&format!("{} (Test): {}", self.name, bytes.join("-")));
+        let shown = if self.kind == Kind::Headset { 16 } else { 21 };
+        super::log(&format!("{} (Test): {}", self.name, hex(packet, shown)));
         self.answer = Some(self.reply(packet));
         Ok(())
     }
@@ -78,6 +78,10 @@ impl Port for Canned {
 
     fn get_feature(&mut self, seed: &[u8]) -> Result<Vec<u8>, Gone> {
         Ok(self.answer.take().unwrap_or_else(|| seed.to_vec()))
+    }
+
+    fn test(&self) -> bool {
+        true
     }
 
     fn scsi(&mut self, _: &[Vec<u8>]) -> bool {

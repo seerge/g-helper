@@ -100,6 +100,9 @@ msgstr "Akkumulátor"
 msgid "Battery Charge Limit"
 msgstr "Töltési korlát"
 
+msgid "Battery Health"
+msgstr "Akku állapot"
+
 msgid "Battery Level"
 msgstr "Akkumulátor szint"
 
@@ -238,6 +241,12 @@ msgstr "Letiltása képernyő lehajtásakor"
 msgid "Disable screen overdrive"
 msgstr "Képernyőtúlhajtás letiltása"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Ne aludjon el a fedél lecsukásakor, ha hálózati áramellátás és külső monitor van csatlakoztatva"
+
+msgid "Disables dGPU to save battery"
+msgstr "Letiltja a dGPU-t, hogy spóroljon az akkuval"
+
 msgid "Dock"
 msgstr "Dokk"
 
@@ -258,6 +267,9 @@ msgstr "Dinamikus gyorsítás"
 
 msgid "Eco"
 msgstr "Takarékos mód"
+
+msgid "Enables dGPU for standard use"
+msgstr "Általános használathoz engedélyezi a dGPU-t"
 
 msgid "Energy Settings"
 msgstr "Energia beállítások"
@@ -324,6 +336,9 @@ msgstr "Veszély"
 
 msgid "High"
 msgstr "Magas"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Tartsa lenyomva a SHIFT-et az összes pont együttes mozgatásához"
 
 msgid "Hysteresis Down"
 msgstr "Hiszterézis le"
@@ -417,6 +432,9 @@ msgstr "Alacsony akkumulátor figyelmeztetés ekkor"
 
 msgid "Low battery alert"
 msgstr "Alacsony töltöttség figyelmeztetés"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Max frissítési gyakoriság kevés késleltetéshez"
 
 msgid "Medium"
 msgstr "Közepes"
@@ -526,6 +544,9 @@ msgstr "Energiaellátás"
 msgid "Power Limits"
 msgstr "Teljesítménykorlátok"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Megakadályozza, hogy a PCIe eszközök alacsony fogyasztású tétlen állapotba lépjenek.\nAjánlott, ha véletlenszerű lefagyásokat vagy nem reagáló hardvert tapasztal."
+
 msgid "Primary"
 msgstr "Elsődleges"
 
@@ -570,6 +591,9 @@ msgstr "Rog logó"
 
 msgid "Rotate 180°"
 msgstr "Elforgatás 180°-kal"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "A jobb FPS érdekében a laptop kijelzőt közvetlenül a GPU-n keresztül működteti"
 
 msgid "Run on Startup"
 msgstr "Indítás a rendszerrel"
@@ -637,14 +661,26 @@ msgstr "Állandó"
 msgid "Stop"
 msgstr "Leállít"
 
+msgid "Stop GPU Applications"
+msgstr "GPU alkalmazások leállítása"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Eco módba lépéskor minden alkalmazást leállít, ami a GPU-t használja"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "NVIDIA szolgáltatások leállítása/indítása a dGPU állapotától függően"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Leállítja az NVIDIA szolgáltatásokat, ha a dedikált GPU le van tiltva,\nés automatikusan újraindítja, amikor a GPU engedélyezve van"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Megakadályozza, hogy a háttérfeladatok, mint a Windows Update,\nfelmelegítsék az alvó laptopot és lemerítsék az akkumulátort."
+
 msgid "Strobe"
 msgstr "Stroboszkóp"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Akkus módban váltson Eco módra, töltéskor pedig Standard-ra"
 
 msgid "Sync with laptop"
 msgstr "Szinkronizálás laptoppal"
@@ -661,8 +697,14 @@ msgstr "Célhőmérséklet"
 msgid "Temperatures"
 msgstr "Hőmérsékletek"
 
+msgid "Test Layout"
+msgstr "Teszt elrendezés"
+
 msgid "Text"
 msgstr "Szöveg"
+
+msgid "Thank You"
+msgstr "Köszönöm"
 
 msgid "Time Format"
 msgstr "Időformátum"

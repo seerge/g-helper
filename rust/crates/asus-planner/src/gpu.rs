@@ -47,18 +47,20 @@ pub struct Initial {
     pub eco_boot_fix: Option<AcpiWriteRequest>,
 }
 
+/// `AppConfig.NoGpu`: the setting, or a model without a usable discrete GPU.
+pub fn no_gpu(model: &ModelIdentity, setting: bool) -> bool {
+    setting || model.is_only_ai_max() || matches_model(model, &["UX540", "UX5606", "M560", "GZ302"])
+}
+
 pub fn init(
     model: &ModelIdentity,
-    no_gpu: bool,
+    setting: bool,
     flags: Flags,
     valid_controller: bool,
     cached_gpu: Option<bool>,
     fan: i32,
 ) -> Option<Initial> {
-    if no_gpu
-        || model.is_only_ai_max()
-        || matches_model(model, &["UX540", "UX5606", "M560", "GZ302"])
-    {
+    if no_gpu(model, setting) {
         return None;
     }
     let force = flags.eco == 1

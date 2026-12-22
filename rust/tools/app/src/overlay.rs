@@ -1,28 +1,35 @@
 //! 游戏浮层窗口（`HardwareOverlay`）：不取得焦点、默认让鼠标穿过。
 //!
-//! 与源码不同：源码用逐像素透明的分层窗口，这里整个窗口用同一个不透明度。
+//! Slint 的软件渲染不会把透明度交给 Windows，所以每次更新后取一张带透明度的画面，用
+//! `UpdateLayeredWindow` 显示，与源码的分层窗口相同；系统不接受时整个窗口用同一个不透明度。
 
 use crate::app::handle;
 use crate::app::ui::{Overlay as Window, OverlayBlocks, OverlayRow};
+use crate::control::Control;
 use crate::fps::FpsMonitor;
-use crate::overlay_data::{chart, is_desktop_program};
+use crate::overlay_data::{battery_state, chart, is_desktop_program};
 use crate::prefs::Overlay as Prefs;
 use crate::services::process_name;
-use crate::snapshot::Snapshot;
-use slint::{ComponentHandle, PhysicalPosition};
-use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+use crate::snapshot::{GpuReading, Snapshot};
+use crate::windows_settings::{battery_percent, on_ac_power};
+use slint::{Color, ComponentHandle, PhysicalPosition};
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, SIZE};
 use windows_sys::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
-    MonitorFromPoint, MonitorFromWindow,
+    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
+    CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST,
+    MONITOR_DEFAULTTOPRIMARY, MONITORINFOEXW, MonitorFromPoint, MonitorFromWindow, SelectObject,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, HWND_TOPMOST, LWA_ALPHA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    GetWindowThreadProcessId, HWND_TOPMOST, LWA_ALPHA, MONITORINFOF_PRIMARY, SW_HIDE,
+    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA,
+    UpdateLayeredWindow, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 const HISTORY: usize = 60;
@@ -32,18 +39,74 @@ const GAME_TICKS: u32 = 2;
 /// `BaseScale`：不随 Windows 缩放变化。
 const BASE_SCALE: f32 = 2.0;
 const EDGE: i32 = 5;
+/// `DragMinAlpha`：拖动时背景不能太透明，否则鼠标会落到后面的窗口上。
+const DRAG_ALPHA: i32 = 110;
+/// 系统不接受逐像素透明时，整个窗口的不透明度。
+const WHOLE_ALPHA: u8 = 216;
+/// `DefaultCpuColor`、`DefaultGpuColor` 和 `overlay_alpha` 的默认值。
+pub const CPU_COLOR: i32 = 0x3C_DC_FF;
+pub const GPU_COLOR: i32 = 0x00_FF_50;
+pub const ALPHA: i32 = 128;
+
+/// 保存在 `Control` 里、键名与 G-Helper 相同的浮层设置。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    /// 背景的不透明度，0 至 255。
+    pub alpha: i32,
+    pub cpu: i32,
+    pub gpu: i32,
+    /// `BatteryState`。
+    pub battery: i32,
+    /// 所在屏幕的设备名；主屏为空。
+    screen: String,
+    ally: bool,
+}
+
+pub fn battery_key(mode: i32) -> String {
+    format!("overlay_show_battery_{mode}")
+}
+
+impl Look {
+    pub fn load(control: &Control, prefs: &Prefs) -> Self {
+        let color = |key: &str, default: i32| {
+            (control.text(key))
+                .and_then(|text| i32::from_str_radix(text.trim_start_matches('#'), 16).ok())
+                .filter(|color| (0..=0xFF_FF_FF).contains(color))
+                .unwrap_or(default)
+        };
+        Self {
+            alpha: (control.option("overlay_alpha"))
+                .unwrap_or(ALPHA)
+                .clamp(0, 255),
+            cpu: color("overlay_color_cpu", CPU_COLOR),
+            gpu: color("overlay_color_gpu", GPU_COLOR),
+            battery: battery_state(
+                control.option(&battery_key(prefs.mode)),
+                prefs.shows("battery"),
+            ),
+            screen: control.text("overlay_screen").unwrap_or_default(),
+            ally: control.model.is_ally(),
+        }
+    }
+}
 
 pub struct GameOverlay {
     pub window: Window,
     fps: Option<FpsMonitor>,
     history: Vec<(f32, f32)>,
     names: (String, String),
+    /// `overlay_exclude`：另外当作桌面程序的名称。
+    excluded: Vec<String>,
     foreground: u32,
     desktop: bool,
     /// “只在游戏中显示”认定的游戏进程。
     game: u32,
     ticks: u32,
     styled: bool,
+    /// 逐像素透明不可用，已经改用整个窗口的不透明度。
+    whole: bool,
+    /// 上次交给 Windows 的画面大小。
+    presented: (u32, u32),
     pub hidden: bool,
     movable: bool,
     drag_key: bool,
@@ -51,7 +114,7 @@ pub struct GameOverlay {
 
 impl GameOverlay {
     /// 需要在界面线程上建立。没有管理员权限时没有帧率。
-    pub fn new(names: (String, String)) -> Result<Self, String> {
+    pub fn new(names: (String, String), exclude: &str, games_only: bool) -> Result<Self, String> {
         let window = Window::new().map_err(|error| error.to_string())?;
         let fps = FpsMonitor::start()
             .inspect_err(|error| eprintln!("overlay frame rate: {error}"))
@@ -59,8 +122,19 @@ impl GameOverlay {
         let previous = unsafe { GetForegroundWindow() };
         window.show().map_err(|error| error.to_string())?;
         unsafe { SetForegroundWindow(previous) };
+        // 只在游戏中显示时，先藏着等认出游戏。
+        let hidden = games_only
+            && handle(window.window()).is_some_and(|handle| {
+                unsafe { ShowWindow(handle, SW_HIDE) };
+                true
+            });
         Ok(Self {
             window,
+            excluded: exclude
+                .split(',')
+                .map(|name| name.trim().to_lowercase())
+                .filter(|name| !name.is_empty())
+                .collect(),
             fps,
             history: Vec::new(),
             names,
@@ -69,7 +143,9 @@ impl GameOverlay {
             game: 0,
             ticks: 0,
             styled: false,
-            hidden: false,
+            whole: false,
+            presented: (0, 0),
+            hidden,
             movable: false,
             drag_key: false,
         })
@@ -79,7 +155,7 @@ impl GameOverlay {
         handle(self.window.window())
     }
 
-    fn style(&mut self, handle: HWND, prefs: &Prefs) {
+    fn style(&mut self, handle: HWND) {
         unsafe {
             let style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
             let fixed = (WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize;
@@ -89,22 +165,61 @@ impl GameOverlay {
                 SetWindowLongPtrW(handle, GWL_EXSTYLE, wanted);
                 self.styled = true;
             }
-            let alpha = (prefs.opacity.clamp(20, 100) * 255 / 100) as u8;
-            SetLayeredWindowAttributes(handle, 0, alpha, LWA_ALPHA);
+        }
+    }
+
+    /// 把当前画面连同透明度交给 Windows。
+    fn present(&mut self, handle: HWND, look: &Look) {
+        let least = if self.movable { DRAG_ALPHA } else { 0 };
+        let alpha = if self.whole {
+            255
+        } else {
+            look.alpha.max(least)
+        };
+        self.window.set_back_alpha(alpha as f32 / 255.);
+        if self.whole {
+            return;
+        }
+        let done = self.window.window().take_snapshot().is_ok_and(|image| {
+            self.presented = (image.width(), image.height());
+            let pixels: Vec<u32> = (image.as_slice().iter())
+                .map(|pixel| {
+                    let premultiplied =
+                        |value: u8| (u32::from(value) * u32::from(pixel.a) + 127) / 255;
+                    u32::from(pixel.a) << 24
+                        | premultiplied(pixel.r) << 16
+                        | premultiplied(pixel.g) << 8
+                        | premultiplied(pixel.b)
+                })
+                .collect();
+            unsafe { show_pixels(handle, &pixels, self.presented) }
+        });
+        if !done {
+            crate::journal::write("overlay: per-pixel transparency is unavailable");
+            self.whole = true;
+            self.window.set_back_alpha(1.);
+            unsafe {
+                // 用过 `UpdateLayeredWindow` 之后要重新设置分层样式。
+                let style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
+                SetWindowLongPtrW(handle, GWL_EXSTYLE, style & !(WS_EX_LAYERED as isize));
+                SetWindowLongPtrW(handle, GWL_EXSTYLE, style | WS_EX_LAYERED as isize);
+                SetLayeredWindowAttributes(handle, 0, WHOLE_ALPHA, LWA_ALPHA);
+            }
+            self.window.window().request_redraw();
         }
     }
 
     /// `SetDragKey`：Ally 的背键按着时可以拖动。
-    pub fn set_drag_key(&mut self, down: bool, prefs: &Prefs) {
+    pub fn set_drag_key(&mut self, down: bool, look: &Look) {
         if down && self.hidden {
             return;
         }
         self.drag_key = down;
-        self.poll_keys(prefs);
+        self.poll_keys(look);
     }
 
     /// 按着 Ctrl+Shift+Alt 且鼠标在浮层上时可以操作，免得挡住游戏里的点击。
-    pub fn poll_keys(&mut self, prefs: &Prefs) {
+    pub fn poll_keys(&mut self, look: &Look) {
         let Some(handle) = self.handle() else { return };
         let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
         let (mut cursor, mut area) = (POINT::default(), RECT::default());
@@ -118,21 +233,28 @@ impl GameOverlay {
         if movable != self.movable || !self.styled {
             self.movable = movable;
             self.window.set_movable(movable);
-            self.style(handle, prefs);
+            self.style(handle);
+            self.present(handle, look);
+        }
+        // 显示项变了以后，窗口要到下一轮事件才换大小。
+        let size = self.window.window().size();
+        if !self.hidden && !self.whole && (size.width, size.height) != self.presented {
+            self.present(handle, look);
         }
     }
 
-    pub fn tick(&mut self, prefs: &Prefs, snapshot: Option<&Snapshot>) {
+    pub fn tick(&mut self, prefs: &Prefs, look: &Look, snapshot: Option<&Snapshot>) {
         let rate = self.frame_rate();
         let Some(handle) = self.handle() else { return };
-        self.style(handle, prefs);
+        self.style(handle);
         self.follow_game(handle, prefs, rate);
         if self.hidden {
             return;
         }
         let Some(snapshot) = snapshot else { return };
-        self.fill(prefs, snapshot, rate);
-        self.settle(handle, prefs);
+        self.fill(prefs, look, snapshot, rate);
+        self.present(handle, look);
+        self.settle(handle, prefs, look);
     }
 
     /// 前台程序的帧率。前台是浮层自己或本应用时保持原来的目标。
@@ -142,7 +264,9 @@ impl GameOverlay {
         let Some(fps) = &self.fps else { return 0 };
         if process != 0 && process != std::process::id() && process != self.foreground {
             self.foreground = process;
-            self.desktop = process_name(process).is_some_and(|name| is_desktop_program(&name));
+            self.desktop = process_name(process).is_some_and(|name| {
+                is_desktop_program(&name) || self.excluded.contains(&name.to_lowercase())
+            });
             fps.watch(if self.desktop { 0 } else { process });
             return 0;
         }
@@ -160,18 +284,36 @@ impl GameOverlay {
             self.game = self.foreground;
         }
         let hidden = prefs.games_only && (self.game == 0 || self.game != self.foreground);
+        self.set_hidden(handle, hidden);
+    }
+
+    fn set_hidden(&mut self, handle: HWND, hidden: bool) {
         if hidden != self.hidden {
             self.hidden = hidden;
             unsafe { ShowWindow(handle, if hidden { SW_HIDE } else { SW_SHOWNOACTIVATE }) };
         }
     }
 
-    fn fill(&mut self, prefs: &Prefs, snapshot: &Snapshot, rate: i32) {
+    /// `OnForegroundChanged`：换到别的程序时立刻隐藏，回到认定的游戏时立刻显示。
+    pub fn foreground_changed(&mut self, prefs: &Prefs, process: u32) {
+        if prefs.games_only
+            && process != 0
+            && process != std::process::id()
+            && let Some(handle) = self.handle()
+        {
+            self.set_hidden(handle, self.game == 0 || process != self.game);
+        }
+    }
+
+    fn fill(&mut self, prefs: &Prefs, look: &Look, snapshot: &Snapshot, rate: i32) {
         let sensors = &snapshot.sensors;
-        // 独显休眠或关闭时读不到温度，其余读数也不显示。
-        let nvidia = sensors
-            .nvidia
-            .filter(|_| snapshot.gpu_temperature().is_some());
+        // `gpuActive`：读不到显卡温度时，除功耗数字外的读数也不显示。
+        let active = snapshot.gpu_temperature().is_some();
+        let gpu = if active {
+            sensors.gpu
+        } else {
+            GpuReading::default()
+        };
         let temp = |name: &str, value: Option<i32>| {
             let value = value.filter(|value| *value > 0);
             value.map_or_else(
@@ -187,42 +329,64 @@ impl GameOverlay {
         let watts = |value: Option<f64>| value.map(|value| format!("{value:.1}W"));
         let clock = |value: Option<i32>| value.map(|value| format!("{value}MHz"));
         let gigabytes = |mib: u64| format!("{:.1}GB", mib as f64 / 1024.);
-        let gpu_power = nvidia.and_then(|gpu| gpu.power_w);
-        let memory = nvidia.and_then(|gpu| gpu.vram_mib);
+        let memory = active.then(|| gpu.vram_mib.unwrap_or_default());
 
         self.history.push((
             sensors.cpu_power.unwrap_or_default().max(0.) as f32,
-            gpu_power.unwrap_or_default().max(0.),
+            gpu.power_w.unwrap_or_default().max(0.) as f32,
         ));
         if self.history.len() > HISTORY {
             self.history.remove(0);
         }
         let window = &self.window;
-        let (cpu, gpu) = chart(
+        let lines = chart(
             &self.history,
             if prefs.shows("one-line") { 18. } else { 37. },
         );
-        window.set_cpu_area(cpu.into());
-        window.set_gpu_area(gpu.into());
+        window.set_cpu_area(lines.cpu_area.into());
+        window.set_gpu_area(lines.gpu_area.into());
+        window.set_cpu_line(lines.cpu_line.into());
+        window.set_gpu_line(lines.gpu_line.into());
+        let paint = |color: i32| {
+            let [_, red, green, blue] = color.to_be_bytes();
+            (
+                Color::from_rgb_u8(red, green, blue),
+                Color::from_argb_u8(128, red / 3, green / 3, blue / 3),
+            )
+        };
+        let (color, fill) = paint(look.cpu);
+        window.set_cpu_color(color);
+        window.set_cpu_fill(fill);
+        let (color, fill) = paint(look.gpu);
+        window.set_gpu_color(color);
+        window.set_gpu_fill(fill);
         window.set_fps(if rate > 0 {
             rate.to_string().into()
         } else {
             "--".into()
         });
+        // `Tick`：打开时还没有显卡名称，找到后补上。
+        if self.names.1.is_empty() {
+            self.names.1 = crate::overlay_data::short_gpu_name(&snapshot.gpu_name);
+        }
         window.set_gpu(OverlayRow {
             name: self.names.1.as_str().into(),
             temp: temp("GPU", snapshot.gpu_temperature()).into(),
             fan: fan(sensors.gpu_fan).into(),
-            power: watts(gpu_power.map(f64::from)).unwrap_or_default().into(),
-            usage: nvidia.map_or(-1, |gpu| gpu.usage_percent.unwrap_or(0)),
-            clock: clock(nvidia.and_then(|gpu| gpu.clock_mhz))
-                .unwrap_or_default()
-                .into(),
+            power: watts(sensors.gpu.power_w).unwrap_or_default().into(),
+            usage: if active {
+                gpu.usage_percent.unwrap_or(0)
+            } else {
+                -1
+            },
+            clock: clock(gpu.clock_mhz).unwrap_or_default().into(),
             memory: memory
                 .map(|memory| gigabytes(memory.0.max(0) as u64))
                 .unwrap_or_default()
                 .into(),
-            memory_usage: memory.map_or(0, |memory| (memory.0 * 100 / memory.1.max(1)) as i32),
+            memory_usage: memory.map_or(0, |memory| {
+                (memory.0 * 100 / memory.1.max(1)).clamp(0, 100) as i32
+            }),
         });
         window.set_cpu(OverlayRow {
             name: self.names.0.as_str().into(),
@@ -240,17 +404,20 @@ impl GameOverlay {
                 .into(),
             memory_usage: sensors.ram.map_or(0, |ram| ram.percent as i32),
         });
-        let battery = sensors.battery.filter(|battery| !battery.ac_online);
-        window.set_battery_level(
-            format!("{:.0}%", snapshot.charge_percent().unwrap_or_default()).into(),
-        );
-        window.set_battery_rate(
-            battery
-                .filter(|battery| battery.rate_mw != 0)
-                .map(|battery| format!("{:+.1}W", f64::from(battery.rate_mw) / 1000.))
-                .unwrap_or_default()
-                .into(),
-        );
+        let level = i32::from(battery_percent().unwrap_or_default());
+        let rate = sensors.battery.map_or(0, |battery| battery.rate_mw);
+        window.set_battery_level(if level > 0 {
+            format!("{level}%").into()
+        } else {
+            "--".into()
+        });
+        window.set_battery_percent(level);
+        window.set_battery_charging(rate > 0);
+        window.set_battery_rate(if rate == 0 {
+            slint::SharedString::default()
+        } else {
+            format!("{:+.1}", f64::from(rate) / 1000.).into()
+        });
         window.set_show(OverlayBlocks {
             fps: prefs.shows("fps"),
             temp: prefs.shows("temp"),
@@ -262,14 +429,15 @@ impl GameOverlay {
             memory: prefs.shows("memory"),
             names: prefs.shows("names"),
             one_line: prefs.shows("one-line"),
-            battery: prefs.shows("battery") && battery.is_some(),
+            battery: look.battery != 0
+                && (look.ally || look.battery == 1 || on_ac_power() != Some(true)),
         });
         let scale = window.window().scale_factor();
         window.set_unit(BASE_SCALE * prefs.size as f32 / 100. / scale);
     }
 
     /// 留在最上层，并在内容宽度改变后仍贴着原来的角。
-    fn settle(&self, handle: HWND, prefs: &Prefs) {
+    fn settle(&self, handle: HWND, prefs: &Prefs, look: &Look) {
         unsafe {
             let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
             SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, flags);
@@ -277,9 +445,14 @@ impl GameOverlay {
         if self.movable {
             return;
         }
-        let Some((screen, area)) = (unsafe { screen_and_area(handle) }) else {
+        let mut area = RECT::default();
+        if unsafe { GetWindowRect(handle, &mut area) } == 0 {
+            return;
+        }
+        let Some(info) = target_screen(&look.screen) else {
             return;
         };
+        let screen = info.monitorInfo.rcMonitor;
         let (width, height) = (area.right - area.left, area.bottom - area.top);
         let (corner, x, y) = prefs.place;
         let left = if corner & 1 == 0 {
@@ -305,12 +478,21 @@ impl GameOverlay {
         }
     }
 
-    /// `SavePosition`：离哪个角近就记哪个角。
-    pub fn place(&self) -> Option<(i32, i32, i32)> {
-        let (screen, area) = unsafe { screen_and_area(self.handle()?)? };
+    /// `SavePosition`：离哪个角近就记哪个角，再加所在屏幕的设备名（主屏为空）。
+    pub fn place(&self) -> Option<((i32, i32, i32), String)> {
+        let handle = self.handle()?;
+        let mut area = RECT::default();
+        let monitor = unsafe {
+            if GetWindowRect(handle, &mut area) == 0 {
+                return None;
+            }
+            MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST)
+        };
+        let info = screen_info(monitor)?;
+        let screen = info.monitorInfo.rcMonitor;
         let right = area.left + area.right > screen.left + screen.right;
         let bottom = area.top + area.bottom > screen.top + screen.bottom;
-        Some((
+        let place = (
             i32::from(right) | i32::from(bottom) << 1,
             if right {
                 screen.right - area.right
@@ -322,25 +504,108 @@ impl GameOverlay {
             } else {
                 area.top - screen.top
             },
-        ))
+        );
+        let primary = info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0;
+        let name = if primary {
+            String::new()
+        } else {
+            device_name(&info)
+        };
+        Some((place, name))
     }
 }
 
-/// 浮层所在的屏幕和浮层自身的范围；浮层不在任何屏幕上时用主屏。
-unsafe fn screen_and_area(handle: HWND) -> Option<(RECT, RECT)> {
-    unsafe {
-        let mut area = RECT::default();
-        if GetWindowRect(handle, &mut area) == 0 {
-            return None;
-        }
-        let mut monitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
-        if monitor.is_null() {
-            monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
-        }
-        let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
+fn screen_info(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    let read = unsafe { GetMonitorInfoW(monitor, (&raw mut info).cast()) } != 0;
+    read.then_some(info)
+}
+
+fn device_name(info: &MONITORINFOEXW) -> String {
+    let name = &info.szDevice;
+    let end = name.iter().position(|unit| *unit == 0);
+    String::from_utf16_lossy(&name[..end.unwrap_or(name.len())])
+}
+
+/// `TargetScreen`：记住的屏幕；已经拔掉或没有记过时用主屏。
+fn target_screen(name: &str) -> Option<MONITORINFOEXW> {
+    unsafe extern "system" fn collect(
+        monitor: HMONITOR,
+        _: HDC,
+        _: *mut RECT,
+        list: LPARAM,
+    ) -> i32 {
+        // SAFETY: `list` 指向下面的 Vec，枚举在返回之前结束。
+        unsafe { (*(list as *mut Vec<HMONITOR>)).push(monitor) };
+        1
+    }
+    let mut monitors: Vec<HMONITOR> = Vec::new();
+    if !name.is_empty() {
+        let list = (&raw mut monitors) as LPARAM;
+        unsafe { EnumDisplayMonitors(null_mut(), null(), Some(collect), list) };
+    }
+    (monitors.into_iter())
+        .filter_map(screen_info)
+        .find(|info| device_name(info) == name)
+        .or_else(|| {
+            screen_info(unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) })
+        })
+}
+
+/// 用一张预乘过透明度的 BGRA 画面更新分层窗口。
+unsafe fn show_pixels(handle: HWND, pixels: &[u32], (width, height): (u32, u32)) -> bool {
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width as i32,
+            // 负数表示从上往下存。
+            biHeight: -(height as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
             ..Default::default()
-        };
-        (GetMonitorInfoW(monitor, &mut info) != 0).then_some((info.rcMonitor, area))
+        },
+        ..Default::default()
+    };
+    unsafe {
+        let memory = CreateCompatibleDC(null_mut());
+        if memory.is_null() {
+            return false;
+        }
+        let mut bits = null_mut();
+        let bitmap = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+        let mut done = false;
+        if !bitmap.is_null() && !bits.is_null() {
+            std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast(), pixels.len());
+            let previous = SelectObject(memory, bitmap);
+            let size = SIZE {
+                cx: width as i32,
+                cy: height as i32,
+            };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            done = UpdateLayeredWindow(
+                handle,
+                null_mut(),
+                null(),
+                &size,
+                memory,
+                &POINT::default(),
+                0,
+                &blend,
+                ULW_ALPHA,
+            ) != 0;
+            SelectObject(memory, previous);
+        }
+        if !bitmap.is_null() {
+            DeleteObject(bitmap);
+        }
+        DeleteDC(memory);
+        done
     }
 }

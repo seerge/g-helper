@@ -4,22 +4,15 @@ Compared with G-Helper commit `ddece35f5cb3`.
 
 ## Missing
 
-The port is not complete. A review on 2026-12-22 compared about 715 behaviors with the source, and
-about four in five matched. These gaps matter most, and work on them is in progress:
+A review on 2026-12-22 compared about 715 behaviors with the source and found about 120 new
+differences. 0.295.1 fixes all of them except those listed on this page. The review read code, so it
+may have missed some, and most of the fixes need hardware that was not available.
 
-- The CPU boost choice is not saved with the mode, and an imported value can overwrite it.
-- If you never set a charge limit, the port writes 100 %, which can replace a limit set in MyASUS.
-- M key bindings are not written to the keyboard again after a restart or wake.
-- AMD discrete GPUs show no use, clock, memory or power, and Eco does not notice that one is in use.
-- Models without Eco have no button to stop programs that use the GPU.
-- There is no other source when the firmware does not report the CPU temperature.
-- The overlay has no frame rate on Windows 10.
-- On models whose name contains 503, or with `gpu_mode_force_set`, a GPU mode saved by G-Helper is
-  applied with Eco and Standard swapped.
-
-These settings, which exist only in G-Helper's configuration file, are ignored: `backlight_type`,
-`clamshell_delay`, `debug` (the ACPI test panel), `fan_scale`, `keyboard_timeout_refresh`, `no_gpu`,
-`no_rgb`, `overlay_exclude`, `refresh_delay`, `ui_mode` and `usb_packet_logger`.
+- If the driver does not answer when Windows starts, the charge limit is not set through WMI.
+- The `debug` setting, which opens G-Helper's panel for sending raw ACPI writes, is ignored.
+- The overlay chart has no dotted line for the total, no axis line and no cells in the use bars.
+- The overlay's position, size and list of values are not taken over from G-Helper's settings.
+- G-Helper's `gc` setting is ignored: it controls .NET memory, which this program does not have.
 
 ## Different on purpose
 
@@ -28,14 +21,19 @@ These settings, which exist only in G-Helper's configuration file, are ignored: 
 - Fan curves end at 100 °C at most, with points at least 1 °C apart and the last one at 60 % or more.
 - After an unexpected shutdown, a saved undervolt is not applied automatically.
 - On AMD models whose firmware offers no power endpoint, CPU power limits are written through PawnIO,
-  as in G-Helper. This needs administrator rights; the program says so and does not restart itself.
+  as in G-Helper.
 - Color profiles are downloaded from ASUS only when you ask for them.
 - If the firmware refuses a MUX change, the laptop is not restarted.
-- Updates come from the releases of this fork. The program replaces its own file and keeps running if
-  administrator rights are refused.
+- Updates come from the releases of this fork. If administrator rights are needed
+  to replace its file and you refuse, the program keeps running.
 - Starting the program again shows the running copy. G-Helper replaces it.
 - The brightness and sleep keys use Windows functions instead of the ASUS driver.
 - Nothing is written to the firmware watchdog.
+- If the ASUS driver is missing, the program shows the same question as G-Helper but stays open and
+  only reads.
+- The default CPU temperature limit of the Ryzen 9 5900HS is 93 °C, as read from the processor.
+  G-Helper uses 96 °C.
+- A sleeping NVIDIA GPU is not woken to read its temperature. The value from the firmware is shown.
 
 ## Tested
 
@@ -46,6 +44,7 @@ report its state, so its effects were only sent.
 | --- | --- |
 | Silent, Balanced, Turbo | Accepted by the firmware |
 | Fan curves | Accepted by the firmware |
+| CPU boost, saved with the mode | Read back from Windows |
 | CPU power limits | Read back through PawnIO |
 | Charge limit | Accepted by the firmware |
 | Eco and Standard | Read back from the firmware, and the GPU was usable again |
@@ -63,7 +62,9 @@ cause is not known, so wait a while between changes.
 ## Not tested
 
 - Every other laptop model, and Windows 10
-- The additions in 0.295, apart from the rows above. Most need hardware that the GA401QM lacks.
+- The additions in 0.295 and 0.295.1, apart from the rows above. Most need hardware that the GA401QM lacks.
+- AMD discrete GPUs, and CPU power on Intel through PawnIO
+- Restarting with administrator rights when Windows asks for them
 - Ultimate mode (MUX), RGB lighting, a middle fan, GPU power limits and fan hysteresis
 - CPU power limits, iGPU undervolting and per-core undervolting through PawnIO
 - ASUS mice, keyboards and headsets, AniMe Matrix, Slash, ROG Ally and XG Mobile. Their windows

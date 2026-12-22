@@ -10,9 +10,14 @@ export { Overlay, OverlayRow, OverlayBlocks }
 export { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, OptionRow, Extra, Light, Words, Field, KeyCap, Gadget, Gear }
 export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay, ModernWindow, ModernPanel, DeviceWindow }
 
+// `ToastIcon`。
+export enum ToastIcon { none, brightness-up, brightness-down, backlight-up, backlight-down, touchpad, microphone, microphone-mute, fn-lock, battery, charger, controller }
+
 // 屏幕下方的短暂提示。
 export component Toast inherits Window {
     in property <string> message;
+    in property <ToastIcon> picture;
+    property <length> shift: root.picture == ToastIcon.none ? 0px : 34px;
     in property <string> font;
     title: "GHelper_Rust";
     no-frame: true;
@@ -20,9 +25,30 @@ export component Toast inherits Window {
     background: #202020;
     default-font-family: root.font != "" ? root.font : "Segoe UI";
     height: 52px;
-    width: max(200px, label.preferred-width + 48px);
+    width: max(200px, label.preferred-width + 48px + root.shift);
+    if root.picture != ToastIcon.none: Image {
+        x: 16px;
+        y: (parent.height - self.height) / 2;
+        width: 28px;
+        height: 28px;
+        source: root.picture == ToastIcon.brightness-up ? @image-url("icons/toast-brightness-up.png")
+            : root.picture == ToastIcon.brightness-down ? @image-url("icons/toast-brightness-down.png")
+            : root.picture == ToastIcon.backlight-up ? @image-url("icons/toast-backlight-up.png")
+            : root.picture == ToastIcon.backlight-down ? @image-url("icons/toast-backlight-down.png")
+            : root.picture == ToastIcon.touchpad ? @image-url("icons/toast-touchpad.png")
+            : root.picture == ToastIcon.microphone ? @image-url("icons/toast-microphone.png")
+            : root.picture == ToastIcon.microphone-mute ? @image-url("icons/toast-microphone-mute.png")
+            : root.picture == ToastIcon.fn-lock ? @image-url("icons/toast-fn-lock.png")
+            : root.picture == ToastIcon.battery ? @image-url("icons/toast-battery.png")
+            : root.picture == ToastIcon.charger ? @image-url("icons/toast-charger.png")
+            : @image-url("icons/toast-controller.png");
+    }
     label := Text {
+        x: root.shift;
+        width: parent.width - root.shift;
         text: root.message;
+        // 屏幕阅读器读出提示，不需要焦点。
+        accessible-live-region: polite;
         color: #ffffff;
         font-size: 16px;
         horizontal-alignment: center;
@@ -66,11 +92,11 @@ export component Tray inherits SystemTrayIcon {
     Menu {
         for name[i] in root.modes: MenuItem { title: name; checkable: true; checked: root.mode == i; enabled: root.writable; activated => { root.act("mode-pick", i); } }
         MenuSeparator { }
-        MenuItem { title: @tr("Eco"); checkable: true; checked: root.gpu == 1 && !root.gpu-auto; enabled: root.writable && root.gpu-supported && !root.switching; activated => { root.act("gpu", 1); } }
-        MenuItem { title: @tr("Standard"); checkable: true; checked: root.gpu == 0 && !(root.gpu-auto && root.gpu-supported); enabled: root.writable && (root.gpu-supported || root.mux-supported) && !root.switching; activated => { root.act("gpu", 0); } }
+        if root.gpu-supported: MenuItem { title: @tr("Eco"); checkable: true; checked: root.gpu == 1 && !root.gpu-auto; enabled: root.writable && !root.switching; activated => { root.act("gpu", 1); } }
+        if root.gpu-supported || root.mux-supported: MenuItem { title: @tr("Standard"); checkable: true; checked: root.gpu == 0 && !(root.gpu-auto && root.gpu-supported); enabled: root.writable && !root.switching; activated => { root.act("gpu", 0); } }
         if root.mux-supported: MenuItem { title: @tr("Ultimate"); checkable: true; checked: root.gpu == 2; enabled: root.writable && !root.switching; activated => { root.act("gpu", 2); } }
-        MenuItem { title: @tr("Optimized"); checkable: true; checked: root.gpu-auto && root.gpu != 2; enabled: root.writable && root.gpu-supported && !root.switching; activated => { root.act("gpu-auto", 1); } }
-        MenuSeparator { }
+        if root.gpu-supported: MenuItem { title: @tr("Optimized"); checkable: true; checked: root.gpu-auto && root.gpu != 2; enabled: root.writable && !root.switching; activated => { root.act("gpu-auto", 1); } }
+        if root.gpu-supported || root.mux-supported: MenuSeparator { }
         MenuItem { title: @tr("Black and white tray icon"); checkable: true; checked: root.bw-icon; activated => { root.act("bw-icon", root.bw-icon ? 0 : 1); } }
         MenuItem { title: @tr("Tray icon by performance mode"); checkable: true; checked: root.icon-mode; activated => { root.act("icon-mode", root.icon-mode ? 0 : 1); } }
         MenuSeparator { }

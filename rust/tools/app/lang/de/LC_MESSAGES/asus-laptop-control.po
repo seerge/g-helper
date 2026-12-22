@@ -82,6 +82,9 @@ msgstr "Akku"
 msgid "Battery Charge Limit"
 msgstr "Ladebegrenzung"
 
+msgid "Battery Health"
+msgstr "Batteriezustand"
+
 msgid "Battery Level"
 msgstr "Ladezustand"
 
@@ -202,6 +205,12 @@ msgstr "Abschalten, wenn zugeklappt"
 msgid "Disable screen overdrive"
 msgstr "Bildschirm: Overdrive abschalten"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Ruhezustand beim Schließen des Deckels deaktivieren, wenn am Netz und ein externer Monitor angeschlossen ist"
+
+msgid "Disables dGPU to save battery"
+msgstr "dGPU zum Stromsparen abschalten"
+
 msgid "Donate"
 msgstr "Spenden"
 
@@ -210,6 +219,9 @@ msgstr "Farbprofile herunterladen"
 
 msgid "Drivers and Software"
 msgstr "Treiber und Software"
+
+msgid "Enables dGPU for standard use"
+msgstr "dGPU aktivieren"
 
 msgid "Energy Settings"
 msgstr "Energieeinstellungen"
@@ -255,6 +267,9 @@ msgstr "GPU Einstellungen"
 
 msgid "High"
 msgstr "Hoch"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "SHIFT halten, um alle Punkte gemeinsam zu ziehen"
 
 msgid "Hysteresis Down"
 msgstr "Hysterese runter"
@@ -327,6 +342,9 @@ msgstr "Batteriewarnung bei"
 
 msgid "Low battery alert"
 msgstr "Warnung bei niedrigem Akkustand"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Maximale Wiederholrate für niedrigste Latenz"
 
 msgid "Medium"
 msgstr "Mittel"
@@ -409,6 +427,9 @@ msgstr "Energie"
 msgid "Power Limits"
 msgstr "Leistungsbegrenzung"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Verhindert, dass PCIe-Geräte in energiesparende Leerlaufzustände wechseln.\nEmpfohlen, wenn zufällige Hänger oder nicht reagierende Hardware auftreten."
+
 msgid "Primary"
 msgstr "Primär"
 
@@ -444,6 +465,9 @@ msgstr "ROG Logo"
 
 msgid "Rotate 180°"
 msgstr "Um 180° drehen"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Verbindet den Bildschirm mit der dGPU für maximale Leistung."
 
 msgid "Run on Startup"
 msgstr "Beim Start ausführen"
@@ -493,14 +517,26 @@ msgstr "Statisch"
 msgid "Stop"
 msgstr "Beenden"
 
+msgid "Stop GPU Applications"
+msgstr "GPU Anwendungen beenden"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Alle Anwendungen auf der dGPU beim Wechsel in den Eco Modus beenden."
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "NVIDIA-Dienste je nach dGPU-Status stoppen/starten"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Stoppt NVIDIA-Dienste, wenn die dedizierte GPU deaktiviert ist,\nund startet sie automatisch neu, wenn die GPU aktiviert wird"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Verhindert, dass Hintergrundaufgaben wie Windows Update\nden schlafenden Laptop aufheizen und den Akku entladen."
+
 msgid "Strobe"
 msgstr "Stroboskop"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Eco-Modus im Batteriebetrieb. Standard, wenn eingesteckt."
 
 msgid "Sync with laptop"
 msgstr "Mit Laptop synchronisieren"
@@ -513,6 +549,12 @@ msgstr "Systemstandard"
 
 msgid "Temperature Target"
 msgstr "Maximale GPU Temperatur"
+
+msgid "Test Layout"
+msgstr "Testlayout"
+
+msgid "Thank You"
+msgstr "Danke"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Zeit bis zum Ruhezustand im Standby (Akku)"

@@ -7,8 +7,8 @@ use crate::journal;
 use crate::prefs::{CustomMode, Memory, ModeSettings};
 use crate::services;
 use crate::windows_settings::{
-    PlanSetting, PowerMode, on_ac_power, plan_id, read_plan_setting, set_plan_setting,
-    switch_power_mode,
+    PlanSetting, PowerMode, balanced_plan, on_ac_power, plan_id, read_plan_setting,
+    set_plan_setting, switch_power_mode,
 };
 use asus_acpi::write::{
     BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, Extra, Extras, MODE_FULL_SPEED, MODE_MANUAL,
@@ -112,13 +112,14 @@ impl Control {
         }
     }
 
-    /// `Modes.Add`：复制当前模式的设置，温度上限和降压除外。编号用完时返回 None。
+    /// `Modes.Add`：复制当前模式的设置，温度上限、降压和 XG Mobile 的曲线除外。编号用完时返回 None。
     pub fn add_mode(&self) -> Option<i32> {
         let settings = ModeSettings {
             undervolt: 0,
             igpu_undervolt: 0,
             temperature_limit: None,
             apply_tuning: false,
+            xgm_fan: None,
             ..self.settings()
         };
         let base = self.base();
@@ -238,12 +239,16 @@ impl Control {
         }
     }
 
-    pub fn charge_limit(&self) -> i32 {
+    /// 没有设过时是 None，这时不写固件。
+    pub fn saved_charge_limit(&self) -> Option<i32> {
         self.memory()
             .charge_limit
             .or_else(|| ghelper_int("charge_limit"))
             .filter(|limit| (BATTERY_LIMIT_MIN..=BATTERY_LIMIT_MAX).contains(limit))
-            .unwrap_or(BATTERY_LIMIT_MAX)
+    }
+
+    pub fn charge_limit(&self) -> i32 {
+        self.saved_charge_limit().unwrap_or(BATTERY_LIMIT_MAX)
     }
 
     /// 把给定的设置换成写入层的格式。
@@ -268,6 +273,7 @@ impl Control {
             power_limit: power,
             mid_curve: settings.mid_fan.filter(|_| settings.apply_fans),
             extras: Extras(settings.extras),
+            fan_scale: self.option("fan_scale").unwrap_or(100),
         }
     }
 
@@ -297,8 +303,11 @@ impl Control {
             .map_err(|error| self.write_error(&error))
     }
 
-    /// `AutoBattery`：一次充满期间保持 100%，否则写用户的上限。
+    /// `AutoBattery`：一次充满期间保持 100%，否则写用户的上限；没有设过就不写。
     pub fn write_charge(&self) -> Result<(), String> {
+        if !self.memory().charge_full && self.saved_charge_limit().is_none() {
+            return Ok(());
+        }
         self.gate()?;
         let mut settings = self.firmware_settings(&ModeSettings::default());
         if self.memory().charge_full {
@@ -340,7 +349,13 @@ impl Control {
 
     /// `SetPerformanceMode` 的后台部分。`accepted` 在固件接受模式和曲线后调用一次。
     /// 返回 false 表示被更新的一次取消。
-    pub fn apply_mode(&self, ticket: u64, accepted: impl FnOnce()) -> Result<bool, String> {
+    /// `asked`：用户选的模式，显卡频率写不进去时可以要求管理员权限。
+    pub fn apply_mode(
+        &self,
+        ticket: u64,
+        asked: bool,
+        accepted: impl FnOnce(),
+    ) -> Result<bool, String> {
         let _turn = self.applying.lock().unwrap_or_else(PoisonError::into_inner);
         if self.superseded(ticket) {
             return Ok(false);
@@ -365,7 +380,12 @@ impl Control {
                 mode: i32::from(base != 1),
                 ..bare
             };
-            checked(open()?.write_mode(&other))?;
+            if let Err(error) = checked(open()?.write_mode(&other)) {
+                if self.locked() {
+                    return Err(error);
+                }
+                log("mode reset", Err(error));
+            }
             if !self.wait(ticket, AFTER_RESET) {
                 return Ok(false);
             }
@@ -376,20 +396,29 @@ impl Control {
                 checked(open()?.write_status_mode(base == SILENT)),
             );
         }
-        checked(open()?.write_mode(&bare))?;
+        // 源码不看固件的回答：模式被拒绝也接着套用 Windows 设置、频率、曲线和功耗。
+        let mut refused = checked(open()?.write_mode(&bare)).err();
+        if self.locked()
+            && let Some(error) = refused
+        {
+            return Err(error);
+        }
+        let accepts_mode = refused.is_none();
         {
             let mut known = self.known();
-            (known.written_mode, known.custom_power) = (Some(base), false);
+            if accepts_mode {
+                known.written_mode = Some(base);
+            }
+            known.custom_power = false;
         }
         self.apply_windows(base, &settings);
         if settings.clocks.is_some() || settings.clock_limit.is_some() {
-            log("GPU clocks", self.write_clocks(&settings));
+            log("GPU clocks", self.write_clocks(&settings, asked));
         }
         if !self.wait(ticket, BEFORE_FANS) {
             return Ok(false);
         }
         // 与源码一样，曲线被拒绝后仍然接着写功耗。
-        let mut refused = None;
         log("XG Mobile fan", self.write_xgm_fan());
         let power_fix = self.needs_power_fix(&wanted, &settings);
         if wanted.curves.is_some() {
@@ -401,14 +430,14 @@ impl Control {
                 if self.locked() {
                     return Err(error);
                 }
-                refused = Some(error);
+                refused = refused.or(Some(error));
                 wanted.curves = None;
             }
         }
         if self.superseded(ticket) {
             return Ok(false);
         }
-        self.known().mode = true;
+        self.known().mode = accepts_mode;
         if refused.is_none() {
             accepted();
         }
@@ -572,20 +601,32 @@ impl Control {
             .map_err(|error| self.write_error(&error))
     }
 
-    /// `SetGPUClocks`：节能模式下没有独显，跳过。
-    pub fn write_clocks(&self, settings: &ModeSettings) -> Result<(), String> {
+    /// `SetGPUClocks`：节能模式下没有独显，跳过。`asked` 时写不进去就要求管理员权限。
+    pub fn write_clocks(&self, settings: &ModeSettings, asked: bool) -> Result<(), String> {
         if self.read_scalar(gpu_eco_device(self.model.is_vivo_zen_pro())) == Some(1) {
             return Ok(());
         }
         let clocks = self.nvidia_clocks()?;
         clocks.wake();
-        if let Some(offsets) = settings.clocks {
-            clocks.set_offsets(offsets)?;
+        // `SetClocks` 和 `SetMaxGPUClock` 各写各的，一个失败不影响另一个。
+        let offsets = settings.clocks.map(|offsets| clocks.set_offsets(offsets));
+        let limit = settings.clock_limit.map(|limit| clocks.set_limit(limit));
+        let errors: Vec<_> = [offsets, limit]
+            .into_iter()
+            .flatten()
+            .filter_map(Result::err)
+            .collect();
+        if errors.is_empty() {
+            return Ok(());
         }
-        if let Some(limit) = settings.clock_limit {
-            clocks.set_limit(limit)?;
+        // 驱动对非管理员返回 NVAPI_INVALID_USER_PRIVILEGE。
+        if !self.administrator {
+            if asked {
+                crate::elevate::ask(crate::elevate::GPU);
+            }
+            return Err(crate::control::clocks_need_administrator());
         }
-        Ok(())
+        Err(errors.join(" "))
     }
 
     /// `ButtonReset_Click`：当前模式恢复出厂设置。CPU 睿频保持不变，与源码相同。
@@ -627,7 +668,7 @@ impl Control {
                 clock_limit: Some(0),
                 ..ModeSettings::default()
             };
-            log("GPU clocks", self.write_clocks(&reset));
+            log("GPU clocks", self.write_clocks(&reset, true));
         }
         Ok(())
     }
@@ -659,6 +700,10 @@ impl Control {
         ];
         for (plan, value) in plans {
             let Some(value) = value else { continue };
+            // `SetBalancedASPM`。
+            if plan == PlanSetting::PcieLinkState && !balanced_plan() {
+                continue;
+            }
             let result = read_plan_setting(plan).and_then(|now| {
                 let target = plan.target(value, now);
                 if now == target {

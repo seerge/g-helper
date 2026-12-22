@@ -1,24 +1,31 @@
-//! 只读系统传感器：PDH 性能计数器（CPU 时脉）和 WMI（电池设计容量）。
+//! 只读系统传感器：PDH 性能计数器（CPU 时脉、功耗和温度）和 WMI（电池设计容量、PZ13 的温度）。
 //!
 //! 决策逻辑都来自 `asus_planner::hardware_control`，这里只做 Win32 / COM 调用。
 //! windows-sys 不提供 COM 接口方法，所以 WMI 按 vtable 下标手动调用。
 
+use crate::amd_gpu::{AmdGpu, AmdSource};
+use crate::intel_msr::IntelMsr;
 use asus_planner::hardware_control::cpu_power::{
-    CpuPowerInitState, ENERGY_METER_CATEGORY, ENERGY_METER_POWER_COUNTER, EnergyMeterProbe,
-    init_cpu_power,
+    AMD_APU_CHANNEL_INSTANCE, AmdApuPowerState, CORE_INSTANCE_SUFFIX, CpuPowerInitState,
+    ENERGY_METER_CATEGORY, ENERGY_METER_POWER_COUNTER, EnergyMeterProbe, IntelMsrPowerState,
+    cores_power, init_cpu_power,
 };
 use asus_planner::hardware_control::cpu_sensors::{
     CpuClockPoll, CpuClockState, PROCESSOR_FREQUENCY_COUNTER, PROCESSOR_INFORMATION_CATEGORY,
     PROCESSOR_PERFORMANCE_COUNTER, PROCESSOR_TOTAL_INSTANCE,
 };
 use asus_planner::hardware_control::wmi::{
-    DESIGN_CAPACITY_PROPERTY, DESIGN_CAPACITY_QUERY, WMI_NAMESPACE, apply_design_capacity_rows,
-    design_capacity_read_due,
+    CpuTempThrottle, DESIGN_CAPACITY_PROPERTY, DESIGN_CAPACITY_QUERY, PZ13_THERMAL_PROPERTY,
+    PZ13_THERMAL_QUERY, THERMAL_ZONE_CATEGORY, THERMAL_ZONE_COUNTER, THERMAL_ZONE_INSTANCE,
+    WMI_NAMESPACE, apply_design_capacity_rows, design_capacity_read_due,
 };
 use asus_planner::telemetry::{
-    CpuPowerCandidates, CpuPowerFailureStep, cpu_power_failure_plan, retain_cpu_power,
-    select_cpu_power,
+    AmdPowerSplitCandidates, CpuPowerCandidates, CpuPowerFailureStep, EnergyChannelState,
+    cpu_power_failure_plan, retain_cpu_power, select_cpu_power, select_cpu_temperature,
+    split_amd_power,
 };
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{SysAllocString, SysFreeString};
@@ -27,9 +34,9 @@ use windows_sys::Win32::System::Com::{
     CoSetProxyBlanket, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
 };
 use windows_sys::Win32::System::Performance::{
-    PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
+    PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA, PDH_RAW_COUNTER,
     PERF_DETAIL_WIZARD, PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData,
-    PdhEnumObjectItemsW, PdhGetFormattedCounterValue, PdhOpenQueryW,
+    PdhEnumObjectItemsW, PdhGetFormattedCounterValue, PdhGetRawCounterValue, PdhOpenQueryW,
 };
 use windows_sys::Win32::System::Wmi::{
     WBEM_FLAG_FORWARD_ONLY, WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_INFINITE, WbemLocator,
@@ -92,6 +99,17 @@ impl PdhCounter {
             PdhGetFormattedCounterValue(self.counter, PDH_FMT_DOUBLE, null_mut(), &mut value)
         };
         (status == 0).then_some(unsafe { value.Anonymous.doubleValue } as f32)
+    }
+
+    /// `NextSample()` 的 `RawValue` 和 `BaseValue`。
+    fn raw(&self) -> Option<(i64, u32)> {
+        let mut value = PDH_RAW_COUNTER::default();
+        let status = unsafe { PdhGetRawCounterValue(self.counter, null_mut(), &mut value) };
+        (status == 0).then_some((value.FirstValue, value.SecondValue as u32))
+    }
+
+    fn next_raw(&self) -> Option<(i64, u32)> {
+        (unsafe { PdhCollectQueryData(self.query) } == 0).then(|| self.raw())?
     }
 }
 
@@ -185,9 +203,9 @@ impl Drop for Bstr {
     }
 }
 
-/// 执行 `SELECT DesignedCapacity FROM BatteryStaticData`，返回每一行的属性值。
+/// 在 `root\WMI` 执行只读查询，返回每一行的一个属性值。
 /// 任何 COM 失败都返回 `None`，对应源码被吞掉的异常。
-fn query_design_capacity_rows() -> Option<Vec<Option<u32>>> {
+fn query_rows(query: &str, property: &str) -> Option<Vec<Option<u32>>> {
     unsafe {
         // 已初始化（S_FALSE）或线程模型不同（RPC_E_CHANGED_MODE）都可以继续使用 COM。
         let _ = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
@@ -202,13 +220,17 @@ fn query_design_capacity_rows() -> Option<Vec<Option<u32>>> {
         {
             return None;
         }
-        let rows = query_with_locator(locator);
+        let rows = query_with_locator(locator, query, property);
         release(locator);
         rows
     }
 }
 
-unsafe fn query_with_locator(locator: *mut c_void) -> Option<Vec<Option<u32>>> {
+unsafe fn query_with_locator(
+    locator: *mut c_void,
+    query: &str,
+    property: &str,
+) -> Option<Vec<Option<u32>>> {
     type ConnectServer = unsafe extern "system" fn(
         *mut c_void,
         *const u16,
@@ -239,12 +261,16 @@ unsafe fn query_with_locator(locator: *mut c_void) -> Option<Vec<Option<u32>>> {
     {
         return None;
     }
-    let rows = unsafe { query_with_services(services) };
+    let rows = unsafe { query_with_services(services, query, property) };
     unsafe { release(services) };
     rows
 }
 
-unsafe fn query_with_services(services: *mut c_void) -> Option<Vec<Option<u32>>> {
+unsafe fn query_with_services(
+    services: *mut c_void,
+    query: &str,
+    property: &str,
+) -> Option<Vec<Option<u32>>> {
     if unsafe {
         CoSetProxyBlanket(
             services,
@@ -269,7 +295,7 @@ unsafe fn query_with_services(services: *mut c_void) -> Option<Vec<Option<u32>>>
         *mut *mut c_void,
     ) -> i32;
     let language = Bstr::new("WQL");
-    let query = Bstr::new(DESIGN_CAPACITY_QUERY);
+    let query = Bstr::new(query);
     let mut enumerator: *mut c_void = null_mut();
     let exec: ExecQuery = unsafe { method(services, 20) };
     if unsafe {
@@ -285,12 +311,12 @@ unsafe fn query_with_services(services: *mut c_void) -> Option<Vec<Option<u32>>>
     {
         return None;
     }
-    let rows = unsafe { collect_rows(enumerator) };
+    let rows = unsafe { collect_rows(enumerator, property) };
     unsafe { release(enumerator) };
     rows
 }
 
-unsafe fn collect_rows(enumerator: *mut c_void) -> Option<Vec<Option<u32>>> {
+unsafe fn collect_rows(enumerator: *mut c_void, property: &str) -> Option<Vec<Option<u32>>> {
     type Next = unsafe extern "system" fn(*mut c_void, i32, u32, *mut *mut c_void, *mut u32) -> i32;
     type Get = unsafe extern "system" fn(
         *mut c_void,
@@ -300,7 +326,7 @@ unsafe fn collect_rows(enumerator: *mut c_void) -> Option<Vec<Option<u32>>> {
         *mut i32,
         *mut i32,
     ) -> i32;
-    let property = wide(DESIGN_CAPACITY_PROPERTY);
+    let property = wide(property);
     let next: Next = unsafe { method(enumerator, 4) };
     let mut rows = Vec::new();
     loop {
@@ -354,8 +380,29 @@ pub fn read_design_capacity(current: Option<u32>) -> Option<u32> {
     if !design_capacity_read_due(current) {
         return current;
     }
-    let rows = query_design_capacity_rows();
+    let rows = query_rows(DESIGN_CAPACITY_QUERY, DESIGN_CAPACITY_PROPERTY);
     apply_design_capacity_rows(current, rows.as_deref())
+}
+
+/// `GetCPUTempWMI`：PZ13 的 CPU 温度，单位为十分之一开尔文。
+pub fn read_pz13_temperature() -> Option<f64> {
+    let rows = query_rows(PZ13_THERMAL_QUERY, PZ13_THERMAL_PROPERTY)?;
+    Some(f64::from((*rows.first()?).unwrap_or(0)))
+}
+
+/// 固件不报告 CPU 温度时用的性能计数器，单位为开尔文。计数器留着重用。
+pub fn read_thermal_zone() -> Option<f32> {
+    thread_local! {
+        static COUNTER: RefCell<Option<PdhCounter>> = const { RefCell::new(None) };
+    }
+    COUNTER.with_borrow_mut(|counter| {
+        if counter.is_none() {
+            *counter = PdhCounter::open_path(&format!(
+                "\\{THERMAL_ZONE_CATEGORY}({THERMAL_ZONE_INSTANCE})\\{THERMAL_ZONE_COUNTER}"
+            ));
+        }
+        counter.as_ref()?.next_value()
+    })
 }
 
 /// `PerformanceCounterCategory(category).GetInstanceNames()`，经 PDH 两次调用取多字符串。
@@ -410,14 +457,107 @@ fn energy_meter_path(instance: &str) -> String {
     format!("\\{ENERGY_METER_CATEGORY}({instance})\\{ENERGY_METER_POWER_COUNTER}")
 }
 
-/// `InitCPUPowerAsync` 的 PDH 实现；只保留选中的 `Energy Meter\Power` 计数器。
-struct PdhEnergyMeter<'a> {
-    opened: &'a mut Option<PdhCounter>,
+/// `HardwareControl.GetCPUTemp`：固件没有温度时用 Windows 的热区计数器，PZ13 只问 WMI。
+pub struct CpuTemperatureReader {
+    pz13: bool,
+    thermal_zone: Option<PdhCounter>,
+    throttle: CpuTempThrottle,
+    last: Option<i32>,
 }
 
-impl EnergyMeterProbe for PdhEnergyMeter<'_> {
-    fn open_channel(&mut self, _instance: &str) -> bool {
-        false
+impl CpuTemperatureReader {
+    pub fn new(pz13: bool) -> Self {
+        Self {
+            pz13,
+            thermal_zone: None,
+            throttle: CpuTempThrottle::new(),
+            last: None,
+        }
+    }
+
+    /// `acpi` 为负表示固件没有这项读数。后备来源最多每两秒读一次。
+    pub fn read(&mut self, acpi: Option<i32>) -> Option<i32> {
+        let acpi = acpi.map(|value| value as f32);
+        let missing = acpi.is_none_or(|value| value < 0.);
+        if self.pz13 || missing {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |time| time.as_secs() as i64);
+            if !self.throttle.should_read(now) {
+                return self.last;
+            }
+        }
+        let wmi = self
+            .pz13
+            .then(|| query_rows(PZ13_THERMAL_QUERY, PZ13_THERMAL_PROPERTY))
+            .flatten()
+            .and_then(|rows| rows.first().map(|row| f64::from(row.unwrap_or(0))));
+        let thermal = (!self.pz13 && missing)
+            .then(|| self.thermal_zone())
+            .flatten();
+        let reading = select_cpu_temperature(self.pz13, wmi, acpi, thermal);
+        self.last = (reading.celsius >= 0.).then_some(reading.celsius.round() as i32);
+        self.last
+    }
+
+    /// 单位是开尔文。
+    fn thermal_zone(&mut self) -> Option<f32> {
+        if self.thermal_zone.is_none() {
+            self.thermal_zone = PdhCounter::open_path(&format!(
+                "\\{THERMAL_ZONE_CATEGORY}({THERMAL_ZONE_INSTANCE})\\{THERMAL_ZONE_COUNTER}"
+            ));
+        }
+        let value = self.thermal_zone.as_ref()?.next_value();
+        if value.is_none() {
+            self.thermal_zone = None;
+        }
+        value
+    }
+}
+
+/// `EnergyChannel`：从累计能量算功率。
+struct EnergyChannel {
+    counter: PdhCounter,
+    state: EnergyChannelState,
+}
+
+impl EnergyChannel {
+    fn open(instance: &str) -> Option<Self> {
+        let counter = PdhCounter::open_path(&energy_meter_path(instance))?;
+        let (energy, time) = counter.raw()?;
+        Some(Self {
+            counter,
+            state: EnergyChannelState::new(energy, time),
+        })
+    }
+
+    fn sample(&mut self) -> Option<f64> {
+        let (energy, time) = self.counter.next_raw()?;
+        self.state.sample(energy, time)
+    }
+}
+
+/// `InitCPUPowerAsync` 的 PDH 实现。
+#[derive(Default)]
+struct PdhEnergyMeter {
+    /// 选中的 `Energy Meter\Power` 计数器。
+    counter: Option<PdhCounter>,
+    /// 每个核心一个，只有 AMD 内显机型用。
+    cores: BTreeMap<String, PdhCounter>,
+    apu: Option<EnergyChannel>,
+    cpu: Option<EnergyChannel>,
+}
+
+impl EnergyMeterProbe for PdhEnergyMeter {
+    fn open_channel(&mut self, instance: &str) -> bool {
+        let channel = EnergyChannel::open(instance);
+        let opened = channel.is_some();
+        if instance == AMD_APU_CHANNEL_INSTANCE {
+            self.apu = channel;
+        } else {
+            self.cpu = channel;
+        }
+        opened
     }
 
     fn instance_names(&mut self) -> Option<Vec<String>> {
@@ -425,72 +565,146 @@ impl EnergyMeterProbe for PdhEnergyMeter<'_> {
     }
 
     fn open_power_counter(&mut self, instance: &str) -> bool {
-        match PdhCounter::open_path(&energy_meter_path(instance)) {
-            Some(counter) => {
-                *self.opened = Some(counter);
-                true
-            }
-            None => false,
+        let Some(counter) = PdhCounter::open_path(&energy_meter_path(instance)) else {
+            return false;
+        };
+        if instance.ends_with(CORE_INSTANCE_SUFFIX) {
+            self.cores.insert(instance.to_owned(), counter);
+        } else {
+            self.counter = Some(counter);
         }
+        true
     }
 }
 
-/// `HardwareControl.GetCPUPower` 加概览的五次空读保留。
-///
-/// 本应用没有 GPU 控制器和 AMD SMU 读数，所以按 `isAMDiGPU = false` 初始化，不打开
-/// AMD 能量通道和 `_CORE` 计数器，也不做 iGPU 功耗拆分；`cpu_power_counter` 配置缓存
-/// 没有持久化，每次启动都重新枚举。
+/// 读功耗时已经知道的情况。
+pub struct PowerSources<'a> {
+    pub amd_cpu: bool,
+    pub amd_igpu: bool,
+    /// 找到了独显；这时不拆分内显的功耗。
+    pub gpu_control: bool,
+    /// 上次选中的计数器（`cpu_power_counter`）。
+    pub cached: Option<String>,
+    /// 计数器没有读数时，允许问 PawnIO 或 AMD 驱动。
+    pub fallbacks: bool,
+    pub amd: &'a mut AmdSource,
+}
+
+/// `ReadSensorsOverlay` 的 CPU 功耗：能量计数器、Intel MSR、AMD APU 依次尝试，
+/// 只有内显的 AMD 机型再拆成 CPU 和内显两份；五次空读之前保留上一次的值。
 pub struct CpuPowerReader {
     state: CpuPowerInitState,
-    counter: Option<PdhCounter>,
+    meter: PdhEnergyMeter,
     read_errors: u8,
     null_ticks: u32,
     watts: Option<f64>,
+    intel: (IntelMsrPowerState, IntelMsr),
+    amd_apu: AmdApuPowerState,
 }
 
 impl CpuPowerReader {
     pub fn new() -> Self {
         Self {
             state: CpuPowerInitState::default(),
-            counter: None,
+            meter: PdhEnergyMeter::default(),
             read_errors: 0,
             null_ticks: 0,
             watts: None,
+            intel: (IntelMsrPowerState::new(), IntelMsr::default()),
+            amd_apu: AmdApuPowerState::new(),
         }
     }
 
-    pub fn read(&mut self) -> Option<f64> {
-        if !self.state.init_started {
-            let mut probe = PdhEnergyMeter {
-                opened: &mut self.counter,
-            };
-            let _ = init_cpu_power(&mut self.state, false, None, &mut probe);
-        }
-        let milliwatts = self.sample();
-        let reading = select_cpu_power(CpuPowerCandidates {
-            energy_meter_mw: milliwatts,
+    /// `ResetCPUPowerCounter`，打开浮层时执行。与源码一样只清这两项，不重建已丢弃的计数器。
+    pub fn reset(&mut self) {
+        self.read_errors = 0;
+        self.state.power_counter_failed = false;
+    }
+
+    /// CPU 和内显的功耗（瓦），以及要写进 `cpu_power_counter` 的值。
+    pub fn read(&mut self, sources: PowerSources) -> (Option<f64>, Option<f64>, Vec<String>) {
+        let writes = init_cpu_power(
+            &mut self.state,
+            sources.amd_igpu,
+            sources.cached.as_deref(),
+            &mut self.meter,
+        );
+        let energy_meter_mw = self.sample();
+        let mut candidates = CpuPowerCandidates {
+            energy_meter_mw,
             intel_msr_w: None,
             amd_apu_w: None,
-        });
-        let (watts, ticks) =
-            retain_cpu_power(self.watts, reading.map(|r| r.watts), self.null_ticks);
+        };
+        let mut reading = select_cpu_power(candidates);
+        if reading.is_none() && sources.fallbacks {
+            let (state, port) = &mut self.intel;
+            candidates.intel_msr_w = state.read(sources.amd_cpu, port).map(f64::from);
+            candidates.amd_apu_w = self
+                .amd_apu
+                .read(sources.amd_cpu, || {
+                    Some(sources.amd.get().map_or(0, AmdGpu::apu_power))
+                })
+                .map(f64::from);
+            reading = select_cpu_power(candidates);
+        }
+        let mut cpu = reading.map(|reading| reading.watts);
+        let mut igpu = None;
+        if sources.amd_igpu && !sources.gpu_control {
+            let cpu_channel_w = self.meter.cpu.as_mut().and_then(EnergyChannel::sample);
+            let mut split = AmdPowerSplitCandidates {
+                initial_cpu_w: cpu,
+                apu_channel_w: self.meter.apu.as_mut().and_then(EnergyChannel::sample),
+                cpu_channel_w,
+                core_counter_w: None,
+                gfx_power_w: None,
+                core_power_w: None,
+                asic_power_w: None,
+            };
+            if cpu_channel_w.is_none() {
+                split.core_counter_w = self.cores_power();
+            }
+            let mut result = split_amd_power(split);
+            if result.igpu_w.is_none()
+                && sources.fallbacks
+                && let Some(gpu) = sources.amd.get()
+            {
+                let sensors = gpu.integrated();
+                split.gfx_power_w = sensors.graphics_power_w.map(f64::from);
+                split.core_power_w = sensors.cpu_power_w.map(f64::from);
+                split.asic_power_w = sensors.asic_power_w.map(f64::from);
+                result = split_amd_power(split);
+            }
+            (cpu, igpu) = (result.cpu_w, result.igpu_w);
+        }
+        let (watts, ticks) = retain_cpu_power(self.watts, cpu, self.null_ticks);
         self.watts = watts;
         self.null_ticks = ticks;
-        watts
+        (watts, igpu, writes)
+    }
+
+    fn cores_power(&mut self) -> Option<f64> {
+        let cores = &self.meter.cores;
+        let watts = cores_power(&mut self.state.core_counters, |name| {
+            cores.get(name)?.next_value()
+        });
+        if self.state.core_counters.is_none() {
+            self.meter.cores.clear();
+        }
+        watts.map(f64::from)
     }
 
     fn sample(&mut self) -> Option<f64> {
         if self.state.power_counter_failed {
             return None;
         }
-        let counter = self.counter.as_ref()?;
+        let counter = self.meter.counter.as_ref()?;
         if let Some(value) = counter.next_value() {
             return Some(f64::from(value));
         }
         for step in cpu_power_failure_plan(self.read_errors) {
             match step {
                 CpuPowerFailureStep::DisposeCounter => {
-                    self.counter = None;
+                    self.meter.counter = None;
                     self.state.power_counter = None;
                 }
                 CpuPowerFailureStep::RetryInitialization => {

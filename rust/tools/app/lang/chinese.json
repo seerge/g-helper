@@ -200,5 +200,14 @@
 "Controller": ["控制器", "手柄"],
 "On": ["開", "开"],
 "Maximum": ["上限", "上限"],
-"Minimum": ["下限", "下限"]
+"Minimum": ["下限", "下限"],
+"Already donated": ["已經捐過", "已经捐过"],
+"Battery, always": ["電池（一直顯示）", "电池（一直显示）"],
+"Not interested": ["不感興趣", "不感兴趣"],
+"Now {0}, {1}": ["目前 {0}，{1}", "当前 {0}，{1}"],
+"Sets {0}Hz to save battery, and back when plugged": ["使用電池時設定為 {0}Hz，並在插上電源時恢復", "使用电池时设置为{0}Hz，并在插上电源时恢复"],
+"Switch to FHD Mode": ["切換到 FHD 模式", "切换到 FHD 模式"],
+"Switch to UHD Mode": ["切換到 UHD 模式", "切换到 UHD 模式"],
+"Yes": ["是", "是"],
+"{0}Hz refresh rate to save battery": ["維持{0}Hz以節省電量", "调整刷新率为{0}Hz以节省电量"]
 }

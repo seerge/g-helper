@@ -1,13 +1,18 @@
 //! 定时读取的硬件和系统状态。全部只读，在读取线程上执行。
 #![allow(unsafe_op_in_unsafe_fn)]
 
+use crate::amd_gpu::{AmdSource, adapter_name};
+use crate::battery_rate::BatteryRate;
+use crate::control::Control;
 use crate::curve_edit::Curves;
 use crate::machine::Cpu;
 use crate::nvidia_reader::{NvidiaClocks, NvidiaReader, NvidiaReading};
 use crate::screen::ScreenState;
 use crate::status_format::{degrees, gpu_mode, percent, rpm};
 use crate::t;
-use crate::windows_sensors::{CpuClockReader, CpuPowerReader, read_design_capacity};
+use crate::windows_sensors::{
+    CpuClockReader, CpuPowerReader, CpuTemperatureReader, PowerSources, read_design_capacity,
+};
 use crate::windows_settings::{
     PlanSetting, PowerMode, read_plan_setting, read_power_mode, read_refresh_rates,
 };
@@ -20,6 +25,7 @@ use asus_model::ModelIdentity;
 use asus_planner::hardware_control::battery_device::{
     native_battery_state_from_call, native_battery_state_request,
 };
+use asus_planner::hardware_control::cpu_power::CPU_POWER_COUNTER_CONFIG_KEY;
 use asus_planner::hardware_control::cpu_sensors::{
     MEMORYSTATUSEX_BYTES, SystemTimes, cpu_usage_from_system_times, memory_status_request,
     ram_info_from_call,
@@ -28,13 +34,17 @@ use asus_planner::hardware_control::wmi::{
     BatteryHealthRead, battery_health_refresh_reads, battery_health_value,
 };
 use asus_planner::peripherals::classify_hid_product_ids;
+use asus_planner::silicon::amd::{DiscreteSensors, IntegratedSensors, should_load_adl};
 use asus_planner::silicon::nvidia::GpuState;
 use asus_planner::telemetry::{
-    BatteryChargeState, CpuUsageSampler, NativeBatteryState, RamUsage, battery_rate_watts,
+    BatteryChargeState, CpuUsageSampler, GpuTemperatureCandidates, NativeBatteryState, RamUsage,
+    battery_rate_watts, select_gpu_temperature,
 };
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::System::Power::CallNtPowerInformation;
@@ -47,6 +57,20 @@ use windows_sys::Win32::System::SystemInformation::{
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetSystemTimes};
 
+/// 当前显卡的读数，不分厂商：先看独显，AMD 内显机型再看内显。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct GpuReading {
+    pub usage_percent: Option<i32>,
+    pub clock_mhz: Option<i32>,
+    pub power_w: Option<f64>,
+    /// 已用和总量（MB）。
+    pub vram_mib: Option<(i64, i64)>,
+    /// 独显驱动给的温度。
+    pub temperature_c: Option<i32>,
+    /// AMD 内显的温度。
+    pub integrated_c: Option<i32>,
+}
+
 /// 每次快速刷新都读的传感器。
 #[derive(Clone, Debug, Default)]
 pub struct Sensors {
@@ -56,6 +80,7 @@ pub struct Sensors {
     pub cpu_temperature: Option<i32>,
     pub gpu_temperature: Option<i32>,
     pub nvidia: Option<NvidiaReading>,
+    pub gpu: GpuReading,
     pub cpu_fan: Option<i32>,
     pub gpu_fan: Option<i32>,
     pub mid_fan: Option<i32>,
@@ -82,6 +107,8 @@ pub struct Settings {
     pub screen: ScreenState,
     /// 核心偏移、显存偏移、上限；独显不在 Active 时为 None，避免唤醒它。
     pub clocks: Option<(i32, i32, i32)>,
+    /// `IsClockOffsetSupported` 为假。
+    pub no_offsets: bool,
     pub firmware_curves: [Option<Curves>; 3],
     /// CPU、GPU 和中间风扇在 30 至 100 °C 的最低百分比。
     pub fan_floors: [Option<[u8; 8]>; 3],
@@ -104,6 +131,8 @@ pub struct Peripherals {
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub model: ModelIdentity,
+    /// 独显的全名；没有独显时为空。
+    pub gpu_name: String,
     pub sensors: Sensors,
     pub settings: Settings,
     pub peripherals: Peripherals,
@@ -112,6 +141,7 @@ pub struct Snapshot {
 
 /// 只在读取线程上使用。
 pub struct Reader {
+    control: Arc<Control>,
     backend: Result<ReadOnlyBackend, String>,
     cpu_sampler: CpuUsageSampler,
     system: SystemSensors,
@@ -119,13 +149,18 @@ pub struct Reader {
 }
 
 impl Reader {
-    pub fn new(model: ModelIdentity) -> Self {
+    pub fn new(control: Arc<Control>) -> Self {
+        let model = control.model.clone();
+        let mut system = SystemSensors::new(&control);
+        let gpu_name = system.gpu_name();
         Self {
+            control,
             backend: asus_acpi::open_read_only().map_err(|error| error.to_string()),
             cpu_sampler: CpuUsageSampler::new(),
-            system: SystemSensors::new(),
+            system,
             snapshot: Snapshot {
                 model,
+                gpu_name,
                 sensors: Sensors::default(),
                 settings: Settings::default(),
                 peripherals: Peripherals::default(),
@@ -134,27 +169,48 @@ impl Reader {
         }
     }
 
-    /// 已经加载 NVIDIA 的程序库。
+    /// 已经加载显卡厂商的程序库。
     pub fn gpu_loaded(&self) -> bool {
+        self.system.nvidia.is_some() || self.system.amd.loaded()
+    }
+
+    pub fn nvidia_loaded(&self) -> bool {
         self.system.nvidia.is_some()
     }
 
-    pub fn load_gpu(&mut self) {
-        if !self.gpu_loaded() {
-            self.system.nvidia = NvidiaReader::open(false);
-        }
+    /// 已经加载的 AMD 独显的名称。
+    pub fn amd_name(&mut self) -> Option<String> {
+        (self.system.amd.discrete()).map(|gpu| gpu.name.clone())
     }
 
+    pub fn load_gpu(&mut self) {
+        self.system.open_gpu(false);
+    }
+
+    /// 切到节能期间不加载显卡的程序库。
+    pub fn hold_gpu(&mut self, held: bool) {
+        if held && !self.system.amd.held {
+            self.release_gpu();
+        }
+        self.system.amd.held = held;
+    }
+
+    /// `DisposeGpuControl`。
     pub fn release_gpu(&mut self) {
         self.system.nvidia = None;
+        self.system.amd.release();
     }
 
     /// `RecreateGpuControl`：显卡刚接通，重新找一次。
     pub fn reopen_gpu(&mut self) -> bool {
         // 先卸载再加载，与源码相同。
-        self.system.nvidia = None;
-        self.system.nvidia = NvidiaReader::open(true);
-        self.gpu_loaded()
+        self.release_gpu();
+        self.system.open_gpu(true);
+        let found = self.nvidia_loaded() || self.system.amd.discrete().is_some();
+        if found {
+            self.snapshot.gpu_name = self.system.gpu_name();
+        }
+        found
     }
 
     /// `HardwareControl.GetCPUUsage`：`GetSystemTimes` 失败时保留上一次读数。
@@ -177,14 +233,27 @@ impl Reader {
 
     /// `gpu_power`：有画面要显示独显的功耗和显存。
     pub fn read_sensors(&mut self, gpu_power: bool) {
-        let battery = native_battery_state();
+        let battery = self.system.battery_rate.apply(
+            native_battery_state(),
+            self.snapshot.model.is_ally(),
+            self.backend.as_ref().ok(),
+        );
+        let acpi = self.device(DeviceId::TEMP_CPU);
+        let cpu_temperature = self.system.cpu_temperature.read(acpi);
+        let gpu_temperature = self.device(DeviceId::TEMP_GPU);
+        let nvidia = (self.system.nvidia.as_mut())
+            .map(|nvidia| nvidia.read(gpu_power, cpu_temperature.unwrap_or(-1) as f32));
+        let mut gpu = self.system.gpu(nvidia, gpu_temperature, gpu_power);
+        let (cpu_power, igpu_power) = self.system.power(&self.control, gpu_power);
+        gpu.power_w = igpu_power.or(gpu.power_w);
         self.snapshot.sensors = Sensors {
             cpu_usage: self.snapshot.sensors.cpu_usage,
             cpu_clock: self.system.cpu_clock.read(),
-            cpu_power: self.system.cpu_power.read(),
-            cpu_temperature: self.device(DeviceId::TEMP_CPU),
-            gpu_temperature: self.device(DeviceId::TEMP_GPU),
-            nvidia: (self.system.nvidia.as_mut()).map(|nvidia| nvidia.read(gpu_power)),
+            cpu_power,
+            cpu_temperature,
+            gpu_temperature,
+            nvidia,
+            gpu,
             cpu_fan: self.fan(DeviceId::CPU_FAN),
             gpu_fan: self.fan(DeviceId::GPU_FAN),
             mid_fan: self.fan(DeviceId::MID_FAN),
@@ -206,12 +275,19 @@ impl Reader {
         let eco = gpu_eco_device(model.is_vivo_zen_pro());
         let active =
             (self.snapshot.sensors.nvidia).is_some_and(|reading| reading.state == GpuState::Active);
+        let mut no_offsets = self.snapshot.settings.no_offsets;
         let clocks = match &self.system.nvidia {
             // 没有加载时保留上一次的结果。
             None => self.snapshot.settings.clocks,
             Some(nvidia) if active => {
                 let clocks = nvidia.clocks();
-                let offsets = clocks.offsets().ok();
+                let mut offsets = clocks.offsets();
+                no_offsets =
+                    matches!(&offsets, Err(error) if error == crate::nvidia_reader::NO_OFFSETS);
+                if no_offsets {
+                    offsets = Ok((0, 0));
+                }
+                let offsets = offsets.ok();
                 offsets.and_then(|(core, memory)| Some((core, memory, clocks.limit().ok()?)))
             }
             Some(_) => None,
@@ -249,6 +325,7 @@ impl Reader {
             hibernate_after: read_plan_setting(PlanSetting::HibernateAfter).ok(),
             refresh: read_refresh_rates(),
             clocks,
+            no_offsets,
             firmware_curves,
             fan_floors: [FanDevice::Cpu, FanDevice::Gpu, FanDevice::Mid].map(|fan| {
                 let bytes = self.backend.as_ref().ok()?.read_fan_floor(fan).ok()?;
@@ -299,13 +376,15 @@ pub fn firmware_curve(backend: &ReadOnlyBackend, fan: FanDevice, mode: u32) -> O
 }
 
 impl Snapshot {
-    /// 独显温度优先取 NVIDIA 驱动，否则取 ACPI。
+    /// `GetGPUTemp`：先用独显驱动的温度，再用固件的，最后是 AMD 内显的。
     pub fn gpu_temperature(&self) -> Option<i32> {
-        self.sensors
-            .nvidia
-            .and_then(|reading| reading.temperature_c)
-            .or(self.sensors.gpu_temperature)
-            .filter(|value| *value > 0)
+        select_gpu_temperature(GpuTemperatureCandidates {
+            gpu_control_celsius: self.sensors.gpu.temperature_c.map(|value| value as f32),
+            acpi_celsius: self.sensors.gpu_temperature,
+            amd_igpu_celsius: self.sensors.gpu.integrated_c.map(|value| value as f32),
+        })
+        .map(|value| value as i32)
+        .filter(|value| *value > 0)
     }
 
     pub fn charge_percent(&self) -> Option<f64> {
@@ -350,7 +429,7 @@ impl Snapshot {
             (t!("CPU fan", "CPU 風扇", "CPU 风扇"), rpm(sensors.cpu_fan)),
             (
                 t!("GPU temperature", "GPU 溫度", "GPU 温度"),
-                gpu_temperature_label(sensors.nvidia, sensors.gpu_temperature),
+                gpu_temperature_label(self.gpu_temperature(), sensors),
             ),
             (t!("GPU fan", "GPU 風扇", "GPU 风扇"), rpm(sensors.gpu_fan)),
             (
@@ -360,6 +439,10 @@ impl Snapshot {
             (
                 t!("NVIDIA power", "NVIDIA 功耗", "NVIDIA 功耗"),
                 nvidia_power_label(sensors.nvidia),
+            ),
+            (
+                t!("GPU load", "GPU 負載", "GPU 负载"),
+                gpu_label(sensors.gpu),
             ),
             (
                 t!("Graphics mode", "顯示模式", "显卡模式"),
@@ -641,11 +724,39 @@ fn nvidia_activity_label(reading: Option<NvidiaReading>) -> String {
     parts.join(", ")
 }
 
-/// `HardwareControl.GetGPUTemp`：先用独显温度，没有时回退到 ACPI。
-fn gpu_temperature_label(reading: Option<NvidiaReading>, acpi: Option<i32>) -> String {
-    match reading.and_then(|reading| reading.temperature_c) {
-        Some(value) => format!("{} (NVIDIA)", degrees(Some(value))),
-        None => format!("{} (ACPI)", degrees(acpi)),
+/// 显卡温度和它的来源。
+fn gpu_temperature_label(shown: Option<i32>, sensors: &Sensors) -> String {
+    let source = if shown.is_none() {
+        return degrees(None);
+    } else if shown == sensors.gpu.temperature_c {
+        if sensors.nvidia.is_some() {
+            "NVIDIA"
+        } else {
+            "AMD"
+        }
+    } else if shown == sensors.gpu_temperature {
+        "ACPI"
+    } else {
+        "AMD"
+    };
+    format!("{} ({source})", degrees(shown))
+}
+
+/// 当前显卡的使用率、频率、功耗和显存；内显也算。
+fn gpu_label(gpu: GpuReading) -> String {
+    let parts: Vec<String> = [
+        gpu.usage_percent.map(|value| format!("{value}%")),
+        gpu.clock_mhz.map(|value| format!("{value} MHz")),
+        gpu.power_w.map(|value| format!("{value:.1} W")),
+        (gpu.vram_mib).map(|(used, total)| format!("VRAM {used}/{total} MiB")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if parts.is_empty() {
+        String::from("—")
+    } else {
+        parts.join(", ")
     }
 }
 
@@ -692,18 +803,127 @@ fn battery_health_label(value: f64) -> String {
 struct SystemSensors {
     cpu_clock: CpuClockReader,
     cpu_power: CpuPowerReader,
+    cpu_temperature: CpuTemperatureReader,
+    battery_rate: BatteryRate,
     nvidia: Option<NvidiaReader>,
+    amd: AmdSource,
+    /// `NoGpu`：不找独显。
+    no_gpu: bool,
+    amd_igpu: bool,
+    nvml_seconds: i32,
     design_capacity: Option<u32>,
 }
 
 impl SystemSensors {
-    fn new() -> Self {
-        Self {
+    fn new(control: &Control) -> Self {
+        let model = &control.model;
+        let (no_gpu, amd_igpu) = (control.no_gpu(), model.is_amd_igpu());
+        let mut system = Self {
             cpu_clock: CpuClockReader::new(),
             cpu_power: CpuPowerReader::new(),
-            nvidia: NvidiaReader::open(false),
+            cpu_temperature: CpuTemperatureReader::new(model.contains_model("PZ13")),
+            battery_rate: BatteryRate::default(),
+            nvidia: None,
+            amd: AmdSource::new(should_load_adl(no_gpu, amd_igpu)),
+            no_gpu,
+            amd_igpu,
+            nvml_seconds: control.option("nv_interval").unwrap_or(0),
             design_capacity: None,
+        };
+        system.open_gpu(false);
+        system
+    }
+
+    /// `RecreateGpuControl`：先找 NVIDIA，再找 AMD 独显。
+    fn open_gpu(&mut self, fresh: bool) {
+        if self.no_gpu || self.amd.held || self.nvidia.is_some() {
+            return;
         }
+        self.nvidia = NvidiaReader::open(fresh, self.nvml_seconds);
+        if self.nvidia.is_none() {
+            self.amd.get();
+            if self.amd.discrete().is_none() {
+                self.amd.release();
+            }
+        }
+    }
+
+    fn gpu_name(&mut self) -> String {
+        if self.nvidia.is_some() {
+            adapter_name(&["NVIDIA"])
+        } else {
+            (self.amd.discrete()).map_or_else(String::new, |gpu| gpu.name.clone())
+        }
+    }
+
+    /// `ReadSensorsOverlay` 里显卡的部分；`detail` 为假时不读功耗和显存。
+    fn gpu(
+        &mut self,
+        nvidia: Option<NvidiaReading>,
+        acpi: Option<i32>,
+        detail: bool,
+    ) -> GpuReading {
+        let mut gpu = GpuReading::default();
+        if let Some(reading) = nvidia {
+            gpu = GpuReading {
+                usage_percent: reading.usage_percent,
+                clock_mhz: reading.clock_mhz,
+                power_w: reading.power_w.map(f64::from),
+                vram_mib: reading.vram_mib,
+                temperature_c: reading.temperature_c,
+                integrated_c: None,
+            };
+        } else if let Some(amd) = self.amd.discrete() {
+            let DiscreteSensors {
+                temperature_c,
+                utilization_percent,
+                clock_mhz,
+                power_w,
+            } = amd.discrete();
+            gpu = GpuReading {
+                usage_percent: utilization_percent,
+                clock_mhz,
+                power_w: power_w.map(f64::from),
+                vram_mib: detail.then(|| amd.vram()).flatten(),
+                temperature_c,
+                integrated_c: None,
+            };
+        }
+        // 只有内显的 AMD 机型：独显没有给的读数由内显补上。
+        let cold = !matches!(gpu.temperature_c, Some(0..125)) && !matches!(acpi, Some(1..125));
+        if self.amd_igpu
+            && (cold || detail)
+            && let Some(amd) = self.amd.get()
+        {
+            let sensors: IntegratedSensors = amd.integrated();
+            gpu.integrated_c = sensors.temperature_c;
+            gpu.usage_percent = gpu.usage_percent.or(sensors.utilization_percent);
+            gpu.clock_mhz = gpu.clock_mhz.or(sensors.clock_mhz);
+            if detail && gpu.vram_mib.is_none() {
+                gpu.vram_mib = amd.vram();
+            }
+        }
+        gpu
+    }
+
+    /// CPU 和内显的功耗。`detail` 为假时只看 Windows 的计数器。
+    fn power(&mut self, control: &Control, detail: bool) -> (Option<f64>, Option<f64>) {
+        if control.reset_cpu_power.swap(false, Ordering::AcqRel) {
+            self.cpu_power.reset();
+        }
+        let gpu_control = self.nvidia.is_some() || self.amd.discrete().is_some();
+        let (cpu, igpu, writes) = self.cpu_power.read(PowerSources {
+            amd_cpu: control.cpu.amd,
+            amd_igpu: self.amd_igpu,
+            gpu_control,
+            cached: control.text(CPU_POWER_COUNTER_CONFIG_KEY),
+            fallbacks: detail,
+            amd: &mut self.amd,
+        });
+        for name in writes {
+            control.set_text(CPU_POWER_COUNTER_CONFIG_KEY, &name);
+        }
+        (cpu, igpu)
     }
 
     /// `HardwareControl.RefreshBatteryHealth`：满充容量来自 `SystemBatteryState`。

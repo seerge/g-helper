@@ -1,6 +1,6 @@
 //! `AsusHeadset` 的连接状态和 `AsusHeadsetSettings` 的窗口内容。
 
-use super::{Context, Device, Kind, Page, Port, Row, Tile};
+use super::{Context, Device, Kind, Page, Port, Row, Tile, hex, log};
 use crate::audio;
 use asus_planner::audio::AudioLevels;
 use asus_planner::headset::{
@@ -115,12 +115,27 @@ impl HeadsetDevice {
         let packet = self.headset.padded_packet(packet);
         let answer = self.transfer(&packet);
         if answer.is_err() {
-            self.gone = true;
+            self.log(&[], ": Failed to communicate");
+            // 超时或写入失败不一定是断开，系统里找不到了才移除。
+            self.gone = !self.port.present();
         }
         answer.ok().flatten()
     }
 
+    /// 假设备由 `Canned` 自己记。
+    fn log(&self, packet: &[u8], what: &str) {
+        if !self.port.test() {
+            let name = self.headset.display_name();
+            log(&format!("{name}{what}{}", hex(packet, 16)));
+        }
+    }
+
+    /// 超时和读写失败一样算 `Gone`。
     fn transfer(&mut self, packet: &[u8]) -> Result<Option<Vec<u8>>, super::Gone> {
+        if let HeadsetExchangeMode::DrainWriteRead { .. } = self.headset.exchange_mode() {
+            self.port.drain(packet.len());
+        }
+        self.log(packet, " OUT: ");
         match self.headset.exchange_mode() {
             HeadsetExchangeMode::WriteOnly => {
                 self.port.write(packet)?;
@@ -131,19 +146,23 @@ impl HeadsetDevice {
                 sleep(Duration::from_millis(u64::from(delay_ms)));
                 let mut seed = vec![0; packet.len()];
                 seed[0] = packet[0];
-                Ok(Some(self.port.get_feature(&seed)?))
+                let response = self.port.get_feature(&seed)?;
+                self.log(&response, " IN:  ");
+                Ok(Some(response))
             }
             HeadsetExchangeMode::DrainWriteRead { max_reads } => {
-                self.port.drain(packet.len());
                 self.port.write(packet)?;
-                for _ in 0..max_reads {
+                for turn in 1..=max_reads {
                     let mut response = vec![0; packet.len()];
                     if self.port.read(&mut response, packet[0])? == 0 {
-                        return Ok(None);
+                        return Err(super::Gone);
                     }
                     if response[1..3] == packet[1..3] || response[1..3] == [0xff, 0xaa] {
+                        self.log(&response, " IN:  ");
                         return Ok(self.headset.exchange_response(packet, &[&response]));
                     }
+                    let last = turn == max_reads;
+                    self.log(&response, if last { " IN:  " } else { " EVT: " });
                 }
                 Ok(None)
             }

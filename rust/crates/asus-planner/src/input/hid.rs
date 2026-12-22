@@ -17,6 +17,15 @@ pub const AURA_QUERY: [u8; 6] = [0x5d, 0x05, 0x20, 0x31, 0x00, 0x20];
 pub const LISTEN_OPEN_RETRIES: usize = 10;
 pub const LISTEN_OPEN_DELAY_MS: u32 = 1000;
 pub const LISTEN_ERROR_DELAY_MS: u32 = 300;
+/// 找不到键盘时，第 `failed` 次（从 0 起）失败后等多久再找。源码十次后放弃，
+/// 等下一次 `Init` 重启监听；应用的监听线程不重启，所以改为每五秒找一次。
+pub const fn listen_delay_ms(failed: usize) -> u32 {
+    if failed < LISTEN_OPEN_RETRIES {
+        LISTEN_OPEN_DELAY_MS
+    } else {
+        5000
+    }
+}
 pub const LISTEN_READ_TIMEOUT_MS: i32 = i32::MAX;
 
 #[derive(Clone, Copy, Debug)]
@@ -120,6 +129,13 @@ pub fn keyboard_event(data: &[u8], ally: bool) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listener_looks_every_second_ten_times_then_slows_down() {
+        assert_eq!(listen_delay_ms(0), 1000);
+        assert_eq!(listen_delay_ms(LISTEN_OPEN_RETRIES - 1), 1000);
+        assert_eq!(listen_delay_ms(LISTEN_OPEN_RETRIES), 5000);
+    }
 
     #[test]
     fn input_filters_header_release_and_reserved_event() {

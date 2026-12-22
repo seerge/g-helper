@@ -133,7 +133,7 @@ fn find(model: &str, store: &Store) -> Option<(Device, Box<dyn Port>)> {
     ) {
         Ok(device) => {
             journal::write(&format!("{name}: {}", device.feature_length()));
-            Some(Box::new(HidPort(device)) as Box<dyn Port>)
+            Some(Box::new(HidPort::new(device)) as Box<dyn Port>)
         }
         Err(error) => {
             journal::write(&format!("{name}: {error}"));

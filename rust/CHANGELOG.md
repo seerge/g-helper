@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.295.1 (2026-12-22)
+
+G-Helper is still at 0.295. This version fixes the differences found by comparing the port with its source again. They were not listed before. Tested on a GA401QM; what needs other hardware follows the source and is untested.
+
+Settings that were wrong or lost:
+
+- The CPU boost choice is saved with each performance mode. PCIe and standby network choices are saved too.
+- No charge limit is written until you set one, so a limit set in MyASUS stays.
+- M key bindings are written to the keyboard again after a restart or wake.
+- When there are no settings yet, they are taken over from G-Helper, including GPU mode, which was swapped on some models. A damaged settings file is restored from a backup.
+- If the firmware refuses a mode, the other settings of that mode are still applied.
+
+Added:
+
+- AMD discrete GPUs: readings, detection of programs in use, and Eco.
+- **Stop GPU Applications** on models without Eco.
+- Other sources for CPU temperature and power when the firmware reports none.
+- Frame rate in the overlay on Windows 10, and overlay colors, battery choice, background opacity and reset.
+- After you choose something that needs administrator rights, Windows asks for them and the program restarts, as in G-Helper.
+- Fan speeds in percent, Fahrenheit in charts and the tray, 28 preset colors, hints for the buttons, pictures in the on-screen messages, and dragging all curve points with Shift.
+- A settings file named `asus-laptop-control.json` next to the program is used if it exists.
+- The settings `backlight_type`, `clamshell_delay`, `fan_scale`, `keyboard_timeout_refresh`, `no_gpu`, `no_rgb`, `overlay_exclude`, `refresh_delay`, `ui_mode` and `usb_packet_logger` now work.
+
+[What is still different](docs/differences.md)
+
+### 中文
+
+G-Helper 仍是 0.295。这个版本修正重新逐项对照源码后找到的差异，这些差异之前没有列出。已在 GA401QM 上测试；需要其他硬件的部分照源码移植，未经实测。
+
+原来写错或没保存的设置：
+
+- CPU 睿频会随性能模式保存；PCIe 省电和待机联网的选择也会保存。
+- 没设过充电上限时不再写入，MyASUS 里设好的上限不会被改掉。
+- 重启或唤醒后，M 键设置会重新写进键盘。
+- 还没有设置时，会沿用 G-Helper 的设置；部分机型的显卡模式之前会读反，已修正。设置文件损坏时从备份恢复。
+- 固件拒绝某个模式时，该模式的其他设置仍会套用。
+
+新增：
+
+- AMD 独显：读数、检测正在使用的程序，以及 Eco。
+- 没有 Eco 的机型有“停止使用 GPU 的程序”按钮。
+- 固件没有回报 CPU 温度或功耗时，改用其他来源。
+- Windows 10 的浮层可以显示帧率；浮层可以调颜色、电池显示、背景透明度和重置。
+- 选择需要管理员权限的项目后，Windows 会询问，程序随后重新启动，与 G-Helper 相同。
+- 风扇可显示百分比，图表和托盘支持华氏度，28 个预设颜色，按钮提示，屏幕提示带图标，按住 Shift 可同时拖动曲线上的所有点。
+- 程序旁边有 `asus-laptop-control.json` 时，使用这个设置文件。
+- 配置文件里的 `backlight_type`、`clamshell_delay`、`fan_scale`、`keyboard_timeout_refresh`、`no_gpu`、`no_rgb`、`overlay_exclude`、`refresh_delay`、`ui_mode` 和 `usb_packet_logger` 现在有效。
+
+[还有哪些不同](docs/differences.md)（英文）
+
 ## 0.295 (2026-12-22)
 
 The version number now follows G-Helper: this version ports 0.295 and the two commits after it. A third number, as in 0.295.1, marks changes to the Rust port only. The version before this one was 0.3.0.

@@ -37,6 +37,9 @@ msgstr "全部读数"
 msgid "Ally Controller"
 msgstr "Ally 控制器"
 
+msgid "Already donated"
+msgstr "已经捐过"
+
 msgid "Always"
 msgstr "始终"
 
@@ -145,6 +148,9 @@ msgstr "电池"
 msgid "Battery Charge Limit"
 msgstr "电池充电限制"
 
+msgid "Battery Health"
+msgstr "电池健康"
+
 msgid "Battery Level"
 msgstr "电池电量"
 
@@ -153,6 +159,9 @@ msgstr "电池状态"
 
 msgid "Battery level indicator"
 msgstr "电量指示"
+
+msgid "Battery, always"
+msgstr "电池（一直显示）"
 
 msgid "Battery, when unplugged"
 msgstr "电池（未接电源时）"
@@ -385,8 +394,14 @@ msgstr "合盖时禁用"
 msgid "Disable screen overdrive"
 msgstr "禁用屏幕快速显示(OD)"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "接入电源且连接外部显示器时，合盖不进入睡眠"
+
 msgid "Disabled"
 msgstr "停用"
+
+msgid "Disables dGPU to save battery"
+msgstr "禁用独显以节省电池电量"
 
 msgid "Dock"
 msgstr "底座"
@@ -435,6 +450,9 @@ msgstr "保证频率下高效"
 
 msgid "Enabled"
 msgstr "启用"
+
+msgid "Enables dGPU for standard use"
+msgstr "启用独显以供日常使用"
 
 msgid "Energy Settings"
 msgstr "电源设置"
@@ -550,6 +568,9 @@ msgstr "高性能计划"
 msgid "Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."
 msgstr "在它上面按住 Ctrl + Shift + Alt：拖动移动，点击切换预设组合，滚轮调整大小。"
 
+msgid "Hold SHIFT to drag all points together"
+msgstr "按住 SHIFT 可同时拖动所有点"
+
 msgid "Hysteresis Down"
 msgstr "滞后（下降）"
 
@@ -664,6 +685,9 @@ msgstr "低电量提醒"
 msgid "Manual"
 msgstr "手动"
 
+msgid "Max refresh rate for lower latency"
+msgstr "更高的刷新率和更低的延迟"
+
 msgid "Maximum"
 msgstr "上限"
 
@@ -760,8 +784,11 @@ msgstr "无"
 msgid "Normal"
 msgstr "正常"
 
-msgid "Now {0} °C, {1} RPM"
-msgstr "当前 {0} °C，{1} RPM"
+msgid "Not interested"
+msgstr "不感兴趣"
+
+msgid "Now {0}, {1}"
+msgstr "当前 {0}，{1}"
 
 msgid "Off"
 msgstr "背光关闭"
@@ -856,6 +883,9 @@ msgstr "功耗图"
 msgid "Preset"
 msgstr "预设组合"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "防止 PCIe 设备进入低功耗空闲状态。\n如遇随机卡死或硬件无响应，建议启用。"
+
 msgid "Primary"
 msgstr "主要"
 
@@ -940,6 +970,9 @@ msgstr "ROG logo"
 msgid "Rotate 180°"
 msgstr "旋转180°"
 
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "开启独显直连获得最佳帧率"
+
 msgid "Run on Startup"
 msgstr "开机自启"
 
@@ -978,6 +1011,9 @@ msgstr "次要"
 
 msgid "Serial"
 msgstr "序列号"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "使用电池时设置为{0}Hz，并在插上电源时恢复"
 
 msgid "Settings"
 msgstr "设置"
@@ -1039,6 +1075,9 @@ msgstr "合上屏幕时不休眠"
 msgid "Stop"
 msgstr "停止"
 
+msgid "Stop GPU Applications"
+msgstr "停止使用 GPU 的程序"
+
 msgid "Stop NVIDIA services while the GPU is off"
 msgstr "显卡关闭时停止 NVIDIA 服务"
 
@@ -1051,11 +1090,26 @@ msgstr "充电到多少停止"
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "根据独显状态停止/启动 NVIDIA 服务"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "在独显被禁用时停止 NVIDIA 服务，\n并在独显启用时自动重新启动"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "防止 Windows Update 等后台任务\n使睡眠中的笔记本发热并消耗电池。"
+
 msgid "Straight"
 msgstr "水平"
 
 msgid "Strobe"
 msgstr "闪烁"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "使用电池时切换到集显模式，并在插上电源后重新启用标准模式"
+
+msgid "Switch to FHD Mode"
+msgstr "切换到 FHD 模式"
+
+msgid "Switch to UHD Mode"
+msgstr "切换到 UHD 模式"
 
 msgid "Sync with laptop"
 msgstr "与笔记本同步"
@@ -1072,11 +1126,14 @@ msgstr "温度目标"
 msgid "Temperatures"
 msgstr "温度"
 
+msgid "Test Layout"
+msgstr "测试布局"
+
 msgid "Text"
 msgstr "文本"
 
-msgid "The NVIDIA GPU is off."
-msgstr "NVIDIA 显卡已关闭。"
+msgid "Thank You"
+msgstr "谢谢"
 
 msgid "The frame rate needs this app to run as administrator."
 msgstr "以管理员身份运行本程序才能显示帧率。"
@@ -1231,6 +1288,9 @@ msgstr "XG Mobile 灯光"
 msgid "XGMobile toggle works only in Standard mode"
 msgstr "只有在标准模式才能切换 XG Mobile"
 
+msgid "Yes"
+msgstr "是"
+
 msgid "Zone Mode"
 msgstr "Zone 模式"
 
@@ -1257,6 +1317,9 @@ msgstr "开"
 
 msgid "{0} to {1}"
 msgstr "{0} 改为 {1}"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "调整刷新率为{0}Hz以节省电量"
 
 msgctxt "extras"
 msgid "Boost"

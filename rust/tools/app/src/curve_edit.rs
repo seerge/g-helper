@@ -2,7 +2,9 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use crate::t;
-use asus_planner::fan::adjust_curve_point;
+use asus_planner::fan::{
+    adjust_all_from_point, adjust_curve_point, default_curve, select_profile_curve,
+};
 
 /// 最高温度点的最低百分比。源码没有这条限制，是本应用为避免高温低转速加的。
 pub const MIN_TOP_PERCENT: u8 = 60;
@@ -21,6 +23,21 @@ pub fn move_point(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, c
     let delta_temp = temp - i32::from(curve[index]);
     let delta_percent = percent.clamp(0, 100) - i32::from(curve[index + 8]);
     adjust_curve_point(curve, index, delta_temp, delta_percent, clamp);
+    keep_limits(curve, index);
+}
+
+/// 按着 Shift 拖动：第 `index` 点左右移动，全部点一起上下移动。上下限和上面相同。
+pub fn move_all(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, clamp: bool) {
+    if index >= 8 {
+        return;
+    }
+    let slot = index as i32;
+    let temp = temp.clamp(i32::from(MIN_TEMP) + slot, i32::from(MAX_TEMP) - (7 - slot));
+    adjust_all_from_point(curve, index, temp, percent, clamp);
+    keep_limits(curve, index);
+}
+
+fn keep_limits(curve: &mut [u8; 16], index: usize) {
     for i in index + 1..8 {
         curve[i] = curve[i].max(curve[i - 1] + 1);
     }
@@ -39,6 +56,18 @@ pub struct Curves {
 }
 
 impl Curves {
+    /// `LoadProfile` 载入固件曲线的部分：没有的换成该模式的默认曲线，重复或倒退的温度拉开。
+    pub fn normalized(self, base: i32, clamp: bool) -> Self {
+        let fix = |curve: [u8; 16], gpu| {
+            select_profile_curve(&[], Some(&curve), default_curve(base, gpu), true, clamp)
+        };
+        Self {
+            main: [fix(self.main[0], false), fix(self.main[1], true)],
+            mid: self.mid.map(|curve| fix(curve, false)),
+            xgm: self.xgm,
+        }
+    }
+
     /// 0 CPU、1 GPU、2 中间、3 XG Mobile。
     pub fn get(&self, fan: usize) -> Option<&[u8; 16]> {
         self.main
@@ -112,6 +141,20 @@ mod tests {
     }
 
     #[test]
+    fn dragging_all_points_shifts_the_speeds_and_one_temperature() {
+        let mut curve = USER;
+        move_all(&mut curve, 3, 63, 25, false);
+        assert_eq!(
+            curve,
+            [30, 45, 55, 63, 75, 85, 92, 98, 5, 5, 5, 25, 43, 61, 79, 95]
+        );
+        move_all(&mut curve, 3, 63, 0, false);
+        assert_eq!(curve[8..], [0, 0, 0, 0, 18, 36, 54, 70]);
+        move_all(&mut curve, 7, 98, 0, false);
+        assert_eq!(curve[15], MIN_TOP_PERCENT);
+    }
+
+    #[test]
     fn every_drag_leaves_a_writable_curve() {
         for index in 0..8 {
             for temp in (-10..140).step_by(7) {
@@ -120,9 +163,33 @@ mod tests {
                         let mut curve = USER;
                         move_point(&mut curve, index, temp, percent, clamp);
                         assert_eq!(check(&curve), Ok(()), "{index} {temp} {percent} {curve:?}");
+                        let mut curve = USER;
+                        move_all(&mut curve, index, temp, percent, clamp);
+                        assert_eq!(check(&curve), Ok(()), "{index} {temp} {percent} {curve:?}");
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn firmware_curves_are_made_usable() {
+        let mut stock = USER;
+        stock[..4].copy_from_slice(&[58, 58, 50, 65]);
+        let curves = Curves {
+            main: [stock, [0; 16]],
+            mid: Some(USER),
+            xgm: None,
+        };
+        let fixed = curves.normalized(1, false);
+        assert_eq!(fixed.mid, Some(USER));
+        assert_eq!(fixed.main[1], default_curve(1, true));
+        assert!(fixed.main[0][..8].windows(2).all(|pair| pair[0] < pair[1]));
+        // 第一点太热时从 30 °C、0% 开始。
+        assert_eq!((fixed.main[0][0], fixed.main[0][8]), (30, 0));
+        let clamped = curves.normalized(1, true);
+        for (index, temp) in (0u8..).zip(&clamped.main[1][..8]) {
+            assert!((30 + index * 10..=40 + index * 10).contains(temp));
         }
     }
 

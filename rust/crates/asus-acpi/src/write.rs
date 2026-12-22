@@ -192,6 +192,8 @@ pub struct Firmware {
     /// 平台功耗和 CPU 功耗的范围（瓦，含两端）。
     pub total_range: (i32, i32),
     pub cpu_range: (i32, i32),
+    /// `DevsCPUFanCurve`：可以写风扇曲线。
+    pub fan_curve: bool,
     /// 有第三个（中间）风扇。
     pub mid_fan: bool,
     /// 按 `Extra` 的次序；None 表示固件没有这一项。
@@ -662,6 +664,8 @@ pub struct SavedSettings {
     /// 中间风扇的曲线，只随 `curves` 一起写。
     pub mid_curve: Option<[u8; 16]>,
     pub extras: Extras,
+    /// `fan_scale`：写入前把曲线的百分比乘以它再除以 100；没有设过是 100。
+    pub fan_scale: i32,
 }
 
 /// 按 `Extra` 的次序；None 表示没有设过，不写。
@@ -771,14 +775,17 @@ fn saved_requests(saved: &SavedSettings, firmware: &Firmware) -> Result<SavedReq
         return Err(WriteError::UnsupportedRequestedValue(saved.mode));
     }
     let (curves, ranges) = match &saved.curves {
-        Some(curves) => (curve_requests(curves)?, range_requests(curves)?),
+        Some(curves) => (
+            curve_requests(curves, saved.fan_scale)?,
+            range_requests(curves)?,
+        ),
         None => (Vec::new(), Vec::new()),
     };
     let mut optional = Vec::new();
     if saved.curves.is_some() {
         if let Some(curve) = saved.mid_curve.filter(|_| firmware.mid_fan) {
             optional.push(
-                crate::fan_curve_request(crate::FanDevice::Mid, &curve, 100)
+                crate::fan_curve_request_signed(crate::FanDevice::Mid, &curve, saved.fan_scale)
                     .map_err(|_| WriteError::RequestMismatch)?,
             );
         }
@@ -869,12 +876,13 @@ fn execute_each<T: AcpiWriteIo>(
     refused
 }
 
-fn curve_requests(curves: &FanCurvePair) -> Result<Vec<AcpiWriteRequest>, WriteError> {
+fn curve_requests(curves: &FanCurvePair, scale: i32) -> Result<Vec<AcpiWriteRequest>, WriteError> {
     [crate::FanDevice::Cpu, crate::FanDevice::Gpu]
         .into_iter()
         .zip(curves)
         .map(|(fan, curve)| {
-            crate::fan_curve_request(fan, curve, 100).map_err(|_| WriteError::RequestMismatch)
+            crate::fan_curve_request_signed(fan, curve, scale)
+                .map_err(|_| WriteError::RequestMismatch)
         })
         .collect()
 }
@@ -1042,6 +1050,15 @@ where
     /// `SetGPUMode` 的 MUX 写入，重启后才生效，所以读回旧值不算失败。
     /// 固件没有接受、读数也没有变时，什么都没有发生，不需要恢复。
     pub fn set_gpu_mux(&self, requested: i32) -> Result<WriteOutcome, WriteError> {
+        self.write_gpu_mux(requested, false)
+    }
+
+    /// 恢复组合键：读到的已经是混合输出时也照写一次 1，与源码相同。
+    pub fn recover_gpu_mux(&self) -> Result<WriteOutcome, WriteError> {
+        self.write_gpu_mux(1, true)
+    }
+
+    fn write_gpu_mux(&self, requested: i32, repeat: bool) -> Result<WriteOutcome, WriteError> {
         if self.faulted.load(Ordering::Acquire) {
             return Err(WriteError::Faulted);
         }
@@ -1074,7 +1091,7 @@ where
             changed,
             rolled_back: false,
         };
-        if previous == requested {
+        if previous == requested && !repeat {
             return Ok(outcome(previous, false));
         }
         let result = io
@@ -1087,7 +1104,9 @@ where
         let readback = read_value(&mut *io, endpoint);
         match (result, readback) {
             (Ok(()), readback) => Ok(outcome(readback.unwrap_or(previous), true)),
-            (Err(WriteError::Rejected(_)), Ok(value)) if value == requested => {
+            (Err(WriteError::Rejected(_)), Ok(value))
+                if value == requested && previous != requested =>
+            {
                 Ok(outcome(value, true))
             }
             (Err(error), Ok(value)) if value == previous => Err(error),
@@ -1309,7 +1328,7 @@ where
             ));
         }
         let restore = match custom {
-            Some(curves) => curve_requests(curves)?,
+            Some(curves) => curve_requests(curves, 100)?,
             None => Vec::new(),
         };
 
@@ -1426,8 +1445,8 @@ where
         if self.authority.endpoint != WriteEndpoint::FanCurves {
             return Err(WriteError::EndpointNotAllowed);
         }
-        let requests = curve_requests(requested)?;
-        let rollbacks = curve_requests(known)?;
+        let requests = curve_requests(requested, 100)?;
+        let rollbacks = curve_requests(known, 100)?;
 
         let mut io = self.lock_io()?;
         let temp = read_value(&mut *io, DeviceId::TEMP_CPU)?;
@@ -1823,8 +1842,9 @@ where
         result
     }
 
-    /// `FanSensorControl.StartCalibration`：极速模式加全速曲线，等两个风扇连续
+    /// `FanSensorControl.StartCalibration`：极速模式加全速曲线，等全部风扇连续
     /// `FAN_MAXIMUM_STABLE` 次没有更快，返回最高读数（单位 100 RPM）。
+    /// 每个风扇各自判断，没有这个风扇或读数不合理的是 0；全都不合理才算失败。
     /// 无论测量是否成功都写回 `restore` 的模式、曲线和功耗上限；写不回去就锁定。
     pub fn measure_fan_maximum(
         &self,
@@ -1841,16 +1861,25 @@ where
             return Err(WriteError::EndpointNotAllowed);
         }
         let firmware = &self.authority.firmware;
+        let scale = restore.fan_scale;
         let restore = saved_requests(restore, firmware)?;
         let turbo = mode_requests(1, firmware);
-        let full = curve_requests(&[FULL_SPEED; 2])?;
-        let mid = crate::fan_curve_request(crate::FanDevice::Mid, &FULL_SPEED, 100)
+        let full = curve_requests(&[FULL_SPEED; 2], scale)?;
+        let mid = crate::fan_curve_request_signed(crate::FanDevice::Mid, &FULL_SPEED, scale)
             .map_err(|_| WriteError::RequestMismatch)?;
         let fans = [DeviceId::CPU_FAN, DeviceId::GPU_FAN, DeviceId::MID_FAN];
         let count = if firmware.mid_fan { 3 } else { 2 };
 
         let mut io = self.lock_io()?;
-        let started = execute_any(&mut *io, &turbo).and_then(|()| execute_all(&mut *io, &full));
+        let started = execute_any(&mut *io, &turbo).and_then(|()| {
+            // 只有一个风扇的机型会拒绝另一条曲线。
+            let results: Vec<_> = full
+                .iter()
+                .map(|request| execute_all(&mut *io, std::slice::from_ref(request)))
+                .collect();
+            let accepted = results.iter().any(Result::is_ok);
+            results.into_iter().find(|_| !accepted).unwrap_or(Ok(()))
+        });
         let measured = started.and_then(|()| {
             if firmware.mid_fan {
                 // 与源码一样不看中间风扇的结果。
@@ -1861,12 +1890,11 @@ where
                 wait();
                 same += 1;
                 for (top, device) in top.iter_mut().zip(fans).take(count) {
-                    let bytes = io
+                    let fan = io
                         .read_dsts(device)
-                        .map_err(|error| WriteError::Io(error.to_string()))?;
-                    let fan = crate::dsts_fan_value(&bytes)
-                        .map_err(|error| WriteError::Io(error.to_string()))?;
-                    if fan > *top {
+                        .ok()
+                        .and_then(|bytes| crate::dsts_fan_value(&bytes).ok());
+                    if let Some(fan) = fan.filter(|fan| *fan > *top) {
                         *top = fan;
                         same = 0;
                     }
@@ -1876,12 +1904,13 @@ where
                 }
             }
             // 源码的有效范围：30 至 104（不含两端）。
-            if same < FAN_MAXIMUM_STABLE || top[..2].iter().any(|fan| !(31..104).contains(fan)) {
+            let valid = top.map(|fan| if (31..104).contains(&fan) { fan } else { 0 });
+            if same < FAN_MAXIMUM_STABLE || valid == [0; 3] {
                 return Err(WriteError::IndirectReadbackUnobservable(format!(
                     "fan maxima {top:?} did not settle"
                 )));
             }
-            Ok(top)
+            Ok(valid)
         });
         if let Err(error) = self.apply_mode_and_custom(&mut *io, &restore) {
             self.faulted.store(true, Ordering::Release);
@@ -2086,6 +2115,7 @@ mod performance_mode_indirect_tests {
         fast_power: false,
         total_range: (5, 150),
         cpu_range: (5, 100),
+        fan_curve: true,
         mid_fan: false,
         extras: [None; Extra::COUNT],
         cross_load: (false, false),
@@ -2098,6 +2128,7 @@ mod performance_mode_indirect_tests {
         power_limit: None,
         mid_curve: None,
         extras: Extras([None; Extra::COUNT]),
+        fan_scale: 100,
     };
 
     /// 每次 sleep 推进一个（风扇, 温度）样本，用完后停在最后一个。
@@ -2286,6 +2317,20 @@ mod performance_mode_indirect_tests {
             assert_eq!(c.io.lock().unwrap().writes, expected);
         }
         assert_eq!(run(saved, vec![]), (Ok(()), vec![2, first, first, 25, 20]));
+        let scaled = saved_requests(
+            &SavedSettings {
+                fan_scale: 50,
+                ..saved
+            },
+            &GA401QM,
+        )
+        .unwrap();
+        // 前 4 个字节是设备，再 4 个是长度，后面是温度和百分比。
+        assert!(
+            scaled.curves[0]
+                .args
+                .ends_with(&[0, 0, 0, 10, 19, 28, 37, 45])
+        );
         let bare = SavedSettings {
             curves: None,
             power_limit: None,
@@ -2711,9 +2756,12 @@ mod performance_mode_indirect_tests {
             Err(WriteError::IndirectReadbackUnobservable(_))
         ));
         assert_eq!(writes, vec![1, point, point, 0, 25, 20]);
-        let (result, writes) = measure(&[70], vec![1, 0]);
+        let (result, writes) = measure(&[70], vec![1, 0, 0]);
         assert_eq!(result, Err(WriteError::Rejected(0)));
-        assert_eq!(writes, vec![1, point, 0, 25, 20]);
+        assert_eq!(writes, vec![1, point, point, 0, 25, 20]);
+        // 只有一个风扇：另一条曲线被拒绝，读数一直是 0。
+        let (result, _) = measure(&[70], vec![1, 1, 0]);
+        assert_eq!(result, Ok([70, 70, 0]));
         // 写不回去：锁定。
         let (result, _) = measure(&[70], vec![1, 1, 1, 0]);
         assert!(matches!(result, Err(WriteError::RollbackFailed(_))));
@@ -3272,6 +3320,25 @@ mod tests {
         assert_eq!(c.io.lock().unwrap().writes, [(DeviceId::GPU_MUX_ROG, 0)]);
         assert_eq!(c.set_gpu_mux(1).map(|outcome| outcome.changed), Ok(false));
         assert_eq!(c.set_gpu_eco(1), Err(WriteError::EndpointNotAllowed));
+    }
+
+    #[test]
+    fn mux_recovery_writes_again_and_reports_a_refusal() {
+        let io = FakeIo {
+            value: 1,
+            forward_status: 1,
+            force_readback: Some(1),
+            ..Default::default()
+        };
+        let c = mux(false, 1, io);
+        assert!(c.recover_gpu_mux().unwrap().changed);
+        assert_eq!(c.io.lock().unwrap().writes, [(DeviceId::GPU_MUX_ROG, 1)]);
+        let refused = FakeIo {
+            value: 1,
+            ..Default::default()
+        };
+        let c = mux(false, 1, refused);
+        assert_eq!(c.recover_gpu_mux(), Err(WriteError::Rejected(0)));
     }
 
     #[test]

@@ -27,7 +27,10 @@ for key, text in english.items():
 source = "\n".join(path.read_text() for path in sorted((here.parent / "ui").glob("*.slint")))
 # 带语境的文字写成 @tr("语境" => "原文")，在 chinese.json 中的键是 "语境|原文"。
 string = r'"((?:[^"\\]|\\.)*)"'
-wanted = sorted(set(re.findall(rf"@tr\((?:{string} => )?{string}", source)))
+# 与 resx 一样用真正的换行和引号比对。
+plain = lambda text: re.sub(r"\\(.)", lambda found: {"n": "\n"}.get(found[1], found[1]), text)
+found = re.findall(rf"@tr\((?:{string} => )?{string}", source)
+wanted = sorted({(plain(context), plain(text)) for context, text in found})
 own = json.loads((here / "chinese.json").read_text())
 
 for path in sorted(strings.glob("Strings.*.resx")):

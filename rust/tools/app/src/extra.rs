@@ -1,14 +1,11 @@
 //! `Extra` 窗口里按机型出现的设置：状态灯、数字键盘、开合提示音、环境光、CPU 核心数和
 //! 核显显存（`Extra.cs`、`NumberPad.cs`、`Keystone.cs`、`IntelVram.cs`）。
 
-use crate::control::{
-    Action, Control, Proposal, accepted_proof, administrator_needed, differs, immediate,
-    not_reported,
-};
+use crate::control::{Action, Control, Proposal, accepted_proof, differs, immediate, not_reported};
 use crate::registry::{self, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use crate::screen::Choice;
 use crate::snapshot::wide;
-use crate::{ambient, t};
+use crate::{ambient, elevate, t};
 use asus_acpi::{DeviceId, dsts_apu_memory, dsts_cores, dsts_vram_memory, dsts_vram_options};
 use asus_acpi::{ReadOnlyAcpi, open_read_only};
 use asus_planner::extra::{
@@ -354,7 +351,8 @@ impl Control {
                 let label = |index: usize| menu.labels.get(index).cloned();
                 let after = label(index as usize).ok_or_else(not_reported)?;
                 if self.acpi_vram().1.is_empty() && intel_vram().is_some() && !self.administrator {
-                    return Err(administrator_needed());
+                    elevate::ask(elevate::PLAIN);
+                    return Err(String::new());
                 }
                 Ok(immediate(
                     t!("Memory for the integrated GPU", "內顯記憶體", "核显显存"),

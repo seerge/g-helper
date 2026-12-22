@@ -544,11 +544,11 @@ pub fn split_amd_power(candidates: AmdPowerSplitCandidates) -> AmdPowerSplit {
     }
     if let Some(value) = candidates.core_power_w.filter(|value| *value > 0.0) {
         cpu_w = Some(value);
-    } else if let Some(asic) = candidates.asic_power_w {
-        let gfx = candidates.gfx_power_w.unwrap_or(0.0);
-        if asic > gfx {
-            cpu_w = Some(asic - gfx);
-        }
+    } else if let (Some(asic), Some(gfx)) = (candidates.asic_power_w, candidates.gfx_power_w)
+        && asic > gfx
+    {
+        // A null operand makes the source comparison false.
+        cpu_w = Some(asic - gfx);
     }
 
     AmdPowerSplit { cpu_w, igpu_w }

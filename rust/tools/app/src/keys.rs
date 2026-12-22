@@ -4,8 +4,10 @@
 
 use crate::registry;
 use asus_model::ModelIdentity;
-use asus_planner::input::hid::{INPUT_ID, keyboard_event};
+use asus_planner::input::hid::{INPUT_ID, LISTEN_ERROR_DELAY_MS, keyboard_event, listen_delay_ms};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
@@ -26,7 +28,6 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SC_MONITORPOWER, WM_SYSCOMMAND};
 
 const READ_TIMEOUT_MS: u32 = 60_000;
-const RETRY: Duration = Duration::from_secs(5);
 
 /// 可以改绑的按键和默认动作。`cc`、`paddle` 只有 ROG Ally 有，`m5` 只有 Strix 有，
 /// `fne` 是 TUF 的 Fn + 数字键盘。
@@ -180,8 +181,10 @@ pub fn listen(
     notify: impl Fn(u8) + Send + 'static,
 ) {
     std::thread::spawn(move || {
+        let mut failed = 0;
         loop {
             if let Some(device) = crate::keyboard_light::open_keys(&model, READ_TIMEOUT_MS) {
+                failed = 0;
                 opened();
                 let mut buffer = [0; 64];
                 while let Ok(length) = device.read_report(&mut buffer, INPUT_ID) {
@@ -189,8 +192,11 @@ pub fn listen(
                         notify(event);
                     }
                 }
+                std::thread::sleep(Duration::from_millis(LISTEN_ERROR_DELAY_MS.into()));
+                continue;
             }
-            std::thread::sleep(RETRY);
+            std::thread::sleep(Duration::from_millis(listen_delay_ms(failed).into()));
+            failed += 1;
         }
     });
 }
@@ -284,6 +290,20 @@ pub fn microphone_muted() -> Result<bool, String> {
     }
 }
 
+/// `Audio.IsMuted`。
+pub fn speaker_muted() -> Result<bool, String> {
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let result = endpoint(eRender, eMultimedia)
+            .and_then(|volume| volume.GetMute())
+            .map(|muted| muted.as_bool());
+        if com.is_ok() {
+            CoUninitialize();
+        }
+        result.map_err(|error| error.to_string())
+    }
+}
+
 unsafe fn endpoint(flow: EDataFlow, role: ERole) -> windows::core::Result<IAudioEndpointVolume> {
     unsafe {
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
@@ -311,29 +331,40 @@ impl IAudioEndpointVolumeCallback_Impl for MuteWatcher_Impl {
     }
 }
 
-/// `Audio.SubscribeMute`：先报告一次喇叭是否静音，之后每次改变再报告。不返回。
+/// `Audio.SubscribeMute`：先报告一次喇叭是否静音，之后每次改变再报告。
+/// 再次调用时改为订阅现在的默认喇叭，先前的订阅随之结束。
 pub fn watch_mute(changed: impl Fn(bool) + Send + Sync + 'static) {
-    let subscribed = unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        endpoint(eRender, eMultimedia).and_then(|volume| {
-            let muted = volume.GetMute()?.as_bool();
-            changed(muted);
-            let watcher: IAudioEndpointVolumeCallback = MuteWatcher {
-                last: AtomicBool::new(muted),
-                changed: Box::new(changed),
+    static CURRENT: Mutex<Option<Sender<()>>> = Mutex::new(None);
+    let (sender, replaced) = channel();
+    *CURRENT.lock().unwrap_or_else(PoisonError::into_inner) = Some(sender);
+    std::thread::spawn(move || {
+        let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let subscribed = unsafe {
+            endpoint(eRender, eMultimedia).and_then(|volume| {
+                let muted = volume.GetMute()?.as_bool();
+                changed(muted);
+                let watcher: IAudioEndpointVolumeCallback = MuteWatcher {
+                    last: AtomicBool::new(muted),
+                    changed: Box::new(changed),
+                }
+                .into();
+                volume.RegisterControlChangeNotify(&watcher)?;
+                Ok((volume, watcher))
+            })
+        };
+        match subscribed {
+            // 两个对象都要留着，通知才会继续来。
+            Ok((volume, watcher)) => {
+                let _ = replaced.recv();
+                let _ = unsafe { volume.UnregisterControlChangeNotify(&watcher) };
             }
-            .into();
-            volume.RegisterControlChangeNotify(&watcher)?;
-            Ok((volume, watcher))
-        })
-    };
-    match subscribed {
-        // 两个对象都要留着，通知才会继续来。
-        Ok(_kept) => loop {
-            std::thread::park();
-        },
-        Err(error) => crate::journal::write(&format!("mute light: {error}")),
-    }
+            Err(error) => crate::journal::write(&format!("mute light: {error}")),
+        }
+        // 每次唤醒都会换一个线程，用完要还给 COM。
+        if com.is_ok() {
+            unsafe { CoUninitialize() };
+        }
+    });
 }
 
 #[cfg(test)]

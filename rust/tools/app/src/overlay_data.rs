@@ -11,6 +11,21 @@ pub const LIGHT: i32 = 1;
 const FULL: i32 = 2;
 const COMPLETE: i32 = 3;
 
+/// `BatteryState`：-1 用电池时才显示、0 不显示、1 一直显示。`saved` 是 G-Helper 的键
+/// `overlay_show_battery_{mode}`，`shown` 是旧版设置里的开关。
+pub fn battery_state(saved: Option<i32>, shown: bool) -> i32 {
+    saved.unwrap_or(if shown { -1 } else { 0 })
+}
+
+/// 勾选框每点一次的次序：不显示、一直、用电池时。
+pub fn next_battery_state(state: i32) -> i32 {
+    match state {
+        0 => 1,
+        1 => -1,
+        _ => 0,
+    }
+}
+
 /// `BlockShown` 和 `BatteryState` 的默认值。
 pub fn block_default(block: &str, mode: i32) -> bool {
     match block {
@@ -50,28 +65,70 @@ pub fn short_gpu_name(full: &str) -> String {
 
 /// `ShortCpuName`。
 pub fn short_cpu_name(name: &str) -> String {
-    let words: Vec<&str> = name.split_whitespace().collect();
-    if let Some(intel) = words.iter().find(|word| {
-        word.len() > 3
-            && word.starts_with('i')
-            && word.as_bytes()[1].is_ascii_digit()
-            && word.as_bytes()[2] == b'-'
-    }) {
-        return (*intel).to_owned();
-    }
-    let digits = |word: &str| word.bytes().filter(u8::is_ascii_digit).count();
-    for family in ["Ultra", "Ryzen"] {
-        if let Some(at) = words.iter().position(|word| *word == family) {
-            let model = words[at + 1..].iter().find(|word| digits(word) >= 3);
-            return model.map_or_else(|| family.to_owned(), |model| format!("{family} {model}"));
+    let characters: Vec<char> = name.chars().collect();
+    let word = |character: &char| character.is_alphanumeric() || *character == '_';
+    let run = |from: usize, accepts: &dyn Fn(&char) -> bool| {
+        (characters[from..].iter())
+            .take_while(|character| accepts(character))
+            .count()
+    };
+    let text =
+        |from: usize, length: usize| -> String { characters[from..from + length].iter().collect() };
+    // `i[3579]-\w+`
+    for at in 0..characters.len().saturating_sub(3) {
+        if characters[at] == 'i'
+            && matches!(characters[at + 1], '3' | '5' | '7' | '9')
+            && characters[at + 2] == '-'
+        {
+            let length = run(at + 3, &word);
+            if length > 0 {
+                return text(at, 3 + length);
+            }
         }
+    }
+    let words: Vec<&str> = name.split_whitespace().collect();
+    // `Ultra\s+\d+\s+(\w*\d\w*)`
+    for part in words.windows(3) {
+        let number = part[1].bytes().all(|byte| byte.is_ascii_digit());
+        let model: String = part[2].chars().take_while(|part| word(part)).collect();
+        if part[0].ends_with("Ultra")
+            && number
+            && model.contains(|part: char| part.is_ascii_digit())
+        {
+            return format!("Ultra {model}");
+        }
+    }
+    if name.to_lowercase().contains("ryzen") {
+        // `(?:[A-Z]{2,}\s+)?\d{3,}\w*`
+        let digits = |from: usize| run(from, &char::is_ascii_digit) >= 3;
+        for at in 0..characters.len() {
+            let letters = run(at, &char::is_ascii_uppercase);
+            let spaces = run(at + letters, &|character| character.is_whitespace());
+            let number = at + letters + spaces;
+            if letters >= 2 && spaces > 0 && digits(number) {
+                return format!("Ryzen {}", text(at, number - at + run(number, &word)));
+            }
+            if digits(at) {
+                return format!("Ryzen {}", text(at, run(at, &word)));
+            }
+        }
+        return String::from("Ryzen");
     }
     words.first().copied().unwrap_or_default().to_owned()
 }
 
-/// 两块叠加面积的 SVG 路径（CPU、GPU）。横坐标 0 至 120，纵坐标 0 至 `rows`；
+/// 功耗图的 SVG 路径。
+#[derive(Debug, Default, PartialEq)]
+pub struct Chart {
+    pub cpu_area: String,
+    pub gpu_area: String,
+    pub cpu_line: String,
+    pub gpu_line: String,
+}
+
+/// 两块叠加面积和它们的上沿。横坐标 0 至 120，纵坐标 0 至 `rows`；
 /// 峰值至少按 10 W 计算，与 `DrawStackedChart` 相同。
-pub fn chart(history: &[(f32, f32)], rows: f32) -> (String, String) {
+pub fn chart(history: &[(f32, f32)], rows: f32) -> Chart {
     use std::fmt::Write;
     if history.len() < 2 {
         return Default::default();
@@ -82,7 +139,7 @@ pub fn chart(history: &[(f32, f32)], rows: f32) -> (String, String) {
     let start = 60usize.saturating_sub(history.len());
     let across = |index: usize| (start + index) as f32 * 120. / 59.;
     let height = |watts: f32| rows - watts / peak * rows;
-    let area = |top: &dyn Fn(&(f32, f32)) -> f32, bottom: &dyn Fn(&(f32, f32)) -> f32| {
+    let line = |top: &dyn Fn(&(f32, f32)) -> f32| {
         let mut path = String::new();
         for (index, point) in history.iter().enumerate() {
             let command = if index == 0 { 'M' } else { 'L' };
@@ -93,16 +150,22 @@ pub fn chart(history: &[(f32, f32)], rows: f32) -> (String, String) {
                 height(top(point))
             );
         }
+        path
+    };
+    let area = |top: &dyn Fn(&(f32, f32)) -> f32, bottom: &dyn Fn(&(f32, f32)) -> f32| {
+        let mut path = line(top);
         for (index, point) in history.iter().enumerate().rev() {
             let _ = write!(path, "L {:.1} {:.1} ", across(index), height(bottom(point)));
         }
         path.push('Z');
         path
     };
-    (
-        area(&|point| point.0, &|_| 0.),
-        area(&|point| point.0 + point.1, &|point| point.0),
-    )
+    Chart {
+        cpu_area: area(&|point| point.0, &|_| 0.),
+        gpu_area: area(&|point| point.0 + point.1, &|point| point.0),
+        cpu_line: line(&|point| point.0),
+        gpu_line: line(&|point| point.0 + point.1),
+    }
 }
 
 /// `SampleFps`：最近一秒内的平均帧率；超过四秒没有新帧就是 0。
@@ -241,6 +304,15 @@ mod tests {
             short_cpu_name("Intel(R) Core(TM) Ultra 9 185H"),
             "Ultra 185H"
         );
+        for (full, short) in [
+            ("AMD RYZEN AI MAX+ 395 w/ Radeon 8060S", "Ryzen 395"),
+            ("AMD Ryzen AI 9 HX 370 w/ Radeon 890M", "Ryzen HX 370"),
+            ("AMD Ryzen Z1 Extreme", "Ryzen"),
+            ("Intel(R) Core(TM) 7 240H", "Intel(R)"),
+            ("", ""),
+        ] {
+            assert_eq!(short_cpu_name(full), short);
+        }
     }
 
     #[test]
@@ -262,8 +334,22 @@ mod tests {
     }
 
     #[test]
+    fn battery_states_cycle_and_keep_the_old_switch() {
+        assert_eq!([0, 1, -1].map(next_battery_state), [1, -1, 0]);
+        assert_eq!(battery_state(None, true), -1);
+        assert_eq!(battery_state(None, false), 0);
+        assert_eq!(battery_state(Some(1), false), 1);
+    }
+
+    #[test]
     fn chart_stacks_gpu_on_cpu() {
-        let (cpu, gpu) = chart(&[(10., 10.), (5., 0.)], 100.);
+        let Chart {
+            cpu_area: cpu,
+            gpu_area: gpu,
+            cpu_line,
+            ..
+        } = chart(&[(10., 10.), (5., 0.)], 100.);
+        assert_eq!(cpu_line, "M 118.0 50.0 L 120.0 75.0 ");
         assert_eq!(
             cpu,
             "M 118.0 50.0 L 120.0 75.0 L 120.0 100.0 L 118.0 100.0 Z"

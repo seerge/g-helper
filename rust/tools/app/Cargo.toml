@@ -10,12 +10,12 @@ build = "build.rs"
 asus-acpi = { path = "../../crates/asus-acpi" }
 asus-model = { path = "../../crates/asus-model" }
 asus-planner = { path = "../../crates/asus-planner" }
+config-compat = { path = "../../crates/config-compat" }
 serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 asus-hid = { path = "../../crates/asus-hid" }
-config-compat = { path = "../../crates/config-compat" }
 raw-window-handle = "0.6"
 slint = { version = "1.19.1", default-features = false, features = [
     "std",

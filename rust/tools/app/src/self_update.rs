@@ -2,16 +2,12 @@
 //! 有新版本时先问，选“否”之后不再为同一版本询问。
 //! 源码下载 zip 再由 PowerShell 覆盖；这里只有一个文件，正在运行的程序可以改名，所以直接替换。
 
-use crate::snapshot::wide;
 use crate::updates::download;
 use asus_planner::updates::{Release, newer_release};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 use std::time::Duration;
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
-use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// 显示的版本号，与移植的 G-Helper 版本相同（0.295）；只改 Rust 版时才有第三位。
 pub const VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
@@ -51,7 +47,7 @@ pub fn check() -> Result<Option<Release>, String> {
 
 /// 由前一份程序启动，要等它退出。
 pub fn follows_another(argument: Option<&str>) -> bool {
-    matches!(argument, Some(FORCED | UPDATED))
+    matches!(argument, Some(FORCED | UPDATED)) || argument.is_some_and(crate::elevate::relaunched)
 }
 
 pub fn install(release: &Release, administrator: bool) -> Result<Outcome, String> {
@@ -60,7 +56,10 @@ pub fn install(release: &Release, administrator: bool) -> Result<Outcome, String
     // 先确认能写入，再下载。
     if let Err(error) = std::fs::File::create(&new) {
         if error.kind() == ErrorKind::PermissionDenied && !administrator {
-            return Ok(elevate(&program));
+            return Ok(match crate::elevate::start(FORCED) {
+                Ok(()) => Outcome::Elevated,
+                Err(_) => Outcome::Declined,
+            });
         }
         return Err(format!("{}: {error}", new.display()));
     }
@@ -87,29 +86,6 @@ fn replace(program: &Path, new: &Path) -> std::io::Result<()> {
     std::fs::rename(new, program).inspect_err(|_| {
         let _ = std::fs::rename(&old, program);
     })
-}
-
-fn elevate(program: &Path) -> Outcome {
-    let (verb, file, argument) = (
-        wide("runas"),
-        wide(&program.to_string_lossy()),
-        wide(FORCED),
-    );
-    let result = unsafe {
-        ShellExecuteW(
-            null_mut(),
-            verb.as_ptr(),
-            file.as_ptr(),
-            argument.as_ptr(),
-            null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    if result as isize > 32 {
-        Outcome::Elevated
-    } else {
-        Outcome::Declined
-    }
 }
 
 /// 退出前最后一步：启动换好的新版本。

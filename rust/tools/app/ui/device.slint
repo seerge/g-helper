@@ -2,7 +2,7 @@
 // `AsusKeyboardSettings`、`AsusHeadsetSettings`）。经典和新版只是控件外观不同。
 import { ScrollView } from "std-widgets.slint";
 import { App, Field, Gear, KeyCap, Words } from "state.slint";
-import { Classic, RButton, Combo, Check, Slider } from "classic-kit.slint";
+import { Classic, RButton, Combo, Check, Slider, Tip } from "classic-kit.slint";
 import { Tone, Act, Range, Switch, ModeBox } from "modern.slint";
 import { ColorPicker } from "color.slint";
 
@@ -273,6 +273,7 @@ component Cap inherits Rectangle {
     }
     if root.key.bound: Rectangle { x: parent.width * 0.25; y: parent.height - 7px; width: 50%; height: 2px; background: root.paint.red * 0.299 + root.paint.green * 0.587 + root.paint.blue * 0.114 > 140 ? black : white; }
     touch := TouchArea { clicked => { Gear.change("key", root.index); } }
+    if root.key.tip != "": Tooltip { Tip { text: root.key.tip; } }
 }
 
 export component DeviceWindow inherits Window {
@@ -296,11 +297,11 @@ export component DeviceWindow inherits Window {
     property <length> unit: 42px;
     property <length> main: max(450px, Gear.has-keys ? root.columns * root.unit + 28px : 0px);
     width: root.main + (Gear.side.length > 0 ? 290px : 0px);
-    height: min(Gear.limit, max(left.preferred-height, body.preferred-height));
+    height: min(Gear.limit, max(left.preferred-height, body.preferred-height, root.picker-open ? picker.needed : 0px));
     changed height => { App.resized(); }
     keys := FocusScope {
         key-pressed(event) => {
-            if (event.text == Key.Escape) { if (root.picker-open) { root.picker-open = false; } else { App.open-gadget(0); } return accept; }
+            if (event.text == Key.Escape) { if (root.picker-open) { picker.cancel(); } else { App.open-gadget(0); } return accept; }
             reject
         }
     }
@@ -315,6 +316,11 @@ export component DeviceWindow inherits Window {
             visible: Gear.side.length > 0;
             padding: 14px;
             padding-right: 0px;
+            // `pictureMouseLayout`
+            if Gear.side.length > 0: Rectangle {
+                height: 160px;
+                Image { height: 148px; width: 76px; source: @image-url("icons/mouse-layout.png"); colorize: Skin.ink; }
+            }
             for row in Gear.side: Line { field: row; name-width: 104px; pick(row) => { root.picking = row; root.picker-open = true; } }
         }
         body := VerticalLayout {
@@ -364,16 +370,14 @@ export component DeviceWindow inherits Window {
             for row in Gear.below: Line { field: row; pick(row) => { root.picking = row; root.picker-open = true; } }
         }
     }
-    ColorPicker {
+    picker := ColorPicker {
         x: 0; y: 0; width: 100%; height: 100%;
         open: root.picker-open;
         paint: root.picking.value;
-        hex: root.picking.text;
         back: Skin.ground;
         fore: Skin.ink;
         line: Skin.line;
         picked(value) => { Gear.change(root.picking.id, value); }
-        typed(text) => { Gear.typed(root.picking.id, text); }
-        closed => { root.picker-open = false; }
+        closed => { root.picker-open = false; keys.focus(); }
     }
 }

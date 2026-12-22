@@ -43,6 +43,8 @@ pub enum Hotkey {
     ToggleRefresh,
     GpuEco(i32),
     KeyboardLevel(i32),
+    /// 软件 FN-Lock 的 F2、F3。
+    FnKeyboardLevel(i32),
     MicMute,
     ToggleOverlay,
     /// 改绑过的 M1、M2（音量键）。
@@ -311,8 +313,8 @@ fn pressed(modifiers: u32, key: u16, keys: FnKeys) -> Option<Hotkey> {
         (NONE, VK_F8) => return Some(Hotkey::Brightness(true)),
         (NONE, key) => match key - VK_F1 + 1 {
             1 => press(&[VK_VOLUME_MUTE]),
-            2 => return Some(Hotkey::KeyboardLevel(-1)),
-            3 => return Some(Hotkey::KeyboardLevel(1)),
+            2 => return Some(Hotkey::FnKeyboardLevel(-1)),
+            3 => return Some(Hotkey::FnKeyboardLevel(1)),
             4 => return Some(Hotkey::Slot("fnf4")),
             5 => return Some(Hotkey::Slot("fnf5")),
             6 => press(&[VK_SNAPSHOT]),
@@ -326,14 +328,27 @@ fn pressed(modifiers: u32, key: u16, keys: FnKeys) -> Option<Hotkey> {
     None
 }
 
+/// Windows 的触控板快捷键；与源码一样每个键之间隔 50 毫秒，按住 50 毫秒。
 pub fn toggle_touchpad() {
-    press(&[VK_LWIN, VK_CONTROL, VK_F24]);
+    const KEYS: [u16; 3] = [VK_LWIN, VK_CONTROL, VK_F24];
+    for key in KEYS {
+        send(&[input(key, false)]);
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    send(&KEYS.map(|key| input(key, true)));
+}
+
+/// 上次睡眠键的时间。
+static LAST_SLEEP: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// 由固件处理睡眠键的机型只记下时间，免得唤醒后收到的重复事件又让它睡。
+pub fn record_sleep() {
+    *LAST_SLEEP.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
 }
 
 /// 一秒内的第二次按键不算，免得唤醒后马上又睡。
 pub fn sleep() {
-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut last = LAST_SLEEP.lock().unwrap_or_else(PoisonError::into_inner);
     if last.is_some_and(|last| last.elapsed() < Duration::from_secs(1)) {
         return;
     }
@@ -343,31 +358,36 @@ pub fn sleep() {
 
 /// 依次按下、反向松开。
 pub fn press(keys: &[u16]) {
-    let input = |key: u16, up: bool| {
-        let extended = if matches!(
-            key,
-            VK_SNAPSHOT | VK_LWIN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT
-        ) {
-            KEYEVENTF_EXTENDEDKEY
-        } else {
-            0
-        };
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: key,
-                    dwFlags: extended | if up { KEYEVENTF_KEYUP } else { 0 },
-                    ..KEYBDINPUT::default()
-                },
-            },
-        }
-    };
     let events: Vec<INPUT> = keys
         .iter()
         .map(|key| input(*key, false))
         .chain(keys.iter().rev().map(|key| input(*key, true)))
         .collect();
+    send(&events);
+}
+
+fn input(key: u16, up: bool) -> INPUT {
+    let extended = if matches!(
+        key,
+        VK_SNAPSHOT | VK_LWIN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT
+    ) {
+        KEYEVENTF_EXTENDEDKEY
+    } else {
+        0
+    };
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                dwFlags: extended | if up { KEYEVENTF_KEYUP } else { 0 },
+                ..KEYBDINPUT::default()
+            },
+        },
+    }
+}
+
+fn send(events: &[INPUT]) {
     unsafe {
         SendInput(
             events.len() as u32,

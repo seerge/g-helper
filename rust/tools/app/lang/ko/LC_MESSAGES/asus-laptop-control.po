@@ -88,6 +88,9 @@ msgstr "배터리"
 msgid "Battery Charge Limit"
 msgstr "배터리 충전 제한"
 
+msgid "Battery Health"
+msgstr "배터리 수명"
+
 msgid "Battery State"
 msgstr "배터리 상태"
 
@@ -208,6 +211,12 @@ msgstr "덮개를 닫을 시 비활성화"
 msgid "Disable screen overdrive"
 msgstr "화면 OD 끄기"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "전원 연결 및 외부 모니터 연결 시 화면을 닫아도 절전 모드로 전환하지 않음"
+
+msgid "Disables dGPU to save battery"
+msgstr "배터리 절약을 위해 dGPU 비활성화"
+
 msgid "Dock"
 msgstr "독"
 
@@ -225,6 +234,9 @@ msgstr "드라이버와 소프트웨어"
 
 msgid "Dynamic Boost"
 msgstr "다이나믹 부스트"
+
+msgid "Enables dGPU for standard use"
+msgstr "표준 모드에서 dGPU 켜기"
 
 msgid "Energy Settings"
 msgstr "에너지 설정"
@@ -273,6 +285,9 @@ msgstr "GPU 설정"
 
 msgid "High"
 msgstr "높게"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "SHIFT를 누른 채 드래그하면 모든 점을 함께 이동합니다"
 
 msgid "Hysteresis Down"
 msgstr "히스테리시스 하강"
@@ -357,6 +372,9 @@ msgstr "배터리 부족 경고 알림"
 
 msgid "Low battery alert"
 msgstr "배터리 부족 알림"
+
+msgid "Max refresh rate for lower latency"
+msgstr "최대 주사율 설정"
 
 msgid "Medium"
 msgstr "중간"
@@ -454,6 +472,9 @@ msgstr "전원"
 msgid "Power Limits"
 msgstr "전력 제한"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe 장치가 저전력 유휴 상태로 진입하는 것을 방지합니다.\n무작위 멈춤이나 응답하지 않는 하드웨어가 발생하는 경우 권장됩니다."
+
 msgid "Profile"
 msgstr "프로필"
 
@@ -489,6 +510,9 @@ msgstr "Rog 로고"
 
 msgid "Rotate 180°"
 msgstr "180° 회전"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "노트북 화면을 dGPU와 연결, FPS 최대화"
 
 msgid "Run on Startup"
 msgstr "시스템 시작 시 실행"
@@ -541,14 +565,26 @@ msgstr "정적"
 msgid "Stop"
 msgstr "중지"
 
+msgid "Stop GPU Applications"
+msgstr "GPU를 사용하는 앱 중지"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Eco 모드로 전환 시 GPU를 사용하는 모든 앱 중지"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "dGPU 상태에 따라 NVIDIA 서비스 중지/시작"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "외장 GPU가 비활성화될 때 NVIDIA 서비스를 중지하고\nGPU가 활성화될 때 자동으로 다시 시작합니다"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update 같은 백그라운드 작업이 잠자기 중인\n노트북을 뜨겁게 만들고 배터리를 소모하는 것을 방지합니다."
+
 msgid "Strobe"
 msgstr "섬광"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "배터리 사용 중에만 Eco 모드로 전환"
 
 msgid "Sync with laptop"
 msgstr "노트북과 동기화"
@@ -561,6 +597,12 @@ msgstr "시스템 기본값"
 
 msgid "Temperature Target"
 msgstr "목표 온도"
+
+msgid "Test Layout"
+msgstr "테스트 레이아웃"
+
+msgid "Thank You"
+msgstr "감사합니다"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "절전 모드에서 최대 절전 모드 전환 시간 (배터리)"

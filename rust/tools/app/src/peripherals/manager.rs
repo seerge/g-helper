@@ -141,6 +141,8 @@ impl Devices {
 struct Slot {
     id: u32,
     product_id: u16,
+    /// 设备的名称。接收器后面换了一把键盘时，编号和路径都不变。
+    name: String,
     /// 判断是否还连着时，接口路径要包含的文字。
     path: String,
     /// 设置里指定的假设备。
@@ -638,7 +640,13 @@ impl Manager {
     fn add_keyboard(&mut self, keyboard: Keyboard, paths: Vec<&str>) {
         let name = keyboard.display_name();
         let product_id = keyboard.product_id();
-        if paths.iter().any(|path| self.has(product_id, path)) {
+        // `Equals` 连类型一起比。
+        let known = |slot: &Slot| {
+            slot.product_id == product_id
+                && slot.name == name
+                && paths.iter().any(|path| slot.path.contains(path))
+        };
+        if self.slots.iter().any(known) {
             return;
         }
         let open = |path: &str| HidPort::open(path, INPUT_TIMEOUT_MS, name);
@@ -659,9 +667,10 @@ impl Manager {
             [only] => Some(*only),
             many => many.iter().find(answers).or(many.first()).copied(),
         };
-        let Some((path, port)) = chosen.and_then(|path| Some((path, open(path)?))) else {
+        let Some((path, mut port)) = chosen.and_then(|path| Some((path, open(path)?))) else {
             return;
         };
+        port.wired = Some((product_id, path.to_owned()));
         let device = KeyboardDevice::new(keyboard, Box::new(port), &self.context);
         self.connect(product_id, path.to_owned(), false, Box::new(device));
     }
@@ -685,7 +694,16 @@ impl Manager {
                 capabilities.packet_size,
             );
             match provider {
-                Ok(provider) => (String::new(), HidPort(provider)),
+                Ok(provider) => {
+                    let wired = Some((product_id, String::new()));
+                    (
+                        String::new(),
+                        HidPort {
+                            device: provider,
+                            wired,
+                        },
+                    )
+                }
                 Err(error) => return journal::write(&format!("{name}: {error}")),
             }
         } else {
@@ -698,7 +716,9 @@ impl Manager {
             );
             let path = index.map(|index| found[index].path.clone());
             let Some((path, port)) = path.and_then(|path| {
-                let port = HidPort::open(&path, HEADSET_TIMEOUT_MS, name)?;
+                let mut port = HidPort::open(&path, HEADSET_TIMEOUT_MS, name)?;
+                // 耳机只认编号。
+                port.wired = Some((product_id, String::new()));
                 Some((path, port))
             }) else {
                 return;
@@ -769,6 +789,7 @@ impl Manager {
             Slot {
                 id,
                 product_id,
+                name: tile.name,
                 path,
                 canned,
                 ready: tile.ready,
@@ -821,12 +842,23 @@ fn listen(product_id: u16, command_path: &str) -> Vec<(WindowsHidProvider, usize
         .collect()
 }
 
-pub struct HidPort(pub WindowsHidProvider);
+pub struct HidPort {
+    device: WindowsHidProvider,
+    /// 判断是否还连着用的产品编号，和接口路径要包含的文字。
+    wired: Option<(u16, String)>,
+}
 
 impl HidPort {
+    pub fn new(device: WindowsHidProvider) -> Self {
+        Self {
+            device,
+            wired: None,
+        }
+    }
+
     fn open(path: &str, timeout_ms: u32, name: &str) -> Option<Self> {
         match WindowsHidProvider::open_path(path, timeout_ms) {
-            Ok(device) => Some(Self(device)),
+            Ok(device) => Some(Self::new(device)),
             Err(error) => {
                 journal::write(&format!("{name}: {error}"));
                 None
@@ -837,23 +869,34 @@ impl HidPort {
 
 impl Port for HidPort {
     fn write(&mut self, packet: &[u8]) -> Result<(), Gone> {
-        self.0.write(packet).map(drop).map_err(|_| Gone)
+        self.device.write(packet).map(drop).map_err(|_| Gone)
     }
 
     fn read(&mut self, buffer: &mut [u8], report_id: u8) -> Result<usize, Gone> {
-        self.0.read_report(buffer, report_id).map_err(|_| Gone)
+        self.device.read_report(buffer, report_id).map_err(|_| Gone)
     }
 
     fn drain(&mut self, size: usize) {
-        let _ = self.0.drain(size);
+        let _ = self.device.drain(size);
     }
 
     fn set_feature(&mut self, packet: &[u8]) -> Result<(), Gone> {
-        self.0.set(packet).map_err(|_| Gone)
+        self.device.set(packet).map_err(|_| Gone)
     }
 
     fn get_feature(&mut self, seed: &[u8]) -> Result<Vec<u8>, Gone> {
-        self.0.get(seed).map_err(|_| Gone)
+        self.device.get(seed).map_err(|_| Gone)
+    }
+
+    fn present(&self) -> bool {
+        let Some((product_id, path)) = &self.wired else {
+            return false;
+        };
+        interfaces(ASUS_VENDOR_ID).is_ok_and(|found| {
+            found
+                .iter()
+                .any(|item| item.product_id == *product_id && item.path.contains(path))
+        })
     }
 }
 

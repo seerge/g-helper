@@ -46,12 +46,18 @@ pub fn name(mode: i32) -> String {
 
 /// `GetGameVisualPath`、`GetVivobookPath`：ASUS 色彩配置所在目录。
 pub fn color_folder(model: &ModelIdentity) -> PathBuf {
-    let data = std::env::var_os("ProgramData").map(PathBuf::from);
-    data.unwrap_or_default().join(if model.is_vivo_zen_pro() {
+    program_data(if model.is_vivo_zen_pro() {
         r"ASUS\ASUS System Control Interface\ASUSOptimization\Splendid"
     } else {
-        r"ASUS\GameVisual"
+        GAME_VISUAL
     })
+}
+
+const GAME_VISUAL: &str = r"ASUS\GameVisual";
+
+fn program_data(folder: &str) -> PathBuf {
+    let data = std::env::var_os("ProgramData").map(PathBuf::from);
+    data.unwrap_or_default().join(folder)
 }
 
 /// `GetGamutModes`：可选的色域；没有色彩配置时为空。
@@ -66,14 +72,14 @@ pub fn gamuts(model: &ModelIdentity) -> Vec<(i32, &'static str)> {
     gamut_modes(model, &names.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
-/// `DownloadAndExtractZip`。
-pub fn install_profiles(url: &str, model: &ModelIdentity) -> Result<(), String> {
+/// `DownloadAndExtractZip`：任何机型都解压到 `GetGameVisualPath`。
+pub fn install_profiles(url: &str) -> Result<(), String> {
     let (server, path) = url
         .strip_prefix("https://")
         .and_then(|rest| rest.split_once('/'))
         .ok_or_else(|| url.to_owned())?;
     let archive = crate::updates::download(server, &format!("/{path}"))?;
-    let folder = color_folder(model);
+    let folder = program_data(GAME_VISUAL);
     let failed = |error: std::io::Error| error.to_string();
     std::fs::create_dir_all(&folder).map_err(failed)?;
     let zip = folder.join("temp.zip");
@@ -121,6 +127,7 @@ fn run_program(
 ) -> Result<SplendidResult, String> {
     let output = Command::new(path)
         .raw_arg(call.argument_text())
+        .current_dir(path.parent().unwrap_or(path))
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|error| format!("AsusSplendid.exe: {error}"))?;
@@ -201,6 +208,24 @@ impl Control {
 
     /// `SetVisual`。HDR 开着或内屏关着时不执行，除非用户点开过。
     pub fn set_visual(&self, mode: i32, temperature: i32, init: bool) -> Result<(), String> {
+        match self.visual_setting(mode, temperature, init) {
+            VisualSetting::Apply { call, .. } => self.splendid_setting(SettingKind::Visual, call),
+            _ => Ok(()),
+        }
+    }
+
+    /// E-Reading 缺少色彩配置，而且现在就能写入（没有 HDR，内屏开着）。
+    pub fn visual_needs_admin(&self, mode: i32, temperature: i32) -> bool {
+        matches!(
+            self.visual_setting(mode, temperature, false),
+            VisualSetting::Apply {
+                ereading_needs_admin: true,
+                ..
+            }
+        )
+    }
+
+    fn visual_setting(&self, mode: i32, temperature: i32, init: bool) -> VisualSetting {
         let options = VisualOptions {
             mode,
             white_balance: temperature,
@@ -214,10 +239,7 @@ impl Control {
             administrator: self.administrator,
             ereading_profile_exists: available(&self.model, mode),
         };
-        match set_visual(options, observed, &self.model) {
-            VisualSetting::Apply { call, .. } => self.splendid_setting(SettingKind::Visual, call),
-            _ => Ok(()),
-        }
+        set_visual(options, observed, &self.model)
     }
 
     /// `SetGamut`；`init` 时只恢复设过的色域。

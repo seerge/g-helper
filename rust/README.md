@@ -58,8 +58,9 @@ and what has been tested. Changes in each version are in the [changelog](CHANGEL
 
 Download `GHelper_Rust.exe` from the
 [releases](https://github.com/medking82/g-helper/releases) and run it. There is nothing to
-install. Keep it in any folder; its settings are in `%APPDATA%\asus-laptop-control`. It is not
-signed, so Windows may warn you the first time.
+install. Keep it in any folder; its settings are in `%APPDATA%\asus-laptop-control`, or in a file
+named `asus-laptop-control.json` next to the program if you put one there. On the first start it
+takes over your G-Helper settings. It is not signed, so Windows may warn you the first time.
 
 When a new version is out, the program asks whether to download it, and then replaces its own file
 and restarts. To turn the check off, quit the program and set
@@ -69,7 +70,8 @@ and restarts. To turn the check off, quit the program and set
 
 - Quit G-Helper first. The port does not write anything while `GHelper.exe` is running.
 - You need the ASUS System Control Interface driver. Without it the port only reads.
-- GPU clocks and the frame rate in the overlay need administrator rights.
+- GPU clocks and the frame rate in the overlay need administrator rights. As in G-Helper, the
+  program restarts itself with them after you change such a setting, if you agree.
 - The port reads an existing G-Helper configuration for values you have not set yet.
 
 ## Build

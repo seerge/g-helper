@@ -27,6 +27,20 @@ pub fn bus() -> MutexGuard<'static, ()> {
     BUS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// `Logger.WriteLine`；只有 Windows 上有日志文件。
+fn log(line: &str) {
+    #[cfg(windows)]
+    crate::journal::write(line);
+    #[cfg(not(windows))]
+    let _ = line;
+}
+
+/// `BitConverter.ToString(packet, 0, length)`。
+fn hex(packet: &[u8], length: usize) -> String {
+    let bytes = packet.iter().take(length).map(|byte| format!("{byte:02X}"));
+    bytes.collect::<Vec<_>>().join("-")
+}
+
 /// 设备已经断开，或者 Windows 拒绝读写。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gone;
@@ -43,6 +57,14 @@ pub trait Port {
     }
     fn get_feature(&mut self, _seed: &[u8]) -> Result<Vec<u8>, Gone> {
         Err(Gone)
+    }
+    /// `IsDeviceConnected`：读写失败后，看系统里还有没有这个设备。
+    fn present(&self) -> bool {
+        true
+    }
+    /// 设置里指定的假设备（`TestMode`）。
+    fn test(&self) -> bool {
+        false
     }
     /// 依次发出 SCSI 命令，全部成功才返回 true。只有硬盘盒用。
     fn scsi(&mut self, _packets: &[Vec<u8>]) -> bool {
@@ -179,6 +201,8 @@ pub struct Key {
     pub rgb: i32,
     /// 改绑过。
     pub bound: bool,
+    /// 指针停在上面时显示的文字；空表示没有。
+    pub tip: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -3,6 +3,7 @@
 use super::*;
 use crate::extra::{Options, restart_note};
 use crate::screen::{Choice, miniled_name};
+use asus_acpi::DeviceId;
 use asus_planner::display::color_profile::{profile_archive, profile_url};
 
 /// 列表里“没有这项功能”以外的行：开关在前，下拉框在后。
@@ -98,7 +99,11 @@ impl Core {
             "cores" => Choice::Cores(first, second),
             "gamut" => Choice::Gamut(self.gamuts.get(first as usize)?.0),
             "miniled" => Choice::Miniled(self.screen_state()?.next_miniled()?),
-            "hdr-control" => Choice::HdrControl(i32::from(self.screen_state()?.hdr_control <= 0)),
+            // `ToogleHDRControl`：现读一次；与源码一样读到 1 就再写 1，否则写 0。
+            "hdr-control" => {
+                let read = self.control.read_scalar(DeviceId::SCREEN_HDR_CONTROL);
+                Choice::HdrControl(i32::from(read == Some(1)))
+            }
             "fhd" => Choice::Fhd(i32::from(self.screen_state()?.fhd == 0)),
             _ => return None,
         })
@@ -195,7 +200,7 @@ impl Core {
         let step = self.control.option("brightness_step").unwrap_or(10);
         let level = hotkeys::adjust_brightness(if up { step } else { -step });
         if let (Some(level), true) = (level, step != 10) {
-            self.toast(format!("{level}%"));
+            self.toast_icon(format!("{level}%"), brightness_icon(up));
         }
     }
 
@@ -215,18 +220,19 @@ impl Core {
     pub(super) fn step_dimming(&mut self, delta: i32) {
         let step = self.control.option("brightness_step").unwrap_or(10);
         if let Some(level) = self.set_dimming(None, delta.signum() * step) {
-            self.toast(format!("{level}%"));
+            self.toast_icon(format!("{level}%"), brightness_icon(delta >= 0));
         }
     }
 
     /// `SetScreenpad`。
     pub(super) fn step_screenpad(&mut self, delta: i32) {
         let (percent, delay) = self.control.step_screenpad(delta);
-        self.toast(if percent < 0 {
+        let text = if percent < 0 {
             t!("Screen Pad off", "Screen Pad 關閉", "Screen Pad 关闭")
         } else {
             format!("Screen Pad {percent}%")
-        });
+        };
+        self.toast_icon(text, brightness_icon(delta > 0));
         let write = move |core: &mut Self| {
             core.background("ScreenPad", move |control| control.write_screenpad(percent));
         };
@@ -245,11 +251,12 @@ impl Core {
 
     pub(super) fn toggle_screenpad(&mut self) {
         let (on, percent) = self.control.flip_screenpad();
-        self.toast(if on {
+        let text = if on {
             t!("Screen Pad on", "Screen Pad 開啟", "Screen Pad 开启")
         } else {
             t!("Screen Pad off", "Screen Pad 關閉", "Screen Pad 关闭")
-        });
+        };
+        self.toast_icon(text, brightness_icon(on));
         self.background("ScreenPad", move |control| control.write_screenpad(percent));
     }
 
@@ -258,33 +265,36 @@ impl Core {
         self.control.set_option("arrow_lock", i32::from(on));
         self.hotkeys
             .set_arrow_lock(on && self.control.model.is_duo());
-        self.toast(if on {
+        let text = if on {
             t!("Arrow-Lock on", "方向鍵鎖定開啟", "方向键锁定开启")
         } else {
             t!("Arrow-Lock off", "方向鍵鎖定關閉", "方向键锁定关闭")
-        });
+        };
+        self.toast_icon(text, ToastIcon::FnLock);
         self.push();
     }
 
     pub(super) fn toggle_touchscreen(&mut self) {
-        if !self.control.administrator {
-            return self.toast(t!(
-                "The touchscreen switch needs administrator",
-                "切換觸控螢幕需要系統管理員權限",
-                "切换触控屏需要管理员权限"
-            ));
-        }
         self.background("touchscreen", |control| {
+            // 与源码一样，查询和切换之前各要一次管理员权限；用户没有同意也继续。
+            // 同意后这一份就要退出，不再往下做，免得切到一半。
+            if elevate::run_as_admin(elevate::PLAIN) {
+                return Ok(());
+            }
             let Some(on) = control.next_touchscreen() else {
                 return Ok(());
             };
             post(move |core| {
-                core.toast(if on {
+                let text = if on {
                     t!("Touchscreen on", "觸控螢幕已開啟", "触控屏已开启")
                 } else {
                     t!("Touchscreen off", "觸控螢幕已關閉", "触控屏已关闭")
-                });
+                };
+                core.toast_icon(text, ToastIcon::Touchpad);
             });
+            if elevate::run_as_admin(elevate::PLAIN) {
+                return Ok(());
+            }
             control.write_touchscreen(on)
         });
     }
@@ -299,7 +309,8 @@ impl Core {
             };
             state.miniled[usize::from(state.miniled[0] < 0)] = next;
             post(move |core| {
-                core.toast(miniled_name(state.miniled_level()));
+                let level = state.miniled_level();
+                core.toast_icon(miniled_name(level), brightness_icon(level > 0));
                 core.propose(Request::new(None, Action::Option(Choice::Miniled(next))));
             });
         });
@@ -320,6 +331,8 @@ impl Core {
     pub(super) fn share_backlight(&self) {
         let blocked = self.lid_closed || self.tent || !self.backlight_active;
         ambient::BLOCKED.store(blocked, Ordering::Release);
+        let idle = !self.backlight_active;
+        self.control.aura.idle.store(idle, Ordering::Release);
     }
 
     /// 界面上的色域列表；安装色彩配置后会变。
@@ -339,28 +352,29 @@ impl Core {
     }
 
     /// `InstallProfile`：用户点了按钮才从 ASUS 网站下载这个机型的色彩配置。
-    pub(super) fn install_colors(&mut self, view: View) {
+    pub(super) fn install_colors(&mut self) {
         if !self.control.administrator {
-            return self.refuse(
-                view,
-                t!(
-                    "Installing colour profiles needs administrator. Restart this app as administrator and try again.",
-                    "安裝色彩設定檔需要系統管理員權限。請以系統管理員身分重新開啟本程式再試。",
-                    "安装色彩配置需要管理员权限。请以管理员身份重新打开本程序再试。"
-                ),
-            );
+            return elevate::ask(elevate::COLORS);
         }
         let Some(url) = profile_url(&self.short_model()) else {
             return;
         };
         self.toast(t!("Downloading…", "下載中…", "下载中…"));
-        self.background("colour profiles", move |control| {
-            let result = visual::install_profiles(&url, &control.model);
+        self.background("colour profiles", move |_| {
+            let result = visual::install_profiles(&url);
             post(|core| {
                 core.find_gamuts();
                 core.push();
             });
             result
         });
+    }
+}
+
+fn brightness_icon(up: bool) -> ToastIcon {
+    if up {
+        ToastIcon::BrightnessUp
+    } else {
+        ToastIcon::BrightnessDown
     }
 }

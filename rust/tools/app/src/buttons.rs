@@ -16,6 +16,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const RETRY: Duration = Duration::from_secs(30);
+/// 上次给 ASUS 摄像头程序的状态：0 开、1 关、2 切换。
+pub const CAMERA_STATUS: &str = "camera_status";
 
 /// `InputDispatcher` 的构造：先初始化固件，再 `SubscribeToEvents`。没有 ASUS 的 WMI 对象时
 /// 不再尝试。
@@ -82,14 +84,58 @@ impl Control {
     /// `InputDispatcher.Init`：启动、唤醒、换电源和开关 ASUS 服务之后。
     pub fn init_input(&self) -> Result<(), String> {
         let firmware = self.init_firmware();
-        let keys = self.init_keys();
-        // `MuteLEDInit`。
-        if self.model.is_vivo_zenbook()
-            && let Ok(muted) = keys::microphone_muted()
-        {
-            self.show_microphone(muted)?;
+        // 固件初始化后键盘会忘掉改写过的 M 键。
+        if let Err(error) = self.apply_mkeys(false) {
+            journal::write(&format!("M key remap: {error}"));
         }
+        let mut keys = Ok(());
+        if !services::process_running(OPTIMIZATION) {
+            let _ = self.read_scalar(DeviceId::CAMERA_SHUTTER);
+            keys = self.init_keys();
+            // `InitCamera`：恢复上次的状态。
+            if let Some(status) = self.option(CAMERA_STATUS).filter(|status| *status >= 0) {
+                self.gate()?;
+                // 源码的 `SetCamera` 把记下的“切换”换成打开，再记下来。
+                let status = if status == 2 { 0 } else { status };
+                self.set_option(CAMERA_STATUS, status);
+                if let Err(error) = set_vendor_camera(status) {
+                    journal::write(&format!("camera: {error}"));
+                }
+            }
+        }
+        self.init_mute_lights();
         firmware.and(keys)
+    }
+
+    /// `MuteLEDInit`：指示灯跟随 Windows 的静音状态。
+    fn init_mute_lights(&self) {
+        if !self.model.is_vivo_zenbook() {
+            return;
+        }
+        // 与源码一样，读不到时当作没有静音；写不进去也接着设置喇叭的灯。
+        let muted = keys::microphone_muted().unwrap_or(false);
+        if let Err(error) = self.show_microphone(muted) {
+            journal::write(&format!("microphone light: {error}"));
+        }
+        // 每次都重新订阅：默认的喇叭可能换过。
+        if self.has_sound_light()
+            && let Some(control) = self.shared()
+        {
+            keys::watch_mute(move |muted| {
+                if let Err(error) = control.show_sound(muted) {
+                    journal::write(&format!("mute light: {error}"));
+                }
+            });
+        }
+    }
+
+    /// 静音事件：等 Windows 改完再读。任何机型都写，但固件要有这盏灯。
+    pub fn sound_event(&self) -> Result<(), String> {
+        std::thread::sleep(Duration::from_millis(500));
+        if !self.has_sound_light() {
+            return Ok(());
+        }
+        self.show_sound(keys::speaker_muted().unwrap_or(false))
     }
 
     /// `IsHardwareFnLock`：由固件切换 F1 至 F12，不用注册热键。
@@ -116,19 +162,21 @@ impl Control {
     }
 
     /// `ToggleCamera`：返回摄像头现在是否关着；不知道时为 None。
-    pub fn toggle_camera(&self, saved: Option<i32>) -> Result<(Option<bool>, Option<i32>), String> {
+    pub fn toggle_camera(&self) -> Result<Option<bool>, String> {
         self.gate()?;
+        let saved = self.option(CAMERA_STATUS);
         let shutter = self.read_scalar(DeviceId::CAMERA_SHUTTER).unwrap_or(-1);
         let off = shutter & 1 == 0;
         match toggle_camera(shutter, saved) {
             CameraAction::Acpi(value) => {
                 self.press_button(Button::Camera(value))?;
                 // 0x100000 的机型由固件自己切换，状态的含义相反。
-                Ok((Some(off == (shutter & !1 == 0)), None))
+                Ok(Some(off == (shutter & !1 == 0)))
             }
-            CameraAction::StatusOnly => Ok((Some(off), None)),
+            CameraAction::StatusOnly => Ok(Some(off)),
             CameraAction::VendorCameraStatus(status) => {
                 set_vendor_camera(status)?;
+                self.set_option(CAMERA_STATUS, status);
                 let off = match status {
                     0 | 1 => Some(status == 1),
                     _ => match self.read_scalar(DeviceId::CAMERA_LED) {
@@ -136,7 +184,7 @@ impl Control {
                         _ => None,
                     },
                 };
-                Ok((off, Some(status)))
+                Ok(off)
             }
         }
     }
@@ -162,8 +210,8 @@ impl Control {
         self.press_button(Button::SoundMuteLed(muted))
     }
 
-    pub fn has_sound_light(&self) -> bool {
-        self.model.is_vivo_zenbook() && self.has(DeviceId::SOUND_MUTE_LED)
+    fn has_sound_light(&self) -> bool {
+        self.has(DeviceId::SOUND_MUTE_LED)
     }
 
     /// `GetTentState`：没有这项功能时为 None。
@@ -206,21 +254,4 @@ pub fn set_vendor_camera(status: i32) -> Result<(), String> {
         .status()
         .map(drop)
         .map_err(|error| format!("AsusHotkey.exe: {error}"))
-}
-
-/// `MuteLEDInit`：指示灯跟随 Windows 的静音状态。
-pub fn start_mute_lights(control: Arc<Control>) {
-    if !control.model.is_vivo_zenbook() || services::process_running(OPTIMIZATION) {
-        return;
-    }
-    std::thread::spawn(move || {
-        let log = |what: &str, result: Result<(), String>| {
-            if let Err(error) = result {
-                journal::write(&format!("{what}: {error}"));
-            }
-        };
-        if control.has_sound_light() {
-            keys::watch_mute(move |muted| log("mute light", control.show_sound(muted)));
-        }
-    });
 }

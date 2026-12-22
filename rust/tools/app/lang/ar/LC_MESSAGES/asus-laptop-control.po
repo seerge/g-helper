@@ -94,6 +94,9 @@ msgstr "البطارية"
 msgid "Battery Charge Limit"
 msgstr "حد شحن البطارية"
 
+msgid "Battery Health"
+msgstr "صحة البطارية"
+
 msgid "Battery Level"
 msgstr "مستوى البطارية"
 
@@ -229,6 +232,12 @@ msgstr "تعطيل عند إغلاق الغطاء"
 msgid "Disable screen overdrive"
 msgstr "تعطيل تسريع الشاشة"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "تعطيل وضع السكون عند إغلاق الغطاء أثناء توصيل الشاحن وتوصيل شاشة خارجية"
+
+msgid "Disables dGPU to save battery"
+msgstr "تعطيلُ كرتِ الشاشةِ المنفصلِ لتوفيرِ البطاريةِ"
+
 msgid "Dock"
 msgstr "القاعدة"
 
@@ -249,6 +258,9 @@ msgstr "تعزيز ديناميكي"
 
 msgid "Eco"
 msgstr "توفير الطاقة"
+
+msgid "Enables dGPU for standard use"
+msgstr "تفعيلُ وحدةِ معالجةِ الرسوماتِ المنفصلةِ للاستخدامِ القياسيِّ"
 
 msgid "Energy Settings"
 msgstr "إعدادات الطاقة"
@@ -312,6 +324,9 @@ msgstr "خطر"
 
 msgid "High"
 msgstr "مرتفع"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "اضغط مع الاستمرار على SHIFT لسحب جميع النقاط معًا"
 
 msgid "Hysteresis Down"
 msgstr "التباطؤ نزولاً"
@@ -402,6 +417,9 @@ msgstr "تحذير بطارية الماوس المنخفضة عند"
 
 msgid "Low battery alert"
 msgstr "تنبيه انخفاض البطارية"
+
+msgid "Max refresh rate for lower latency"
+msgstr "أعلى معدل تحديث لأقل تأخير"
 
 msgid "Medium"
 msgstr "متوسط"
@@ -505,6 +523,9 @@ msgstr "الطاقة"
 msgid "Power Limits"
 msgstr "حدود الطاقة"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "يمنع أجهزة PCIe من الدخول في حالات الخمول منخفضة الطاقة.\nموصى به في حال حدوث تعليق عشوائي أو عدم استجابة الأجهزة."
+
 msgid "Primary"
 msgstr "أساسي"
 
@@ -549,6 +570,9 @@ msgstr "شعار ROG"
 
 msgid "Rotate 180°"
 msgstr "تدوير 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "توجيهُ شاشةِ الحاسوبِ المحمولِ إلى وحدةِ معالجةِ الرسوماتِ المنفصلةِ، مما يزيدُ عددَ الإطاراتِ في الثانيةِ"
 
 msgid "Run on Startup"
 msgstr "تشغيل عند بدء النظام"
@@ -610,14 +634,26 @@ msgstr "ثابت"
 msgid "Stop"
 msgstr "إيقاف"
 
+msgid "Stop GPU Applications"
+msgstr "إيقاف تطبيقات وحدة معالجة الرسومات"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "إيقاف جميع التطبيقات التي تستخدم وحدة معالجة الرسومات عند التبديل إلى وضع التوفير"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "إيقاف/تشغيل خدمات NVIDIA حسب حالة بطاقة الرسومات المنفصلة"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "يوقف خدمات NVIDIA عند تعطيل بطاقة الرسومات المنفصلة\nويعيد تشغيلها تلقائيًا عند تفعيلها"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "يمنع مهام الخلفية مثل Windows Update\nمن تسخين الجهاز أثناء السكون واستنزاف البطارية."
+
 msgid "Strobe"
 msgstr "وميض"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "التبديلُ إلى وضعِ التوفيرِ عند استخدامِ البطاريةِ وإلى وضعٍ قياسيٍّ عند التوصيلِ بالكهرباءِ"
 
 msgid "Sync with laptop"
 msgstr "مزامنة مع اللاب توب"
@@ -630,6 +666,12 @@ msgstr "افتراضي النظام"
 
 msgid "Temperature Target"
 msgstr "هدف درجة الحرارة"
+
+msgid "Test Layout"
+msgstr "تخطيط الاختبار"
+
+msgid "Thank You"
+msgstr "شكراً لك"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "زمن الانتقال إلى السبات أثناء النوم على البطارية"

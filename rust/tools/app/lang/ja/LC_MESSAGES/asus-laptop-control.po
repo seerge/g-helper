@@ -91,6 +91,9 @@ msgstr "バッテリー"
 msgid "Battery Charge Limit"
 msgstr "バッテリー充電制限"
 
+msgid "Battery Health"
+msgstr "バッテリー健康度"
+
 msgid "Battery Level"
 msgstr "バッテリー残量"
 
@@ -205,6 +208,12 @@ msgstr "フタを閉じた時に無効化"
 msgid "Disable screen overdrive"
 msgstr "スクリーンオーバードライブを無効にする"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "電源接続中かつ外部モニターが接続されているとき、画面を閉じてもスリープしません"
+
+msgid "Disables dGPU to save battery"
+msgstr "バッテリー節約のためにdGPUを無効にします"
+
 msgid "Dock"
 msgstr "ドック"
 
@@ -222,6 +231,9 @@ msgstr "ドライバとソフトウェア"
 
 msgid "Eco"
 msgstr "エコ"
+
+msgid "Enables dGPU for standard use"
+msgstr "標準的な使用のために dGPU を有効にします"
 
 msgid "Energy Settings"
 msgstr "エネルギー設定"
@@ -270,6 +282,9 @@ msgstr "GPU電力"
 
 msgid "GPU Settings"
 msgstr "GPU設定"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "SHIFTキーを押しながらドラッグするとすべてのポイントを一緒に移動できます"
 
 msgid "Hysteresis Down"
 msgstr "ヒステリシス（下降）"
@@ -351,6 +366,9 @@ msgstr "バッテリー残量低下警告"
 
 msgid "Low battery alert"
 msgstr "バッテリー低下の警告"
+
+msgid "Max refresh rate for lower latency"
+msgstr "最大リフレッシュレートで低遅延を実現"
 
 msgid "Memory Clock Offset"
 msgstr "メモリクロックオフセット"
@@ -445,6 +463,9 @@ msgstr "電源"
 msgid "Power Limits"
 msgstr "電力制限"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe デバイスが低電力アイドル状態に入るのを防ぎます。\nランダムなフリーズやハードウェアの無応答が発生する場合に推奨されます。"
+
 msgid "Profile"
 msgstr "プロファイル"
 
@@ -480,6 +501,9 @@ msgstr "Rog ロゴ"
 
 msgid "Rotate 180°"
 msgstr "180°回転"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "ラップトップ画面をdGPUにルーティングし、FPSを最大化"
 
 msgid "Run on Startup"
 msgstr "起動時に実行する"
@@ -529,11 +553,20 @@ msgstr "固定"
 msgid "Stop"
 msgstr "ストップ"
 
+msgid "Stop GPU Applications"
+msgstr "GPU アプリケーションを停止"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "エコに切り替えるときにGPUを使用しているすべてのアプリを停止します"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "dGPU の状態に応じて NVIDIA サービスを停止／開始"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "独立 GPU が無効化されたときに NVIDIA サービスを停止し、\nGPU が有効化されたときに自動的に再起動します"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update などのバックグラウンドタスクによる\nスリープ中の発熱やバッテリー消耗を防ぎます。"
 
 msgid "Strobe"
 msgstr "ストロボ"
@@ -549,6 +582,12 @@ msgstr "システム既定"
 
 msgid "Temperature Target"
 msgstr "温度ターゲット"
+
+msgid "Test Layout"
+msgstr "テストレイアウト"
+
+msgid "Thank You"
+msgstr "ありがとう"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "スリープ時にバッテリーで休止状態になるまでの時間"

@@ -37,6 +37,9 @@ msgstr "全部讀數"
 msgid "Ally Controller"
 msgstr "Ally控制器"
 
+msgid "Already donated"
+msgstr "已經捐過"
+
 msgid "Always"
 msgstr "一律"
 
@@ -142,6 +145,9 @@ msgstr "電池"
 msgid "Battery Charge Limit"
 msgstr "電池充電上限"
 
+msgid "Battery Health"
+msgstr "電池健康度"
+
 msgid "Battery Level"
 msgstr "電池電量"
 
@@ -150,6 +156,9 @@ msgstr "電池狀態"
 
 msgid "Battery level indicator"
 msgstr "電量指示"
+
+msgid "Battery, always"
+msgstr "電池（一直顯示）"
 
 msgid "Battery, when unplugged"
 msgstr "電池（未接電源時）"
@@ -376,8 +385,14 @@ msgstr "蓋上螢幕時取消"
 msgid "Disable screen overdrive"
 msgstr "禁用螢幕加速OD"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "接上電源且連接外部顯示器時，闔上螢幕不進入睡眠"
+
 msgid "Disabled"
 msgstr "停用"
+
+msgid "Disables dGPU to save battery"
+msgstr "禁用獨顯以節省電池電量"
 
 msgid "Dock"
 msgstr "底座"
@@ -426,6 +441,9 @@ msgstr "保證頻率下高效"
 
 msgid "Enabled"
 msgstr "啟用"
+
+msgid "Enables dGPU for standard use"
+msgstr "自動切換獨立顯卡以及整合式顯卡 (MS-Hybrid)"
 
 msgid "Energy Settings"
 msgstr "電源設定"
@@ -532,6 +550,9 @@ msgstr "高效能計畫"
 msgid "Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."
 msgstr "在它上面按住 Ctrl + Shift + Alt：拖曳移動，點擊切換預設組合，滾輪調整大小。"
 
+msgid "Hold SHIFT to drag all points together"
+msgstr "按住 SHIFT 可同時拖曳所有點"
+
 msgid "Hysteresis Down"
 msgstr "遲滯（下降）"
 
@@ -637,6 +658,9 @@ msgstr "低電量提醒"
 msgid "Manual"
 msgstr "手動"
 
+msgid "Max refresh rate for lower latency"
+msgstr "更高的更新率和更低延遲"
+
 msgid "Maximum"
 msgstr "上限"
 
@@ -733,8 +757,11 @@ msgstr "無"
 msgid "Normal"
 msgstr "正常"
 
-msgid "Now {0} °C, {1} RPM"
-msgstr "目前 {0} °C，{1} RPM"
+msgid "Not interested"
+msgstr "不感興趣"
+
+msgid "Now {0}, {1}"
+msgstr "目前 {0}，{1}"
 
 msgid "Off"
 msgstr "關閉"
@@ -829,6 +856,9 @@ msgstr "功耗圖"
 msgid "Preset"
 msgstr "預設組合"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "防止 PCIe 裝置進入低功耗閒置狀態。\n若遇隨機當機或硬體無回應，建議啟用。"
+
 msgid "Primary"
 msgstr "主要"
 
@@ -910,6 +940,9 @@ msgstr "ROG logo"
 msgid "Rotate 180°"
 msgstr "旋轉180°"
 
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "開啟獨顯輸出獲得最佳幀數"
+
 msgid "Run on Startup"
 msgstr "開機時自動執行"
 
@@ -945,6 +978,9 @@ msgstr "次要"
 
 msgid "Serial"
 msgstr "序號"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "使用電池時設定為 {0}Hz，並在插上電源時恢復"
 
 msgid "Settings"
 msgstr "設定"
@@ -1003,6 +1039,9 @@ msgstr "闔上螢幕時不休眠"
 msgid "Stop"
 msgstr "停止"
 
+msgid "Stop GPU Applications"
+msgstr "停止GPU相關程式"
+
 msgid "Stop NVIDIA services while the GPU is off"
 msgstr "顯示卡關閉時停止 NVIDIA 服務"
 
@@ -1015,11 +1054,26 @@ msgstr "充電到多少停止"
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "根據獨顯狀態停止/啟動 NVIDIA 服務"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "在獨顯被停用時停止 NVIDIA 服務，\n並在獨顯啟用時自動重新啟動"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "防止 Windows Update 等背景工作\n使睡眠中的筆電發熱並消耗電池。"
+
 msgid "Straight"
 msgstr "水平"
 
 msgid "Strobe"
 msgstr "閃爍"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "使用電池時切換到，插入電源時切換到標準模式"
+
+msgid "Switch to FHD Mode"
+msgstr "切換到 FHD 模式"
+
+msgid "Switch to UHD Mode"
+msgstr "切換到 UHD 模式"
 
 msgid "Sync with laptop"
 msgstr "與筆電同步"
@@ -1033,8 +1087,11 @@ msgstr "系統預設"
 msgid "Temperature Target"
 msgstr "溫度目標"
 
-msgid "The NVIDIA GPU is off."
-msgstr "NVIDIA 顯示卡已關閉。"
+msgid "Test Layout"
+msgstr "測試佈局"
+
+msgid "Thank You"
+msgstr "謝謝"
 
 msgid "The frame rate needs this app to run as administrator."
 msgstr "以系統管理員身分執行本程式才能顯示幀率。"
@@ -1180,6 +1237,9 @@ msgstr "XG Mobile 燈光"
 msgid "XGMobile toggle works only in Standard mode"
 msgstr "只有在標準模式才能切換 XG Mobile"
 
+msgid "Yes"
+msgstr "是"
+
 msgid "Zone Mode"
 msgstr "Zone 模式"
 
@@ -1206,6 +1266,9 @@ msgstr "開"
 
 msgid "{0} to {1}"
 msgstr "{0} 改為 {1}"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "維持{0}Hz以節省電量"
 
 msgctxt "extras"
 msgid "Boost"

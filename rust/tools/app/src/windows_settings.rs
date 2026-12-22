@@ -6,14 +6,17 @@
 //! GetMaxRefreshRate、SetRefreshRate。不切换电源计划，也不改 HDR、overdrive。
 #![allow(unsafe_op_in_unsafe_fn)]
 
+use crate::control::Control;
 use crate::setting_write::{SettingError, apply};
+use asus_planner::display::RefreshRates;
 use asus_planner::display::native::{
     AdvancedColor, ColorPath, ColorPaths, ColorStatus, DisplayPath, Target, find_laptop_screen,
-    get_hdr_status,
+    get_hdr_status, is_external_display_connected,
 };
 use asus_planner::power::{BALANCED, SILENT, TURBO};
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 use windows_sys::Win32::Devices::Display::{
     DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
@@ -22,10 +25,11 @@ use windows_sys::Win32::Devices::Display::{
     DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes,
     QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
 };
-use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Foundation::{LocalFree, POINT};
 use windows_sys::Win32::Graphics::Gdi::{
     CDS_TEST, CDS_UPDATEREGISTRY, ChangeDisplaySettingsExW, DEVMODEW, DISP_CHANGE_SUCCESSFUL,
-    ENUM_CURRENT_SETTINGS, EnumDisplaySettingsExW,
+    ENUM_CURRENT_SETTINGS, EnumDisplaySettingsExW, GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY,
+    MONITORINFOEXW, MonitorFromPoint,
 };
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Power::{
@@ -228,6 +232,11 @@ fn active_scheme() -> Result<GUID, String> {
     }
 }
 
+/// 当前是不是 Windows 自带的平衡计划；源码只在它上面改 PCIe 省电。
+pub fn balanced_plan() -> bool {
+    active_scheme().is_ok_and(|scheme| guid_value(&scheme) == PLAN_BALANCED)
+}
+
 /// 电源计划中的数值设置。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlanSetting {
@@ -350,34 +359,46 @@ fn utf16_text(buffer: &[u16]) -> String {
     String::from_utf16_lossy(&buffer[..end])
 }
 
+/// 内屏的名称和最高刷新率要留到下次启动，记在设置里。
+static SETTINGS: OnceLock<Weak<Control>> = OnceLock::new();
+const INTERNAL_DISPLAY: &str = "internal_display";
+const SCREEN_MAX: &str = "screen_max";
+
+pub fn attach_settings(control: &Arc<Control>) {
+    let _ = SETTINGS.set(Arc::downgrade(control));
+}
+
+fn settings() -> Option<Arc<Control>> {
+    SETTINGS.get()?.upgrade()
+}
+
+/// 有的机型把内屏报告成别的接口，靠上次记下的名称认出它。
+fn internal_name() -> Option<String> {
+    settings()?.text(INTERNAL_DISPLAY)
+}
+
 /// `ScreenNative.IsExternalDisplayConnected`：有任何非内置的活动输出。
 pub fn external_display() -> bool {
-    active_outputs().iter().any(|(technology, _)| {
-        technology.is_some_and(|technology| {
-            !Target {
-                technology,
-                friendly_name: None,
-            }
-            .is_internal(Some(""))
-        })
-    })
+    let outputs = active_outputs();
+    let targets: Vec<_> = outputs.iter().map(|(name, _)| target(name)).collect();
+    is_external_display_connected(&targets, internal_name().as_deref())
 }
 
 /// `ScreenCCD.GetHDRStatus`：内屏是否开着 HDR 或自动色彩管理。查不到时都算没有。
 pub fn color_status() -> ColorStatus {
-    let paths: Vec<ColorPath> = active_paths()
+    let paths = active_paths();
+    let names: Vec<_> = paths.iter().map(output_name).collect();
+    let paths: Vec<ColorPath> = paths
         .iter()
-        .map(|path| unsafe {
+        .zip(&names)
+        .map(|(path, name)| unsafe {
             let mut color = DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO::default();
             color.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
             color.header.size = size_of::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>() as u32;
             color.header.adapterId = path.targetInfo.adapterId;
             color.header.id = path.targetInfo.id;
             ColorPath {
-                target: output_technology(path).map(|technology| Target {
-                    technology,
-                    friendly_name: None,
-                }),
+                target: target(name),
                 color: (DisplayConfigGetDeviceInfo(&mut color.header) == 0).then_some(
                     AdvancedColor {
                         flags: color.Anonymous.value,
@@ -387,17 +408,31 @@ pub fn color_status() -> ColorStatus {
             }
         })
         .collect();
-    get_hdr_status(ColorPaths::Active(&paths), Some("")).unwrap_or_default()
+    get_hdr_status(ColorPaths::Active(&paths), internal_name().as_deref()).unwrap_or_default()
 }
 
-fn output_technology(path: &DISPLAYCONFIG_PATH_INFO) -> Option<i32> {
+/// 输出的接口类型和显示器名称；读不到时为 None。
+type OutputName = Option<(i32, String)>;
+
+/// 名称总是 `Some`，这样没有记过内屏名称（None）时不会和任何输出相等。
+fn target(name: &OutputName) -> Option<Target<'_>> {
+    name.as_ref().map(|(technology, name)| Target {
+        technology: *technology,
+        friendly_name: Some(name),
+    })
+}
+
+fn output_name(path: &DISPLAYCONFIG_PATH_INFO) -> OutputName {
     let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
     target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
     target.header.size = size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
     target.header.adapterId = path.targetInfo.adapterId;
     target.header.id = path.targetInfo.id;
     let read = unsafe { DisplayConfigGetDeviceInfo(&mut target.header) } == 0;
-    read.then_some(target.outputTechnology)
+    read.then(|| {
+        let name = utf16_text(&target.monitorFriendlyDeviceName);
+        (target.outputTechnology, name)
+    })
 }
 
 fn active_paths() -> Vec<DISPLAYCONFIG_PATH_INFO> {
@@ -426,8 +461,8 @@ fn active_paths() -> Vec<DISPLAYCONFIG_PATH_INFO> {
     paths
 }
 
-/// 每个活动输出的接口类型和 GDI 设备名。
-fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
+/// 每个活动输出的名称和 GDI 设备名。
+fn active_outputs() -> Vec<(OutputName, Option<String>)> {
     active_paths()
         .iter()
         .map(|path| unsafe {
@@ -438,29 +473,42 @@ fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
             source.header.id = path.sourceInfo.id;
             let name = (DisplayConfigGetDeviceInfo(&mut source.header) == 0)
                 .then(|| utf16_text(&source.viewGdiDeviceName));
-            (output_technology(path), name)
+            (output_name(path), name)
         })
         .collect()
 }
 
-/// `ScreenNative.FindLaptopScreen`：内屏的 GDI 设备名。
-/// 不使用保存过的显示器名称，也不回退到主屏，只认内置输出类型。
+/// `Screen.PrimaryScreen.DeviceName`。
+fn primary_screen() -> Option<String> {
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    let read = unsafe {
+        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        GetMonitorInfoW(monitor, (&raw mut info).cast())
+    };
+    (read != 0).then(|| utf16_text(&info.szDevice))
+}
+
+/// `ScreenNative.FindLaptopScreen`：内屏的 GDI 设备名；找到时记下它的显示器名称。
 pub fn laptop_screen() -> Option<String> {
-    let names = active_outputs();
-    let paths: Vec<DisplayPath> = names
+    let outputs = active_outputs();
+    let paths: Vec<DisplayPath> = outputs
         .iter()
-        .map(|(technology, name)| DisplayPath {
-            target: technology.map(|technology| Target {
-                technology,
-                friendly_name: None,
-            }),
-            source_name: name.as_deref(),
+        .map(|(name, source)| DisplayPath {
+            target: target(name),
+            source_name: source.as_deref(),
         })
         .collect();
-    // 传入不可能匹配的名称：`None == None` 会把每个输出都当成内屏。
-    find_laptop_screen(&paths, Some(""), None)?
-        .device_name
-        .map(str::to_owned)
+    let saved = internal_name();
+    let primary = primary_screen();
+    let found = find_laptop_screen(&paths, saved.as_deref(), primary.as_deref())?;
+    if let Some(name) = found.save_internal_name
+        && saved.as_deref() != Some(name)
+        && let Some(control) = settings()
+    {
+        control.set_text(INTERNAL_DISPLAY, name);
+    }
+    found.device_name.map(str::to_owned)
 }
 
 fn display_mode(screen: &str, index: u32) -> Option<DEVMODEW> {
@@ -472,27 +520,29 @@ fn display_mode(screen: &str, index: u32) -> Option<DEVMODEW> {
     (unsafe { EnumDisplaySettingsExW(name.as_ptr(), index, &mut mode, 0) } != 0).then_some(mode)
 }
 
-/// 内屏当前刷新率，以及当前分辨率和色深下可用的最高刷新率。
+/// 内屏当前刷新率和 `GetMaxRefreshRate`：所有分辨率中最高的刷新率。列不出来时用上次记下的。
 pub fn read_refresh_rates() -> Option<(u32, u32)> {
     let screen = laptop_screen()?;
-    let current = display_mode(&screen, ENUM_CURRENT_SETTINGS)?;
-    let max = supported_rates(&screen, &current).into_iter().max()?;
-    Some((current.dmDisplayFrequency, max))
-}
-
-fn supported_rates(screen: &str, current: &DEVMODEW) -> Vec<u32> {
-    (0..)
-        .map_while(|index| display_mode(screen, index))
-        .filter(|mode| {
-            (mode.dmPelsWidth, mode.dmPelsHeight, mode.dmBitsPerPel)
-                == (
-                    current.dmPelsWidth,
-                    current.dmPelsHeight,
-                    current.dmBitsPerPel,
-                )
-        })
-        .map(|mode| mode.dmDisplayFrequency)
-        .collect()
+    let current = display_mode(&screen, ENUM_CURRENT_SETTINGS)?.dmDisplayFrequency;
+    let rates: Vec<i32> = (0..)
+        .map_while(|index| display_mode(&screen, index))
+        .map(|mode| mode.dmDisplayFrequency as i32)
+        .collect();
+    let control = settings();
+    let saved = control.as_ref().and_then(|found| found.option(SCREEN_MAX));
+    let max = RefreshRates {
+        min_rate: None,
+        max_rate: None,
+        cached_screen_max: saved,
+    }
+    .maximum(Some(&rates));
+    if let (Some(control), Some(rate)) = (control, max.save_screen_max)
+        && saved != Some(rate)
+    {
+        control.set_option(SCREEN_MAX, rate);
+    }
+    let max = u32::try_from(max.rate).ok().filter(|rate| *rate > 0);
+    Some((current, max.unwrap_or(current)))
 }
 
 pub fn set_refresh_rate(requested: u32) -> Result<u32, SettingError> {
@@ -502,12 +552,7 @@ pub fn set_refresh_rate(requested: u32) -> Result<u32, SettingError> {
         display_mode(&screen, ENUM_CURRENT_SETTINGS)
             .ok_or_else(|| String::from("the current display mode is unreadable"))
     };
-    let current = read_mode().map_err(SettingError::Failed)?;
-    if !supported_rates(&screen, &current).contains(&requested) {
-        return Err(SettingError::Failed(format!(
-            "{requested} Hz is not available at the current resolution"
-        )));
-    }
+
     let name: Vec<u16> = screen.encode_utf16().chain([0]).collect();
     apply(
         &requested,

@@ -115,6 +115,13 @@ impl Control {
         smu_power_limits(config, firmware.cpu_power, limits)
     }
 
+    /// `SetPower(launchAsAdmin)`：功耗上限要经 SMU 写入，又不是管理员。
+    pub(crate) fn ask_for_smu(&self) {
+        if !self.administrator && self.has_smu_limits(&self.settings()) {
+            crate::elevate::ask(crate::elevate::CPU);
+        }
+    }
+
     pub(crate) fn has_smu_limits(&self, settings: &ModeSettings) -> bool {
         self.smu_limits(settings).is_some()
     }

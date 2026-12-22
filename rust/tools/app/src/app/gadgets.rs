@@ -282,8 +282,9 @@ impl Core {
                 self.push();
             }
             AllyUpdate::Page(page) => self.show_page(Source::Ally, *page),
-            AllyUpdate::Toast(text) => self.toast(text),
-            AllyUpdate::RestoreMode => self.set_mode(None, self.control.mode(), None),
+            AllyUpdate::Toast(text, true) => self.toast_icon(text, ToastIcon::Controller),
+            AllyUpdate::Toast(text, false) => self.toast(text),
+            AllyUpdate::RestoreMode => self.apply_mode(self.control.mode()),
         }
     }
 
@@ -368,12 +369,18 @@ impl Core {
         let (_, level, _) = self.gadgets.matrix_state();
         let level = (level + delta).clamp(0, 3);
         self.set_matrix("matrix_brightness", level);
-        self.toast(match level {
+        let text = match level {
             0 => t!("Off", "關閉", "关闭"),
             1 => t!("Dim", "暗", "暗"),
             2 => t!("Medium", "中", "中"),
             _ => t!("Bright", "亮", "亮"),
-        });
+        };
+        let icon = if delta > 0 {
+            ToastIcon::BacklightUp
+        } else {
+            ToastIcon::BacklightDown
+        };
+        self.toast_icon(text, icon);
     }
 
     /// 最多三个；超过时就绪的排在前面。
@@ -463,11 +470,6 @@ impl Core {
             gear.on_write(|id, text| {
                 with(|core| core.gadgets.write(id.into(), text.into()));
             });
-            gear.on_typed(|id, text| {
-                if let Some(color) = parse_color(&text) {
-                    with(|core| core.change_gadget(&id, color));
-                }
-            });
             gear.on_drag(|phase, x, y| {
                 let phase = match phase {
                     0 => DragPhase::Start,
@@ -505,6 +507,7 @@ impl Core {
                 height: key.height,
                 paint: key.rgb,
                 bound: key.bound,
+                tip: key.tip.as_str().into(),
             });
             update(&gadgets.keys, keys.collect());
             update(&gadgets.frame, Vec::new());
@@ -596,8 +599,16 @@ impl Core {
                     .iter()
                     .any(|name| model.contains_model(name))
                 {
-                    core.background("function keys", Control::init_keys);
-                    core.apply_fn_lock();
+                    core.background("function keys", |control| {
+                        let result = control.init_input();
+                        post(|core| {
+                            core.apply_mkeys(false);
+                            core.apply_fn_lock();
+                        });
+                        result
+                    });
+                    let control = Arc::clone(&core.control);
+                    std::thread::spawn(move || crate::ambient::init(&control));
                 }
             });
         });
@@ -630,6 +641,7 @@ impl Core {
 /// `#RRGGBB`；写错时返回 None。
 pub(super) fn parse_color(text: &str) -> Option<i32> {
     let digits = text.trim().trim_start_matches('#');
-    let color = i32::from_str_radix(digits, 16).ok()?;
-    (digits.len() == 6).then_some(color)
+    // `from_str_radix` 也收正负号。
+    let valid = digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit());
+    valid.then(|| i32::from_str_radix(digits, 16).ok())?
 }

@@ -67,6 +67,7 @@ pub fn firmware(
         present.then_some(range)
     });
     Firmware {
+        fan_curve: supports(DeviceId::CPU_FAN_CURVE),
         mid_fan: mid_curve || supports(DeviceId::MID_FAN),
         extras,
         cross_load,
@@ -141,8 +142,9 @@ mod tests {
         let ga401 = detect(
             "ROG Zephyrus G14 GA401QM_GA401QM",
             true,
-            &[Id::PERFORMANCE_MODE, Id::PPT_APU_SLOW],
+            &[Id::PERFORMANCE_MODE, Id::PPT_APU_SLOW, Id::CPU_FAN_CURVE],
         );
+        assert!(ga401.fan_curve);
         assert!(ga401.performance && ga401.apu_power && ga401.has_power());
         assert!(!ga401.vivo && !ga401.charge_6080 && !ga401.cpu_power && !ga401.fast_power);
         assert_eq!(
@@ -199,7 +201,7 @@ mod tests {
         // 没有基础功耗就没有显卡功耗这一项；GA401 没有任何附加项。
         let bare = detect("GA401QM", true, &[Id::PERFORMANCE_MODE, Id::PPT_APU_SLOW]);
         assert_eq!(bare.extras, [None; Extra::COUNT]);
-        assert!(!bare.mid_fan);
+        assert!(!bare.mid_fan && !bare.fan_curve);
     }
 
     #[test]

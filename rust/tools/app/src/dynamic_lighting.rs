@@ -23,7 +23,7 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken}
 
 const LIGHTING: &str = r"Software\Microsoft\Lighting";
 
-fn windows_build() -> u32 {
+pub fn windows_build() -> u32 {
     static BUILD: OnceLock<u32> = OnceLock::new();
     *BUILD.get_or_init(|| {
         let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";

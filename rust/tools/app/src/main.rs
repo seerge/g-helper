@@ -4,6 +4,7 @@ mod ally;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod audio;
 mod curve_edit;
+mod import;
 mod journal;
 mod machine;
 mod matrix;
@@ -19,7 +20,11 @@ mod tuning;
 #[cfg(windows)]
 mod ambient;
 #[cfg(windows)]
+mod amd_gpu;
+#[cfg(windows)]
 mod app;
+#[cfg(windows)]
+mod battery_rate;
 #[cfg(windows)]
 mod buttons;
 #[cfg(windows)]
@@ -31,13 +36,19 @@ mod dialogs;
 #[cfg(windows)]
 mod dynamic_lighting;
 #[cfg(windows)]
+mod elevate;
+#[cfg(windows)]
 mod events;
 #[cfg(windows)]
 mod extra;
 #[cfg(windows)]
 mod fps;
 #[cfg(windows)]
+mod gpu_control;
+#[cfg(windows)]
 mod hotkeys;
+#[cfg(windows)]
+mod intel_msr;
 #[cfg(windows)]
 mod keyboard_light;
 #[cfg(windows)]

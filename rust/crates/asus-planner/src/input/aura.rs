@@ -106,6 +106,12 @@ pub fn detect(
     })
 }
 
+/// `SleepBrightness`：关屏时是否把键盘灯关掉。`keyboard_sleep` 没有存过为 None，
+/// 源码的 `Is` 只认存过的 1。
+pub fn sleep_turns_light_off(sleep_backlight: bool, keyboard_sleep: Option<bool>) -> bool {
+    !sleep_backlight || keyboard_sleep != Some(true)
+}
+
 /// `GetModes`，按界面次序。`dynamic_only` 为 `IsDynamicLightingOnly`；`custom` 见 [`has_custom`]。
 pub fn modes(
     kind: Option<BacklightType>,
@@ -506,6 +512,14 @@ pub fn aura_apply_plan(input: AuraApplyInput) -> Vec<AuraApplyStep> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sleep_light_stays_only_on_known_models_with_a_saved_choice() {
+        assert!(!sleep_turns_light_off(true, Some(true)));
+        assert!(sleep_turns_light_off(true, Some(false)));
+        assert!(sleep_turns_light_off(true, None));
+        assert!(sleep_turns_light_off(false, Some(true)));
+    }
 
     fn apply_input(mode: i32) -> AuraApplyInput {
         AuraApplyInput {

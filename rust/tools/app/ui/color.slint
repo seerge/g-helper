@@ -1,7 +1,17 @@
 // 颜色选择器，两种外观共用；配色由使用的窗口给出。
 import { App, Words } from "state.slint";
 
-// 键盘或背面灯的一个颜色。黑色在支持随机的灯效里表示随机。
+// 可以改的颜色：0 至 2 是灯，10 和 11 是浮层的 CPU 和 GPU。
+global Slots {
+    pure public function paint(slot: int) -> int {
+        slot == 10 ? App.status.overlay-cpu-color : slot == 11 ? App.status.overlay-gpu-color : slot >= 0 && slot < App.lights.length ? App.lights[slot].value : 0
+    }
+    pure public function hex(slot: int) -> string {
+        slot == 10 ? App.status.overlay-cpu-hex : slot == 11 ? App.status.overlay-gpu-hex : slot >= 0 && slot < App.lights.length ? App.lights[slot].hex : ""
+    }
+}
+
+// 键盘、背面灯或浮层的一个颜色。黑色在支持随机的灯效里表示随机。
 export component Swatch inherits Rectangle {
     in property <int> slot;
     in property <string> label;
@@ -11,11 +21,11 @@ export component Swatch inherits Rectangle {
     border-radius: 4px;
     border-width: touch.has-hover || focus.has-focus ? 2px : 1px;
     border-color: root.line;
-    background: root.slot < App.lights.length ? Words.paint(App.lights[root.slot].value) : white;
+    background: root.slot >= 10 || root.slot < App.lights.length ? Words.paint(Slots.paint(root.slot)) : white;
     opacity: root.enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-value: root.slot < App.lights.length ? App.lights[root.slot].hex : "";
+    accessible-value: Slots.hex(root.slot);
     accessible-enabled: root.enabled;
     accessible-action-default => { root.clicked(); }
     focus := FocusScope {
@@ -53,64 +63,113 @@ component PickerButton inherits Rectangle {
     if focus.has-focus: Rectangle { border-width: 2px; border-radius: 4px; border-color: root.fore; }
 }
 
-// 盖在窗口上的一层。松开鼠标时才提交，设备跟着变。
+component Spot inherits Rectangle {
+    in property <int> paint;
+    in property <bool> selected;
+    in property <color> line;
+    callback clicked();
+    width: 22px;
+    height: 22px;
+    background: Words.paint(root.paint);
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? #3aaeef : root.line;
+    accessible-role: button;
+    accessible-label: @tr("Color") + " R " + self.background.red + " G " + self.background.green + " B " + self.background.blue;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// `RColorPicker`，盖在窗口上的一层。松开鼠标时才提交，设备跟着变；取消时恢复打开前的颜色。
 export component ColorPicker inherits Rectangle {
     in property <bool> open;
     in property <int> paint;
-    in property <string> hex;
-    // 黑色表示随机。
+    // 有“随机”按钮；黑色表示随机。
     in property <bool> random;
     callback picked(int);
-    callback typed(string);
     callback closed();
     in property <color> back;
     in property <color> fore;
     in property <color> line;
+    // 窗口至少要这么高才放得下。
+    out property <length> needed: 290px;
+    property <int> original;
+    property <int> value;
+    public function cancel() {
+        if (root.value != root.original) { root.picked(root.original); }
+        root.closed();
+    }
     if root.open: Rectangle {
         background: #00000090;
-        TouchArea { clicked => { root.closed(); } }
+        TouchArea { }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) { root.cancel(); return accept; }
+                if (event.text == Key.Return) { root.closed(); return accept; }
+                reject
+            }
+        }
         box := Rectangle {
-            property <color> now: Words.paint(root.paint);
             property <float> hue;
             property <float> saturation;
-            property <float> value;
-            property <color> chosen: hsv(self.hue, self.saturation, self.value);
-            function load() {
-                // 灰色和黑色没有色相，保留原来的位置。
-                if (self.now.to-hsv().saturation > 0) { self.hue = self.now.to-hsv().hue; }
-                self.saturation = self.now.to-hsv().saturation;
-                self.value = self.now.to-hsv().value;
+            property <float> level;
+            // 选中的色块：0 至 27 是固定的，28 起是自定义的，-1 没有。
+            property <int> active: -1;
+            property <[color]> presets: [
+                #ff0000, #ff4000, #ff8000, #ffbf00, #ffff00, #80ff00, #00ff00, #00ff80, #00ffff, #0080ff, #0000ff, #8000ff, #ff00ff, #ff0080,
+                #ffffff, #e0e0e0, #c0c0c0, #a0a0a0, #808080, #606060, #404040, #000000, #ffc0c0, #ffe0c0, #ffffc0, #c0ffc0, #c0ffff, #c0c0ff,
+            ];
+            pure function number(color: color) -> int { color.red * 65536 + color.green * 256 + color.blue }
+            function load(value: int) {
+                root.value = value;
+                self.hue = Words.paint(value).to-hsv().hue;
+                self.saturation = Words.paint(value).to-hsv().saturation;
+                self.level = Words.paint(value).to-hsv().value;
+                input.follow();
+            }
+            // 改颜色时，选中的自定义色块跟着变；固定的色块不再选中。
+            function preview() {
+                if (self.active >= 28) { App.custom-colors[self.active - 28] = root.value; } else { self.active = -1; }
+            }
+            function place() {
+                root.value = self.number(hsv(self.hue, self.saturation, self.level));
+                self.preview();
+                input.follow();
             }
             function commit() {
-                root.picked(self.chosen.red * 65536 + self.chosen.green * 256 + self.chosen.blue);
+                if (self.active >= 28) { App.save-colors(); }
+                root.picked(root.value);
             }
-            init => { self.load(); }
-            changed now => { if (!field.pressed && !strip.pressed) { self.load(); } }
-            width: 232px;
-            height: 232px;
+            function apply(value: int) { self.load(value); self.commit(); }
+            init => { root.original = root.paint; self.load(root.paint); }
+            width: 371px;
+            height: root.needed - 8px;
             background: root.back;
             border-width: 1px;
             border-color: root.line;
             border-radius: 6px;
             TouchArea { }
             square := Rectangle {
-                x: 12px; y: 12px; width: 208px; height: 136px;
+                x: 12px; y: 12px; width: 190px; height: 130px;
                 clip: true;
                 background: hsv(box.hue, 1, 1);
                 Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
                 Rectangle { background: @linear-gradient(180deg, #00000000 0%, #000000 100%); }
                 Rectangle {
                     x: box.saturation * square.width - 6px;
-                    y: (1 - box.value) * square.height - 6px;
+                    y: (1 - box.level) * square.height - 6px;
                     width: 12px; height: 12px;
                     border-radius: 6px;
                     border-width: 2px;
-                    border-color: box.value > 0.6 && box.saturation < 0.5 ? black : white;
+                    border-color: box.level > 0.6 && box.saturation < 0.5 ? black : white;
                 }
                 field := TouchArea {
                     function place() {
                         box.saturation = (self.mouse-x / self.width).clamp(0, 1);
-                        box.value = 1 - (self.mouse-y / self.height).clamp(0, 1);
+                        box.level = 1 - (self.mouse-y / self.height).clamp(0, 1);
+                        box.place();
                     }
                     moved => { if (self.pressed) { self.place(); } }
                     pointer-event(event) => {
@@ -121,17 +180,18 @@ export component ColorPicker inherits Rectangle {
                 }
             }
             bar := Rectangle {
-                x: 12px; y: 156px; width: 208px; height: 14px;
-                background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.7%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.7%, #ff00ff 83.3%, #ff0000 100%);
+                x: 212px; y: 12px; width: 16px; height: 130px;
+                background: @linear-gradient(180deg, #ff0000 0%, #ffff00 16.7%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.7%, #ff00ff 83.3%, #ff0000 100%);
                 Rectangle {
-                    x: box.hue / 360 * bar.width - 3px;
-                    y: -2px; width: 6px; height: 18px;
+                    x: -2px;
+                    y: box.hue / 360 * bar.height - 3px;
+                    width: 20px; height: 6px;
                     border-radius: 2px;
                     border-width: 2px;
                     border-color: root.fore;
                 }
                 strip := TouchArea {
-                    function place() { box.hue = (self.mouse-x / self.width).clamp(0, 0.999) * 360; }
+                    function place() { box.hue = (self.mouse-y / self.height).clamp(0, 0.999) * 360; box.place(); }
                     moved => { if (self.pressed) { self.place(); } }
                     pointer-event(event) => {
                         if (event.button != PointerEventButton.left) { return; }
@@ -140,49 +200,82 @@ export component ColorPicker inherits Rectangle {
                     }
                 }
             }
-            HorizontalLayout {
-                x: 12px; y: 184px; width: 208px; height: 24px;
-                spacing: 8px;
-                Rectangle { width: 24px; border-radius: 4px; border-width: 1px; border-color: root.line; background: box.chosen; }
-                Rectangle {
-                    border-width: 1px;
-                    border-color: input.has-focus ? root.fore : root.line;
-                    border-radius: 4px;
-                    input := TextInput {
-                        x: 6px; width: parent.width - 12px; height: 100%;
-                        vertical-alignment: center;
-                        single-line: true;
-                        color: root.fore;
-                        font-size: 12px;
-                        text: root.hex;
-                        accessible-label: @tr("Color");
-                        accepted => { root.typed(self.text); }
-                        key-pressed(event) => {
-                            if (event.text == Key.Escape) { root.closed(); return accept; }
-                            reject
+            Rectangle { x: 242px; y: 12px; width: 117px; height: 68px; border-width: 1px; border-color: root.line; background: Words.paint(root.value); }
+            Rectangle {
+                x: 242px; y: 90px; width: 117px; height: 24px;
+                border-width: 1px;
+                border-color: input.has-focus ? root.fore : root.line;
+                border-radius: 4px;
+                input := TextInput {
+                    x: 6px; width: parent.width - 12px; height: 100%;
+                    vertical-alignment: center;
+                    color: root.fore;
+                    font-size: 12px;
+                    accessible-label: "Hex";
+                    function follow() { self.text = App.color-text(root.value); }
+                    // 输满六位就生效。
+                    edited => {
+                        if (App.parse-color(self.text) >= 0) {
+                            root.value = App.parse-color(self.text);
+                            box.hue = Words.paint(root.value).to-hsv().hue;
+                            box.saturation = Words.paint(root.value).to-hsv().saturation;
+                            box.level = Words.paint(root.value).to-hsv().value;
+                            box.preview();
+                            box.commit();
                         }
                     }
+                    changed has-focus => { if (!self.has-focus) { self.follow(); } }
+                    accepted => { root.closed(); }
+                    key-pressed(event) => {
+                        if (event.text == Key.Escape) { root.cancel(); return accept; }
+                        reject
+                    }
                 }
+            }
+            Text {
+                x: 242px; y: 122px; width: 117px; height: 16px;
+                color: root.fore; font-size: 11px;
+                text: "R " + Words.paint(root.value).red + "   G " + Words.paint(root.value).green + "   B " + Words.paint(root.value).blue;
+            }
+            for value[i] in box.presets: Spot {
+                x: 12px + Math.mod(i, 14) * 25px; y: 152px + Math.floor(i / 14) * 25px;
+                paint: box.number(value);
+                line: root.line;
+                selected: box.active == i;
+                clicked => { box.active = i; box.apply(box.number(value)); }
+            }
+            for value[i] in App.custom-colors: Spot {
+                x: 12px + i * 25px; y: 208px;
+                paint: value;
+                line: root.line;
+                selected: box.active == 28 + i;
+                clicked => { box.active = 28 + i; box.apply(value); }
+            }
+            HorizontalLayout {
+                x: 12px; y: 244px; width: 347px; height: 24px;
+                spacing: 8px;
                 if root.random: PickerButton {
                     text: @tr("Random");
                     fore: root.fore; line: root.line;
-                    clicked => { root.picked(0); }
+                    clicked => { box.apply(0); }
                 }
-                PickerButton { text: @tr("Close"); fore: root.fore; line: root.line; clicked => { root.closed(); } }
+                Rectangle { horizontal-stretch: 1; }
+                PickerButton { min-width: 70px; text: "OK"; fore: root.fore; line: root.line; clicked => { root.closed(); } }
+                PickerButton { min-width: 70px; text: @tr("Cancel"); fore: root.fore; line: root.line; clicked => { root.cancel(); } }
             }
         }
     }
 }
 
-// 键盘和背面灯的颜色。
+// 键盘、背面灯和浮层的颜色。
 export component ColorLayer inherits ColorPicker {
-    // -1 不显示；0 主色、1 第二色、2 背面的灯。
+    // -1 不显示；0 主色、1 第二色、2 背面的灯；浮层见 Slots。
     in-out property <int> slot: -1;
     open: root.slot >= 0;
-    paint: root.slot >= 0 ? App.lights[root.slot].value : 0;
-    hex: root.slot >= 0 ? App.lights[root.slot].hex : "";
+    paint: Slots.paint(root.slot);
     random: root.slot == 0 && App.status.key-random;
-    picked(value) => { App.act("key-color", root.slot, value); }
-    typed(text) => { App.set-light(root.slot, text); }
+    picked(value) => {
+        if (root.slot >= 10) { App.act("overlay-color", root.slot - 10, value); } else { App.act("key-color", root.slot, value); }
+    }
     closed => { root.slot = -1; }
 }

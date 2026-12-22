@@ -91,6 +91,9 @@ msgstr "Baterie"
 msgid "Battery Charge Limit"
 msgstr "Limit nabití baterie"
 
+msgid "Battery Health"
+msgstr "Zdraví baterie"
+
 msgid "Battery Level"
 msgstr "Úroveň baterie"
 
@@ -217,6 +220,12 @@ msgstr "Vypnout při zavření víka"
 msgid "Disable screen overdrive"
 msgstr "Vypnout funkci Overdrive"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Zakázat uspání při zavření víka, pokud je notebook napájen ze sítě a je připojen externí monitor"
+
+msgid "Disables dGPU to save battery"
+msgstr "Vypne dGPU pro úsporu baterie"
+
 msgid "Dock"
 msgstr "Dok"
 
@@ -234,6 +243,9 @@ msgstr "Ovladače a Software"
 
 msgid "Dynamic Boost"
 msgstr "Dynamický Boost"
+
+msgid "Enables dGPU for standard use"
+msgstr "Zapne dGPU pro běžné použití"
 
 msgid "Energy Settings"
 msgstr "Nastavení spotřeby"
@@ -288,6 +300,9 @@ msgstr "Konec hry"
 
 msgid "High"
 msgstr "Vysoký"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Podržením klávesy SHIFT přesunete všechny body najednou"
 
 msgid "Hysteresis Down"
 msgstr "Hystereze dolů"
@@ -375,6 +390,9 @@ msgstr "Upozornit na vybitou baterii při"
 
 msgid "Low battery alert"
 msgstr "Upozornění na slabou baterii"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Max. obn. frekvence pro nižší latenci"
 
 msgid "Medium"
 msgstr "Střední"
@@ -478,6 +496,9 @@ msgstr "Napájení"
 msgid "Power Limits"
 msgstr "Výkonové limity"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Zabraňuje zařízením PCIe vstoupit do nízkoenergetických nečinných stavů.\nDoporučeno, pokud zaznamenáváte náhodné zaseknutí nebo nereagující hardware."
+
 msgid "Primary"
 msgstr "Primární"
 
@@ -516,6 +537,9 @@ msgstr "Mrtvé zóny pravého tlačítka"
 
 msgid "Rotate 180°"
 msgstr "Otočit o 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Přesměruje obraz notebooku na dGPU, čímž maximalizuje FPS"
 
 msgid "Run on Startup"
 msgstr "Spustit při spuštění systému"
@@ -571,14 +595,23 @@ msgstr "Animace při spuštění a vypnutí"
 msgid "Static"
 msgstr "Statický"
 
+msgid "Stop GPU Applications"
+msgstr "Ukončit aplikace GPU"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Zastavit všechny aplikace využívající GPU při přepnutí do režimu Eco"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Zastavit/spustit služby NVIDIA podle stavu dGPU"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Zastaví služby NVIDIA, když je dedikované GPU vypnuté,\na automaticky je spustí, jakmile je GPU zapnuté"
+
 msgid "Strobe"
 msgstr "Stroboskop"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Na baterii se přepne na Eco a při připojení k síti na Standardní"
 
 msgid "Sync with laptop"
 msgstr "Synchronizovat s notebookem"
@@ -591,6 +624,12 @@ msgstr "Výchozí systémové"
 
 msgid "Temperature Target"
 msgstr "Cílová teplota"
+
+msgid "Test Layout"
+msgstr "Testovací rozložení"
+
+msgid "Thank You"
+msgstr "Děkujeme"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Čas přepnutí ze Spánku do Hibernace na baterii"

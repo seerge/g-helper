@@ -30,6 +30,7 @@ pub mod xgm;
 pub mod headset;
 pub mod hid_transport;
 pub mod input;
+pub mod interface;
 pub mod keyboard;
 pub mod keyboard_layout;
 pub mod matrix;

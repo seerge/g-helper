@@ -415,25 +415,21 @@ fn response_exchange_accepts_match_and_error_and_discards_empty() {
     let error = [0, 0xff, 0xaa, 0];
     let empty = [0, 0, 0, 0];
     assert_eq!(
-        response_exchange_step(&padded, &[&matched], request.match_length),
+        response_exchange_step(&padded, &matched, true, request.match_length),
         ExchangeStep::Accept
     );
     assert_eq!(
-        response_exchange_step(&padded, &[&error], request.match_length),
+        response_exchange_step(&padded, &error, true, request.match_length),
         ExchangeStep::Accept
     );
     assert_eq!(
-        response_exchange_step(&padded, &[&empty], request.match_length),
+        response_exchange_step(&padded, &empty, true, request.match_length),
         ExchangeStep::Discard
-    );
-    assert_eq!(
-        response_exchange_step(&padded, &[], request.match_length),
-        ExchangeStep::ReadAgain
     );
 }
 
 #[test]
-fn response_exchange_drains_misaligned_reports_within_limit() {
+fn response_exchange_drains_misaligned_reports_until_one_matches() {
     let mouse = Mouse::new(Chakram, false);
     let request = mouse.read_request(ReadSetting::Battery).unwrap();
     let padded = mouse.padded_packet(request.bytes.clone());
@@ -442,26 +438,20 @@ fn response_exchange_drains_misaligned_reports_within_limit() {
     // 补读阶段不再检查空包和错误头，只看报文头。
     let empty: &[u8] = &[0, 0, 0, 0];
     assert_eq!(
-        response_exchange_step(&padded, &[other], request.match_length),
+        response_exchange_step(&padded, other, true, request.match_length),
         ExchangeStep::ReadAgain
     );
     assert_eq!(
-        response_exchange_step(&padded, &[other, matched], request.match_length),
+        response_exchange_step(&padded, matched, false, request.match_length),
         ExchangeStep::Accept
     );
     assert_eq!(
-        response_exchange_step(&padded, &[other, empty], request.match_length),
+        response_exchange_step(&padded, empty, false, request.match_length),
         ExchangeStep::ReadAgain
     );
-    let mut drained = vec![other; DRAIN_READ_LIMIT];
     assert_eq!(
-        response_exchange_step(&padded, &drained, request.match_length),
+        response_exchange_step(&padded, other, false, request.match_length),
         ExchangeStep::ReadAgain
-    );
-    drained.push(other);
-    assert_eq!(
-        response_exchange_step(&padded, &drained, request.match_length),
-        ExchangeStep::Discard
     );
 }
 

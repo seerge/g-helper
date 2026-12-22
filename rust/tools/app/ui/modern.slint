@@ -28,6 +28,21 @@ export component T inherits Text {
     vertical-alignment: center;
 }
 
+// 停在控件上时显示的说明，放在 `Tooltip` 里。
+component Hint inherits Rectangle {
+    in property <string> text;
+    background: Tone.raised;
+    border-width: 1px;
+    border-color: Tone.line;
+    border-radius: 6px;
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 9px;
+        padding-right: 9px;
+        T { text: root.text; font-size: 12px; }
+    }
+}
+
 // 数值依据：实心为本次运行中确认过，空心为假定。
 component Proof inherits HorizontalLayout {
     in property <int> level;
@@ -60,7 +75,9 @@ export component Act inherits Rectangle {
     in property <bool> primary: false;
     in property <bool> plain: false;
     in property <color> accent: Tone.ink;
+    in property <string> tip;
     callback clicked();
+    if root.tip != "": Tooltip { Hint { text: root.tip; } }
     height: 28px;
     min-width: label.preferred-width + (root.plain ? 8px : 24px);
     border-radius: 7px;
@@ -108,6 +125,8 @@ export component Pick inherits Rectangle {
     in property <int> index: -1;
     in property <bool> enabled: true;
     in property <string> label;
+    // 每个选项的说明，次序与 model 相同。
+    in property <[string]> tips;
     callback selected(int);
     height: 30px;
     background: Tone.ground;
@@ -195,6 +214,7 @@ export component Pick inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: root.held ? grabbing : pointer;
         property <int> over: min(root.last, max(0, floor(self.mouse-x / root.cell)));
+        if root.enabled && root.tips.length > 0: Tooltip { Hint { text: root.tips[touch.over]; } }
         property <bool> ready;
         property <length> before;
         property <float> speed;
@@ -460,6 +480,8 @@ component Sheet inherits Rectangle {
 export component Switch inherits Rectangle {
     in property <string> text;
     in property <string> note;
+    in property <string> tip;
+    if root.tip != "": Tooltip { Hint { text: root.tip; } }
     in property <bool> checked;
     in property <bool> enabled: true;
     callback toggled(bool);
@@ -553,7 +575,7 @@ component Gauge inherits Rectangle {
     in property <string> name;
     in property <int> fan;
     in property <int> temp;
-    in property <int> rpm;
+    in property <string> rpm;
     in property <int> percent;
     in property <[CurvePoint]> points;
     in property <color> tint;
@@ -561,7 +583,7 @@ component Gauge inherits Rectangle {
     background: Tone.ground;
     border-radius: 8px;
     accessible-role: button;
-    accessible-label: root.name + (root.temp < 0 ? "" : " " + Words.temp(root.temp)) + (root.rpm < 0 ? "" : " " + root.rpm + " RPM") + ", " + @tr("Fan curve");
+    accessible-label: root.name + (root.temp < 0 ? "" : " " + Words.temp(root.temp)) + (root.rpm == "" ? "" : " " + root.rpm) + ", " + @tr("Fan curve");
     accessible-action-default => { root.clicked(); }
     Plot {
         x: 8px;
@@ -580,7 +602,7 @@ component Gauge inherits Rectangle {
     }
     T { x: 12px; y: 9px; text: root.name; font-size: 12px; color: Tone.quiet; }
     T { x: 12px; y: 24px; text: root.temp < 0 ? "–" : Words.temp(root.temp); font-size: 20px; font-weight: 600; color: root.tint; }
-    T { x: 12px; y: 49px; text: root.rpm < 0 ? "" : root.rpm + " RPM"; font-size: 12px; }
+    speed := T { x: 12px; y: 49px; text: root.rpm; font-size: 12px; }
     focus := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
@@ -588,6 +610,12 @@ component Gauge inherits Rectangle {
         }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    // 与经典界面一样，点转速切换转速和百分比。
+    if root.rpm != "": TouchArea {
+        x: speed.x; y: speed.y; width: speed.preferred-width; height: speed.preferred-height;
+        mouse-cursor: pointer;
+        clicked => { App.act("fan-rpm", 0, 0); }
+    }
     if touch.has-hover || focus.has-focus: Rectangle {
         border-width: focus.has-focus ? 2px : 1px;
         border-radius: 8px;
@@ -677,7 +705,7 @@ component AskSheet inherits Rectangle {
                 if App.dialog.kind != 1: Act { text: App.dialog.kind >= 3 ? @tr("No") : @tr("Cancel"); clicked => { App.answer(false); } }
                 Act {
                     primary: true;
-                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Write and confirm");
+                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 5 ? @tr("Yes") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Write and confirm");
                     clicked => { App.answer(true); }
                 }
             }
@@ -706,15 +734,20 @@ export component ModernPanel inherits Window {
 
     property <bool> on: App.status.writable;
     in-out property <int> picking: -1;
+    // 颜色选择器关掉后把焦点拿回来，Esc 才继续有用。
+    changed picking => { if (self.picking < 0) { keys.focus(); } }
     property <bool> changed-before: App.changes.length > 0;
-    property <string> hint: gpu.asked ? gpu.proof : screen.asked ? screen.proof : keyboard.asked ? keyboard.proof : charge.asked ? charge.proof : "";
+    property <string> hint: gpu.asked ? gpu.proof : root.screen-proof != "" ? root.screen-proof : keyboard.asked ? keyboard.proof : charge.asked ? charge.proof : "";
+    property <string> screen-proof;
+    // 最高刷新率不高于最低时没有刷新率这一行。
+    property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
     pure function proof-text(level: int) -> string {
         level == 1 ? @tr("Confirmed") : level == 2 ? @tr("Firmware default") : level == 3 ? @tr("Applied") : @tr("Saved, not applied yet")
     }
 
     keys := FocusScope {
         key-pressed(event) => {
-            if (event.text == Key.Escape && root.picking >= 0) { root.picking = -1; return accept; }
+            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
             if (event.text == Key.Escape && !App.dialog.open) { App.open-window("hide"); return accept; }
             reject
         }
@@ -728,7 +761,10 @@ export component ModernPanel inherits Window {
             spacing: 8px;
             T { text: App.status.model; font-weight: 600; horizontal-stretch: 1; overflow: elide; min-width: 0px; }
             T { text: App.status.power-flow; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
-            T { text: @tr("Battery") + " " + App.status.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
+            T {
+                text: @tr("Battery") + " " + App.status.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
+                if App.status.health != "": Tooltip { Hint { text: @tr("Battery Health") + ": " + App.status.health; } }
+            }
         }
         HorizontalLayout {
             height: 98px;
@@ -736,13 +772,13 @@ export component ModernPanel inherits Window {
             Gauge {
                 horizontal-stretch: 1;
                 name: "CPU"; fan: 0; tint: Tone.cpu; points: App.cpu-curve;
-                temp: App.status.cpu-temp; rpm: App.status.cpu-fan; percent: App.cpu-fan-percent;
+                temp: App.status.cpu-temp; rpm: App.status.cpu-fan-text; percent: App.cpu-fan-percent;
                 clicked => { App.open-window("cpu"); }
             }
-            Gauge {
+            if !App.status.no-gpu: Gauge {
                 horizontal-stretch: 1;
                 name: "GPU"; fan: 1; tint: Tone.gpu; points: App.gpu-curve;
-                temp: App.status.gpu-temp; rpm: App.status.gpu-fan; percent: App.gpu-fan-percent;
+                temp: App.status.gpu-temp; rpm: App.status.gpu-fan-text; percent: App.gpu-fan-percent;
                 clicked => { App.open-window("gpu"); }
             }
         }
@@ -781,6 +817,10 @@ export component ModernPanel inherits Window {
             // 有 MUX 时多一个选项，名称一栏让出位置。
             property <[int]> modes: !App.status.mux-supported ? [1, 0, 3] : App.status.gpu-supported ? [1, 0, 2, 3] : [0, 2];
             property <int> now: App.status.gpu == 2 ? 2 : App.status.gpu-auto && App.status.gpu-supported ? 3 : App.status.gpu;
+            // 只剩下面的关闭程序按钮，或没有独显时不占位置。
+            property <bool> shown: App.status.ally || (!App.status.no-gpu && (App.status.mux-supported || !App.status.stop-gpu));
+            visible: self.shown;
+            height: self.shown ? 30px : 0px;
             name-width: App.status.mux-supported ? 86px : 122px;
             title: App.status.ally ? "GPU" : @tr("GPU Mode");
             value: App.status.ally || App.status.mux-supported ? "" : App.status.gpu == 1 ? @tr("off") : App.status.gpu == 0 ? @tr("on") : "";
@@ -795,11 +835,15 @@ export component ModernPanel inherits Window {
                 model: !App.status.mux-supported ? [@tr("Eco"), @tr("Standard"), @tr("Optimized")]
                     : App.status.gpu-supported ? [@tr("Eco"), @tr("Standard"), @tr("Ultimate"), @tr("Optimized")]
                     : [@tr("Standard"), @tr("Ultimate")];
+                tips: !App.status.mux-supported ? [Words.gpu-tip(1), Words.gpu-tip(0), Words.gpu-tip(3)]
+                    : App.status.gpu-supported ? [Words.gpu-tip(1), Words.gpu-tip(0), Words.gpu-tip(2), Words.gpu-tip(3)]
+                    : [Words.gpu-tip(0), Words.gpu-tip(2)];
                 index: gpu.modes[0] == gpu.now ? 0 : gpu.modes[1] == gpu.now ? 1 : gpu.modes.length > 2 && gpu.modes[2] == gpu.now ? 2 : gpu.modes.length > 3 && gpu.modes[3] == gpu.now ? 3 : -1;
                 enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == "";
                 selected(i) => { if (gpu.modes[i] == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", gpu.modes[i], 0); } }
             }
         }
+        if App.status.stop-gpu && !App.status.no-gpu: Act { height: 30px; text: @tr("Stop GPU Applications"); clicked => { App.act("stop-gpu", 0, 0); } }
         // 驱动错误、省电模式和 Armoury Crate：平时没有这一行。
         if App.status.gpu-error != "" || App.status.energy-saver || App.status.armoury: HorizontalLayout {
             height: 30px;
@@ -827,13 +871,15 @@ export component ModernPanel inherits Window {
             VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.controller; enabled: root.on; clicked => { App.act("controller-mode", 0, 0); } } }
             VerticalLayout { alignment: center; Act { height: 30px; text: @tr("Settings"); enabled: root.on; clicked => { App.open-window("controller"); } } }
         }
-        screen := Line {
+        if root.rates || App.status.no-gpu-model: Line {
+            changed asked => { root.screen-proof = self.asked ? self.proof : ""; }
             title: @tr("Screen");
             value: App.status.hz > 0 ? App.status.hz + " Hz" : "";
             level: 1;
             proof: App.status.hz <= 0 ? "" : App.status.screen-auto ? @tr("Fast only when plugged in") : @tr("Read from Windows");
-            Pick {
+            if root.rates: Pick {
                 horizontal-stretch: 1;
+                tips: [Words.screen-tip(0, App.status), Words.screen-tip(1, App.status), Words.screen-tip(2, App.status)];
                 label: @tr("Screen");
                 model: [@tr("Auto"), App.status.min-hz + " Hz", App.status.max-hz + " Hz"];
                 index: App.status.screen-auto ? 0 : App.status.hz == App.status.min-hz ? 1 : App.status.hz > App.status.min-hz ? 2 : -1;
@@ -842,11 +888,11 @@ export component ModernPanel inherits Window {
             }
         }
         // Mini LED、HDR 控制和双屏机型的分辨率，同一时间最多两项。
-        if App.status.miniled >= 0 || App.status.fhd >= 0 || (App.status.hdr && App.status.hdr-control >= 0): Line {
+        if root.rates && (App.status.miniled >= 0 || App.status.fhd >= 0 || (App.status.hdr && App.status.hdr-control >= 0)): Line {
             title: App.status.miniled >= 0 ? "Mini LED" : App.status.fhd >= 0 ? @tr("Resolution") : "HDR";
             if App.status.hdr && App.status.hdr-control >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: "HDR Control"; primary: App.status.hdr-control > 0; enabled: root.on; clicked => { App.act("hdr-control", 0, 0); } } }
             if App.status.miniled >= 0 && !(App.status.hdr && App.status.hdr-control >= 0): VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: Words.miniled(App.status.miniled); primary: App.status.miniled > 0; enabled: root.on && App.status.screen-on && !App.status.hdr; clicked => { App.act("miniled", 0, 0); } } }
-            if App.status.fhd >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.fhd > 0 ? "FHD" : "UHD"; enabled: root.on; clicked => { App.act("fhd", 0, 0); } } }
+            if App.status.fhd >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.fhd > 0 ? "FHD" : "UHD"; tip: Words.screen-tip(3, App.status); enabled: root.on; clicked => { App.act("fhd", 0, 0); } } }
         }
         if App.status.dimming >= 0: Line {
             title: @tr("Flicker-free Dimming");
@@ -1047,7 +1093,7 @@ export component ModernPanel inherits Window {
         }
     }
 
-    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
+    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
     AskSheet { }
 }
 
@@ -1078,10 +1124,13 @@ export component ModernWindow inherits Window {
     in-out property <int> sheet;
     property <bool> on: App.status.writable;
     in-out property <int> picking: -1;
+    // 颜色选择器关掉后把焦点拿回来，Esc 才继续有用。
+    changed picking => { if (self.picking < 0) { keys.focus(); } }
     property <color> fan-tint: root.fan == 0 ? Tone.cpu : root.fan == 1 ? Tone.gpu : root.fan == 3 ? #e08a00 : Tone.cpu;
 
     keys := FocusScope {
         key-pressed(event) => {
+            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
             if (event.text == Key.Escape && !App.dialog.open) { App.open-window("close"); return accept; }
             reject
         }
@@ -1140,21 +1189,24 @@ export component ModernWindow inherits Window {
                                 selected(i) => { root.fan = i == 2 && !App.status.has-mid ? 3 : i; }
                             }
                             Rectangle { horizontal-stretch: 1; }
-                            Act { plain: true; text: App.busy != "" ? App.busy + " " + App.busy-seconds + " s" : @tr("Measure top speed"); enabled: root.on && App.busy == ""; clicked => { App.act("calibrate", 0, 0); } }
+                            if App.status.can-calibrate: Act { plain: true; text: App.busy != "" ? App.busy + " " + App.busy-seconds + " s" : @tr("Measure top speed"); enabled: root.on && App.busy == ""; clicked => { App.act("calibrate", 0, 0); } }
                             Act { plain: true; text: @tr("Factory Defaults"); enabled: root.on; clicked => { App.act("fans-factory", 0, 0); } }
                             Act { primary: App.status.apply-fans; accent: root.fan-tint; text: App.status.apply-fans ? @tr("Curve in use") : @tr("Use this curve"); enabled: root.on; clicked => { App.act("apply-fans", App.status.apply-fans ? 0 : 1, 0); } }
                         }
                         area := Rectangle {
                             vertical-stretch: 1;
+                            property <[string]> speeds: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
+                            // 点纵轴切换转速和百分比。
+                            TouchArea { x: 0; width: 38px; mouse-cursor: pointer; clicked => { App.act("chart-rpm", 0, 0); } }
                             for i in 6: T {
                                 x: 0; y: plot.y + plot.height * (1 - i / 5) - 8px; width: 34px; height: 16px;
                                 horizontal-alignment: right;
-                                text: i * 20 + "%"; font-size: 11px; color: Tone.quiet;
+                                text: area.speeds.length > i * 2 ? area.speeds[i * 2] : ""; font-size: 11px; color: Tone.quiet;
                             }
                             for i in 10: T {
                                 x: plot.x + plot.width * i / 9 - 20px; y: parent.height - 16px; width: 40px; height: 16px;
                                 horizontal-alignment: center;
-                                text: 20 + i * 10 + (i == 9 ? "°C" : "°"); font-size: 11px; color: Tone.quiet;
+                                text: Words.degrees(20 + i * 10) + (i == 9 ? Words.unit() : "°"); font-size: 11px; color: Tone.quiet;
                             }
                             plot := Plot {
                                 x: 42px; y: 8px; width: parent.width - 60px; height: parent.height - 30px;
@@ -1175,9 +1227,14 @@ export component ModernWindow inherits Window {
                                 knob-fill: Tone.raised;
                                 knob: 12px;
                                 stroke: 2px;
+                                snap: App.clamp;
                                 enabled: root.on;
                             }
-                            property <int> tip: plot.held >= 0 ? plot.held : plot.hovered;
+                            property <int> tip: plot.tip;
+                            if plot.held >= 0 || plot.hovered >= 0: T {
+                                x: plot.x + 8px; y: plot.y + 6px; width: self.preferred-width; height: 16px;
+                                text: @tr("Hold SHIFT to drag all points together"); font-size: 11px; color: Tone.quiet;
+                            }
                             // 图上唯一的文字：当前工作点，或正在拖的点。
                             note := Rectangle {
                                 visible: self.show;
@@ -1193,8 +1250,8 @@ export component ModernWindow inherits Window {
                                 note-text := T {
                                     font-size: 12px;
                                     color: Tone.on-accent;
-                                    text: area.tip >= 0 ? note.temp + " °C, " + note.percent + "%"
-                                        : @tr("Now {0} °C, {1} RPM", note.temp, root.fan == 0 ? App.status.cpu-fan : root.fan == 1 ? App.status.gpu-fan : App.status.mid-fan);
+                                    text: area.tip >= 0 ? Words.temp(note.temp) + ", " + App.speed-label(root.fan, note.percent, App.chart-rpm)
+                                        : @tr("Now {0}, {1}", Words.temp(note.temp), root.fan == 0 ? App.status.cpu-fan-text : root.fan == 1 ? App.status.gpu-fan-text : App.status.mid-fan-text);
                                 }
                             }
                         }
@@ -1256,7 +1313,7 @@ export component ModernWindow inherits Window {
                                     maximum: App.status.temp-max;
                                     accent: self.value < App.status.temp-max ? Tone.cpu : Tone.quiet;
                                     actual: App.status.temp-limit;
-                                    enabled: root.on && App.status.admin;
+                                    enabled: root.on;
                                     committed(v) => { App.act("temp-limit", v, 0); }
                                 }
                                 if App.status.undervolts: Dial {
@@ -1265,7 +1322,7 @@ export component ModernWindow inherits Window {
                                     maximum: App.status.undervolt-max;
                                     accent: self.value < 0 ? Tone.cpu : Tone.quiet;
                                     actual: App.status.undervolt;
-                                    enabled: root.on && App.status.admin;
+                                    enabled: root.on;
                                     committed(v) => { App.act("undervolt", v, 0); }
                                 }
                                 if App.status.undervolts-igpu: Dial {
@@ -1274,7 +1331,7 @@ export component ModernWindow inherits Window {
                                     maximum: App.status.igpu-max;
                                     accent: self.value < 0 ? Tone.cpu : Tone.quiet;
                                     actual: App.status.igpu-undervolt;
-                                    enabled: root.on && App.status.admin;
+                                    enabled: root.on;
                                     committed(v) => { App.act("igpu-undervolt", v, 0); }
                                 }
                                 HorizontalLayout {
@@ -1286,7 +1343,7 @@ export component ModernWindow inherits Window {
                                         enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
                                         toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
                                     }
-                                    Act { height: 24px; text: @tr("Apply"); enabled: root.on && App.status.admin; clicked => { App.act("apply-tuning", 0, 0); } }
+                                    Act { height: 24px; text: @tr("Apply"); enabled: root.on; clicked => { App.act("apply-tuning", 0, 0); } }
                                     Act { height: 24px; text: @tr("Read Limits"); enabled: App.status.admin; clicked => { App.act("read-limits", 0, 0); } }
                                 }
                                 if App.status.tuning-note != "": T { text: App.status.tuning-note; font-size: 12px; color: Tone.quiet; wrap: word-wrap; }
@@ -1297,11 +1354,13 @@ export component ModernWindow inherits Window {
                             preferred-width: 0px;
                             alignment: start;
                             spacing: 5px;
-                            Group {
-                                title: @tr("GPU clocks");
-                                level: App.status.clocks-known ? 1 : 0;
-                                proof: !App.status.clocks-known ? @tr("The NVIDIA GPU is off.") : !App.status.admin ? @tr("Needs administrator") : @tr("Read from driver");
-                                for row in [
+                            if App.status.clocks-known: Group {
+                                title: App.status.gpu-name != "" ? App.status.gpu-name : @tr("GPU clocks");
+                                level: 1;
+                                proof: !App.status.admin ? @tr("Needs administrator") : @tr("Read from driver");
+                                for row in App.status.no-offsets ? [
+                                    { id: 2, name: @tr("Limit"), min: App.status.clock-min, max: 3000, step: 5 },
+                                ] : [
                                     { id: 0, name: @tr("Core"), min: App.status.core-min, max: App.status.core-max, step: 5 },
                                     { id: 1, name: @tr("clocks" => "Memory"), min: App.status.memory-min, max: App.status.memory-max, step: 5 },
                                     { id: 2, name: @tr("Limit"), min: App.status.clock-min, max: 3000, step: 5 },
@@ -1315,7 +1374,7 @@ export component ModernWindow inherits Window {
                                     none: row.id == 2 && self.value >= 3000;
                                     accent: row.id == 2 && self.value >= 3000 ? Tone.quiet : Tone.gpu;
                                     actual: row.id == 0 ? App.status.gpu-core : row.id == 1 ? App.status.gpu-memory : App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
-                                    enabled: root.on && App.status.clocks-known && App.status.admin;
+                                    enabled: root.on && App.status.clocks-known;
                                     committed(v) => {
                                         if (row.id == 0) { App.act("clock-offsets", v, App.status.gpu-memory); }
                                         if (row.id == 1) { App.act("clock-offsets", App.status.gpu-core, v); }
@@ -1323,7 +1382,7 @@ export component ModernWindow inherits Window {
                                     }
                                 }
                             }
-                            if App.gpu-extras.length > 0: Group {
+                            if App.status.clocks-known && App.gpu-extras.length > 0: Group {
                                 title: @tr("GPU Power");
                                 for row in App.gpu-extras: ExtraDial { item: row; tint: Tone.gpu; enabled: root.on; }
                             }
@@ -1331,11 +1390,16 @@ export component ModernWindow inherits Window {
                                 title: @tr("Fan hysteresis");
                                 for row in App.fan-extras: ExtraDial { item: row; tint: Tone.ink; enabled: root.on; }
                             }
+                            Switch {
+                                text: @tr("Clamp to Grid");
+                                checked: App.clamp;
+                                toggled(v) => { App.act("fan-clamp", v ? 1 : 0, 0); }
+                            }
                             HorizontalLayout {
                                 spacing: 8px;
                                 for list in [
                                     { id: "boost", label: @tr("CPU boost"), now: App.status.boost, model: [@tr("Boost off"), @tr("Boost on"), @tr("Aggressive"), @tr("Efficient Enabled"), @tr("Efficient Aggressive"), @tr("Aggressive at Guaranteed"), @tr("Efficient at Guaranteed")] },
-                                    { id: "power-mode", label: @tr("Windows power mode"), now: App.status.power-mode, model: [@tr("power mode" => "Balanced"), @tr("power mode" => "Performance"), @tr("Efficiency"), @tr("High performance plan")] },
+                                    { id: "power-mode", label: @tr("Windows power mode"), now: App.status.energy-saver ? 0 : App.status.power-mode, model: [@tr("power mode" => "Balanced"), @tr("power mode" => "Performance"), @tr("Efficiency"), @tr("High performance plan")] },
                                 ]: VerticalLayout {
                                     horizontal-stretch: 1;
                                     preferred-width: 0px;
@@ -1345,7 +1409,8 @@ export component ModernWindow inherits Window {
                                         height: 30px;
                                         min-width: 0px;
                                         accessible-label: list.label;
-                                        enabled: root.on;
+                                        // 省电模式开着时不能换电源模式。
+                                        enabled: root.on && !(list.id == "power-mode" && App.status.energy-saver);
                                         model: list.model;
                                         property <int> actual: list.now;
                                         current-index: list.now;
@@ -1385,6 +1450,7 @@ export component ModernWindow inherits Window {
                     text: @tr("Stay awake with the lid closed");
                     note: @tr("Only with an external screen and the charger connected");
                     checked: App.status.clamshell;
+                    tip: Words.tip("clamshell");
                     enabled: root.on;
                     toggled(v) => { App.act("clamshell", v ? 1 : 0, 0); }
                 }
@@ -1404,6 +1470,7 @@ export component ModernWindow inherits Window {
                     text: @tr("Stop NVIDIA services while the GPU is off");
                     note: App.status.admin ? "" : @tr("Needs administrator");
                     checked: App.status.nvidia-services;
+                    tip: Words.tip("nvidia");
                     enabled: App.status.admin;
                     toggled(v) => { App.act("nvidia-services", v ? 1 : 0, 0); }
                 }
@@ -1540,12 +1607,14 @@ export component ModernWindow inherits Window {
                 if App.status.aspm >= 0: Switch {
                     text: @tr("Disable PCIe Link State Management (plugged in)");
                     checked: App.status.aspm == 0;
+                    tip: Words.tip("aspm");
                     enabled: root.on;
                     toggled(v) => { App.act("aspm", v ? 0 : 2, 0); }
                 }
                 if App.status.standby-net >= 0: Switch {
                     text: @tr("Disable networking in Modern Standby");
                     checked: App.status.standby-net == 0;
+                    tip: Words.tip("standby");
                     enabled: root.on;
                     toggled(v) => { App.act("standby-net", v ? 0 : 1, 0); }
                 }
@@ -1599,17 +1668,41 @@ export component ModernWindow inherits Window {
                     text: @tr("ASUS background services");
                     note: App.status.admin ? App.status.asus-services + "/" + App.status.asus-installed : @tr("Needs administrator");
                     checked: App.status.asus-services > 0;
-                    enabled: root.on && App.status.admin;
+                    enabled: root.on;
                     toggled(v) => { App.act("asus-services", v ? 1 : 0, 0); }
                 }
                 if App.status.hibernate >= 0: Group {
                     title: @tr("Time to hibernate in sleep on battery");
-                    Pick {
-                        label: @tr("Time to hibernate in sleep on battery");
-                        model: [@tr("Off"), "15 min", "30 min", "60 min", "180 min"];
-                        index: App.status.hibernate == 0 ? 0 : App.status.hibernate <= 15 ? 1 : App.status.hibernate <= 30 ? 2 : App.status.hibernate <= 60 ? 3 : 4;
-                        enabled: root.on;
-                        selected(i) => { App.act("hibernate", i == 0 ? 0 : i == 1 ? 15 : i == 2 ? 30 : i == 3 ? 60 : 180, 0); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 30px;
+                        minutes := LineEdit {
+                            horizontal-stretch: 1;
+                            accessible-label: @tr("Time to hibernate in sleep on battery");
+                            enabled: root.on;
+                            input-type: number;
+                            placeholder-text: @tr("Off");
+                            property <int> actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
+                            property <int> now: self.actual;
+                            changed actual => { self.now = self.actual; self.show(); }
+                            function show() { self.text = self.now == 0 ? "" : self.now; }
+                            function set(to: int) {
+                                self.now = Math.clamp(to, 0, 3000000);
+                                self.show();
+                                App.act("hibernate", self.now, 0);
+                            }
+                            function commit() {
+                                if (self.text == "") { if (self.now != 0) { self.set(0); } }
+                                else if (self.text.is-float() && self.text.to-float() != self.now) { self.set(self.text.to-float().clamp(0, 3000000)); }
+                                else { self.show(); }
+                            }
+                            init => { self.show(); }
+                            accepted => { self.commit(); }
+                            changed has-focus => { if (!self.has-focus) { self.commit(); } }
+                        }
+                        T { text: "min"; color: Tone.quiet; }
+                        Act { width: 32px; height: 30px; text: "−"; enabled: root.on; clicked => { minutes.set(minutes.now - 10); } }
+                        Act { width: 32px; height: 30px; text: "+"; enabled: root.on; clicked => { minutes.set(minutes.now + 10); } }
                     }
                 }
             }
@@ -1639,7 +1732,17 @@ export component ModernWindow inherits Window {
                 Group {
                     title: @tr("Opacity");
                     value: opacity-range.value + "%";
-                    opacity-range := Range { label: @tr("Opacity"); minimum: 20; maximum: 100; step: 5; actual: App.status.overlay-opacity; committed(v) => { App.act("overlay-opacity", v, 0); } }
+                    opacity-range := Range { label: @tr("Opacity"); minimum: 0; maximum: 100; step: 5; actual: App.status.overlay-opacity; committed(v) => { App.act("overlay-opacity", v, 0); } }
+                }
+                HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    Swatch { width: 32px; slot: 10; label: "CPU " + @tr("Color"); line: Tone.quiet; clicked => { root.picking = 10; } }
+                    T { text: "CPU " + @tr("Color"); }
+                    Swatch { width: 32px; slot: 11; label: "GPU " + @tr("Color"); line: Tone.quiet; clicked => { root.picking = 11; } }
+                    T { text: "GPU " + @tr("Color"); }
+                    Rectangle { horizontal-stretch: 1; }
+                    Act { text: @tr("Reset"); clicked => { App.act("overlay-reset", 0, 0); } }
                 }
                 T { text: @tr("Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."); wrap: word-wrap; font-size: 12px; color: Tone.quiet; }
             }
@@ -1647,12 +1750,18 @@ export component ModernWindow inherits Window {
                 title: @tr("Shown in this preset");
                 for block[i] in [
                     "FPS", @tr("Temperatures"), @tr("Fan speed"), @tr("Power chart"), @tr("Power"), @tr("Load"),
-                    @tr("clocks" => "Clocks"), "RAM / VRAM", @tr("Names"), @tr("One line"), @tr("Battery, when unplugged"),
+                    @tr("clocks" => "Clocks"), "RAM / VRAM", @tr("Names"), @tr("One line"),
                 ]: Switch {
                     text: block;
                     note: i == 0 && !App.status.admin ? @tr("Needs administrator") : "";
                     checked: Math.mod(Math.floor(App.status.overlay-blocks / Math.pow(2, i)), 2) == 1;
                     toggled(v) => { App.act("overlay-block", i, v ? 1 : 0); }
+                }
+                // 三种状态，点一次换一种。
+                Switch {
+                    text: Words.overlay-battery(App.status.overlay-battery);
+                    checked: App.status.overlay-battery != 0;
+                    toggled => { App.act("overlay-battery", 0, 0); }
                 }
             }
         }
@@ -1703,6 +1812,6 @@ export component ModernWindow inherits Window {
             }
         }
     }
-    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
+    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
     AskSheet { busy: ""; }
 }

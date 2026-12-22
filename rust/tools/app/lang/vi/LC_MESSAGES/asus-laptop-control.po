@@ -85,6 +85,9 @@ msgstr "Pin"
 msgid "Battery Charge Limit"
 msgstr "Giới hạn sạc"
 
+msgid "Battery Health"
+msgstr "Sức khoẻ pin"
+
 msgid "Battery State"
 msgstr "Trạng thái pin"
 
@@ -199,6 +202,12 @@ msgstr "Tắt khi gập máy xuống"
 msgid "Disable screen overdrive"
 msgstr "Tắt Overdrive"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Tắt chế độ ngủ khi đóng nắp lúc đang cắm sạc và có màn hình ngoài kết nối"
+
+msgid "Disables dGPU to save battery"
+msgstr "Tắt GPU rời để tiết kiệm pin"
+
 msgid "Dock"
 msgstr "Dock kết nối"
 
@@ -213,6 +222,9 @@ msgstr "Tăng tốc năng động"
 
 msgid "Eco"
 msgstr "Tiết kiệm"
+
+msgid "Enables dGPU for standard use"
+msgstr "Bật GPU rời song song với GPU tích hợp"
 
 msgid "Energy Settings"
 msgstr "Các chế độ năng lượng"
@@ -261,6 +273,9 @@ msgstr "Cài đặt GPU"
 
 msgid "High"
 msgstr "Cao"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Giữ SHIFT để kéo tất cả các điểm cùng lúc"
 
 msgid "Hysteresis Down"
 msgstr "Trễ giảm"
@@ -340,6 +355,9 @@ msgstr "Cảnh báo pin yếu ở"
 msgid "Low battery alert"
 msgstr "Cảnh báo pin yếu"
 
+msgid "Max refresh rate for lower latency"
+msgstr "Tần số quét tối đa để có độ trễ thấp"
+
 msgid "Medium"
 msgstr "Vừa phải"
 
@@ -412,6 +430,9 @@ msgstr "Nguồn"
 msgid "Power Limits"
 msgstr "Giới hạn công suất"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Ngăn các thiết bị PCIe vào trạng thái nhàn rỗi tiết kiệm điện.\nKhuyến nghị nếu bạn gặp tình trạng treo ngẫu nhiên hoặc phần cứng không phản hồi."
+
 msgid "Primary"
 msgstr "Chính"
 
@@ -447,6 +468,9 @@ msgstr "Logo ROG"
 
 msgid "Rotate 180°"
 msgstr "Xoay 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Chỉ dùng GPU rời, tối đa hóa FPS"
 
 msgid "Run on Startup"
 msgstr "Chạy khi khởi động"
@@ -493,8 +517,17 @@ msgstr "Ngưng tất cả app dùng GPU khi đổi sang chế độ Eco"
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Dừng/khởi động dịch vụ NVIDIA theo trạng thái dGPU"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Dừng các dịch vụ NVIDIA khi GPU rời bị tắt\nvà tự khởi động lại khi GPU được bật"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Ngăn các tác vụ nền như Windows Update\nlàm nóng máy khi ngủ và làm cạn pin."
+
 msgid "Strobe"
 msgstr "Nhấp nháy"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Chuyển về Tiết kiệm khi dùng pin và Tiêu chuẩn khi cắm sạc"
 
 msgid "Sync with laptop"
 msgstr "Đồng bộ với laptop"
@@ -504,6 +537,12 @@ msgstr "Mặc định hệ thống"
 
 msgid "Temperature Target"
 msgstr "Nhiệt độ đích"
+
+msgid "Test Layout"
+msgstr "Bố cục thử"
+
+msgid "Thank You"
+msgstr "Cảm ơn"
 
 msgid "Toggle Aura"
 msgstr "Bật tắt Aura"

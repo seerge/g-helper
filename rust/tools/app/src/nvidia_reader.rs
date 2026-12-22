@@ -5,8 +5,8 @@
 //! `app/Gpu/NVidia/NvmlHelper.cs` 的 Init、GetGpuPower、GetMemoryInfo、Shutdown。
 //! 决策逻辑都来自 `asus_planner::silicon::{nvidia, nvapi}`，这里只做动态加载和调用。
 //!
-//! 温度只在 Active 时读取。源码的 ShouldRefresh 在 Asleep 时也会定期读温度，
-//! 可能唤醒独显，这里不实现，由调用方回退到 ACPI 温度。
+//! 温度只在 Active 时读取。源码在 Asleep 时先沿用上一次的温度，到了 ShouldRefresh 给的
+//! 时间再读一次，可能唤醒独显；这里到时间不再读，由调用方回退到 ACPI 温度。
 //! 写入只有 `NvidiaClocks` 的时脉偏移和时脉上限；不实现 KillGPUApps。
 //! 独显不处于 Active 时，除 GetCurrentPstate 外不调用任何 NVAPI / NVML 读数接口。
 
@@ -18,10 +18,10 @@ use asus_planner::silicon::nvapi::{
 };
 use asus_planner::silicon::nvidia::{
     ClockBounds, ClockLimitChange, GpuState, MemoryRead, NVML_GPU_INDEX, OffsetConfig, PowerRead,
-    StateRead, VramMiB, classify_gpu_state, decode_clock_limit, decode_clock_offsets,
-    decode_nvml_memory, first_laptop_gpu, gpu_clock_mhz, gpu_power_read, gpu_power_value,
-    gpu_state_read, gpu_use, max_gpu_power, nvml_interval_ms, plan_clock_limit, plan_clock_offsets,
-    vram_read,
+    StateRead, VramMiB, asleep_refresh_due, classify_gpu_state, decode_clock_limit,
+    decode_clock_offsets, decode_nvml_memory, first_laptop_gpu, gpu_clock_mhz, gpu_power_read,
+    gpu_power_value, gpu_state_read, gpu_use, max_gpu_power, nvml_interval_ms, plan_clock_limit,
+    plan_clock_offsets, vram_read,
 };
 use std::ffi::c_void;
 use std::os::windows::process::CommandExt;
@@ -82,6 +82,9 @@ pub(crate) unsafe fn proc_address<F: Copy>(module: HMODULE, name: &[u8]) -> Opti
 struct NvApi {
     query: QueryInterfaceFn,
 }
+
+/// `IsClockOffsetSupported` 为假：驱动给的范围最大值不高于最小值。
+pub const NO_OFFSETS: &str = "the driver reports no adjustable P0 offsets";
 
 /// 正在使用的 NVAPI。.NET 不卸载 P/Invoke 加载的 DLL；这里没有人用时就卸载。
 struct Loaded {
@@ -466,6 +469,8 @@ pub struct NvidiaReader {
     power: Option<f32>,
     vram_tick: i64,
     vram: Option<VramMiB>,
+    /// 上一次 Active 时的温度和读到它的时间。
+    temperature: (Option<i32>, i32),
 }
 
 /// `SetClocks`、`SetMaxGPUClock` 及其读回。只在独显 Active 时访问，
@@ -569,7 +574,7 @@ impl NvidiaClocks {
                     return if reading.successful && reading.offset_supported {
                         Ok(reading.offsets_mhz)
                     } else {
-                        Err(String::from("the driver reports no adjustable P0 offsets"))
+                        Err(String::from(NO_OFFSETS))
                     };
                 }
                 nvapi::STATUS_INCOMPATIBLE_VERSION => {}
@@ -670,29 +675,30 @@ impl NvidiaReader {
 
     /// `new NvidiaGpuControl()` 的 GetInternalDiscreteGpu 部分。FullName 与
     /// 超频上下限只服务写入路径，这里不读。
-    pub fn open(fresh: bool) -> Option<Self> {
+    /// `nvml_seconds` 是设置 `nv_interval`：两次读功耗和显存之间至少隔几秒。
+    pub fn open(fresh: bool, nvml_seconds: i32) -> Option<Self> {
         Some(Self {
             driver: Driver::open(fresh)?,
             nvml: Nvml::default(),
             last_state: GpuState::Off,
             last_state_tick: -asus_planner::silicon::nvidia::STATE_CACHE_MS,
-            // `AppConfig.Get("nv_interval", 0) * 1000`。
-            nvml_interval: nvml_interval_ms(0),
+            nvml_interval: nvml_interval_ms(nvml_seconds),
             power_tick: 0,
             power: None,
             vram_tick: 0,
             vram: None,
+            temperature: (None, 0),
         })
     }
 
     /// 按 `HardwareControl.ReadSensorsOverlay` 的顺序：使用率、显存、时脉、功耗。
     /// 每项各自做一次状态检查，500 ms 内复用缓存状态。功耗和显存要用 NVML，只在 `nvml` 为真时读。
-    pub fn read(&mut self, nvml: bool) -> NvidiaReading {
+    pub fn read(&mut self, nvml: bool, cpu_celsius: f32) -> NvidiaReading {
         let usage_percent = self.gpu_use();
         let vram_mib = nvml.then(|| self.vram_info()).flatten();
         let clock_mhz = self.gpu_clock();
         let power_w = nvml.then(|| self.gpu_power()).flatten();
-        let temperature_c = self.gpu_temperature();
+        let temperature_c = self.gpu_temperature(cpu_celsius);
         NvidiaReading {
             state: self.last_state,
             usage_percent,
@@ -744,16 +750,22 @@ impl NvidiaReader {
         )
     }
 
-    /// `ReadCurrentTemperature`：非 Active 时不调用 GetThermalSettings。
-    /// 0 至 124 以外的值按 `HardwareControl.GetGPUTemp` 丢弃。
-    pub fn gpu_temperature(&mut self) -> Option<i32> {
-        if self.gpu_state() != GpuState::Active {
-            return None;
+    /// `GetCurrentTemperature`：Off 为空；非 Active 时不调用 GetThermalSettings，沿用上一次的值，
+    /// 直到源码该重读的时间。0 至 124 以外的值按 `HardwareControl.GetGPUTemp` 丢弃。
+    pub fn gpu_temperature(&mut self, cpu_celsius: f32) -> Option<i32> {
+        let now = tick() as i32;
+        let (last, read_at) = self.temperature;
+        match self.gpu_state() {
+            GpuState::Off => return None,
+            GpuState::Asleep => {
+                return last.filter(|_| !asleep_refresh_due(last, read_at, now, cpu_celsius));
+            }
+            GpuState::Active => {}
         }
-        self.driver
-            .nvapi
-            .gpu_temperature(self.driver.gpu)
-            .filter(|value| (0..125).contains(value))
+        if let Some(value) = self.driver.nvapi.gpu_temperature(self.driver.gpu) {
+            self.temperature = (Some(value), now);
+        }
+        self.temperature.0.filter(|value| (0..125).contains(value))
     }
 
     /// `GetGpuPower`：Off 时关闭 NVML 并返回 null，Asleep 返回 0，

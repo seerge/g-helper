@@ -64,6 +64,14 @@ pub fn select_profile_curve(
         asus_acpi::fix_fan_curve(&mut curve, clamp_fan_dots)
             .expect("selected fan curve always has sixteen bytes");
     }
+    // `LoadProfile`: two points of a stock profile may share a temperature.
+    let mut old = 0;
+    for temp in &mut curve[..8] {
+        if *temp == old {
+            *temp += 1;
+        }
+        old = *temp;
+    }
     curve
 }
 
@@ -72,6 +80,30 @@ pub fn adjust_all(curve: &mut [u8; 16], delta_x: i32, delta_y: i32) {
         curve[index] = (i32::from(curve[index]) + delta_x).clamp(20, 110) as u8;
         curve[index + 8] = (i32::from(curve[index + 8]) + delta_y).clamp(0, 100) as u8;
     }
+}
+
+/// Shift drag in `Fans.ChartCPU_MouseMove`: the point under the mouse moves
+/// sideways, every point moves up or down with it.
+pub fn adjust_all_from_point(
+    curve: &mut [u8; 16],
+    index: usize,
+    x: i32,
+    y: i32,
+    clamp_fan_dots: bool,
+) {
+    if index >= 8 {
+        return;
+    }
+    let mut x = x.clamp(20, 110);
+    let floor = ((x - 70) as f32 * 1.2).round() as i32;
+    let y = y.clamp(0, 100).max(floor);
+    if clamp_fan_dots {
+        let min_x = 30 + index as i32 * 10;
+        x = x.clamp(min_x, min_x + 9);
+    }
+    let delta_y = y - i32::from(curve[index + 8]);
+    curve[index] = x as u8;
+    adjust_all(curve, 0, delta_y);
 }
 
 pub fn adjust_curve_point(

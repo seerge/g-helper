@@ -51,10 +51,11 @@ fn create(administrator: bool) -> Result<(), String> {
         "LeastPrivilege"
     };
     // 命令行参数建不出“仅本用户登录、电池下也运行”的任务，所以用 XML。
-    let xml = format!(
-        r#"<?xml version="1.0" encoding="UTF-16"?>
+    let xml = |reconnect: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <Triggers><LogonTrigger><UserId>{user}</UserId></LogonTrigger></Triggers>
+  <Triggers><LogonTrigger><UserId>{user}</UserId><Delay>PT1S</Delay></LogonTrigger>{reconnect}</Triggers>
   <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>{level}</RunLevel></Principal></Principals>
   <Settings>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
@@ -64,13 +65,22 @@ fn create(administrator: bool) -> Result<(), String> {
   </Settings>
   <Actions Context="Author"><Exec><Command>{}</Command><Arguments>--hidden</Arguments></Exec></Actions>
 </Task>"#,
-        escape(&program.to_string_lossy())
+            escape(&program.to_string_lossy())
+        )
+    };
+    // 快速切换用户后回到这个帐户时也启动；不监听解锁，那每次都会触发。
+    // Windows 不接受这个触发器时，至少保留登录触发器。
+    let reconnect = format!(
+        "<SessionStateChangeTrigger><StateChange>ConsoleConnect</StateChange><UserId>{user}</UserId><Delay>PT1S</Delay></SessionStateChangeTrigger>"
     );
-    register(TASK, &xml)?;
-    if !administrator {
-        return Ok(());
-    }
-    let folder = escape(&variable("APPDATA")?);
+    register(TASK, &xml(&reconnect)).or_else(|_| register(TASK, &xml("")))?;
+    if administrator { create_boot() } else { Ok(()) }
+}
+
+/// `ScheduleCharge`。
+fn create_boot() -> Result<(), String> {
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    let folder = escape(&std::env::var("APPDATA").map_err(|_| "APPDATA is not set")?);
     let boot = format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -149,6 +159,13 @@ fn command(xml: &str) -> Option<String> {
     )
 }
 
+/// 与源码一样，主任务改不了时仍然补开机任务。
+fn log_repair(result: Result<(), String>) {
+    if let Err(error) = result {
+        crate::journal::write(&format!("startup task: {error}"));
+    }
+}
+
 /// `StartupCheck`：任务里的程序已经不在，或者比这个旧，才改成这个。
 pub fn repair(administrator: bool) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
@@ -158,17 +175,31 @@ pub fn repair(administrator: bool) -> Result<(), String> {
         .output()
         .map_err(|error| format!("schtasks.exe: {error}"))?;
     let text = String::from_utf8_lossy(&output.stdout);
-    // 没有任务就是用户没有打开；路径含非 ASCII 字符时输出的编码不定，不判断。
-    let Some(scheduled) = command(&text).filter(|path| output.status.success() && path.is_ascii())
-    else {
-        return Ok(());
-    };
-    let scheduled = Path::new(&scheduled);
-    let older = || Some(file_version(scheduled)? < file_version(&program)?);
-    if scheduled.exists() && older() != Some(true) {
+    // 没有任务就是用户没有打开。
+    if !output.status.success() {
         return Ok(());
     }
-    create(administrator)
+    // 路径含非 ASCII 字符时输出的编码不定，不判断。
+    if let Some(scheduled) = command(&text).filter(|path| path.is_ascii()) {
+        let scheduled = Path::new(&scheduled);
+        let older = || Some(file_version(scheduled)? < file_version(&program)?);
+        if !scheduled.exists() || older() == Some(true) {
+            log_repair(create(administrator));
+        }
+    }
+    // 缺少开机任务时补上；它只有管理员能建。
+    if administrator && !schtasks(&["/Query", "/TN", BOOT_TASK])? {
+        create_boot()?;
+    }
+    Ok(())
+}
+
+/// `ReScheduleAdmin`：有任务时重建，这样才有最高权限和开机任务。
+pub fn reschedule(administrator: bool) -> Result<(), String> {
+    if administrator && scheduled()? {
+        create(administrator)?;
+    }
+    Ok(())
 }
 
 pub fn set(enabled: bool, administrator: bool) -> Result<bool, SettingError> {

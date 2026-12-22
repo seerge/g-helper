@@ -88,6 +88,9 @@ msgstr "Baterie"
 msgid "Battery Charge Limit"
 msgstr "Limita de încărcare a bateriei"
 
+msgid "Battery Health"
+msgstr "Sănătatea bateriei"
+
 msgid "Battery State"
 msgstr "Starea bateriei"
 
@@ -181,11 +184,20 @@ msgstr "Dezactivează când bateria e folosită"
 msgid "Disable screen overdrive"
 msgstr "Dezactivează screen overdrive"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Dezactivează somnul la închiderea capacului când este la priză și monitorul extern este conectat"
+
+msgid "Disables dGPU to save battery"
+msgstr "Dezactivează dGPU pentru a economisi bateria"
+
 msgid "Download"
 msgstr "Descarcă"
 
 msgid "Drivers and Software"
 msgstr "Drivers și Aplicații"
+
+msgid "Enables dGPU for standard use"
+msgstr "Activează dGPU pentru uz standard"
 
 msgid "Energy Settings"
 msgstr "Setări energie"
@@ -222,6 +234,9 @@ msgstr "Setări GPU"
 
 msgid "High"
 msgstr "Ridicat"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Țineți apăsat SHIFT pentru a trage toate punctele împreună"
 
 msgid "Hysteresis Down"
 msgstr "Histerezis jos"
@@ -276,6 +291,9 @@ msgstr "Avertizare baterie scăzută la"
 
 msgid "Low battery alert"
 msgstr "Alertă baterie descărcată"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Rata maximă de reîmprospătare pentru latență mai mică"
 
 msgid "Medium"
 msgstr "Mediu"
@@ -352,6 +370,9 @@ msgstr "Alimentare"
 msgid "Power Limits"
 msgstr "Limite de putere"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Împiedică dispozitivele PCIe să intre în stări inactive cu consum redus.\nRecomandat dacă întâmpinați blocaje aleatorii sau hardware care nu răspunde."
+
 msgid "Profile"
 msgstr "Profil"
 
@@ -378,6 +399,9 @@ msgstr "Logo-ul ROG"
 
 msgid "Rotate 180°"
 msgstr "Rotire 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Rutează ecranul laptop-ului spre dGPU, maximizând FPS"
 
 msgid "Run on Startup"
 msgstr "Rulează la pornirea sistemului"
@@ -415,14 +439,26 @@ msgstr "Încet"
 msgid "Startup and shutdown animation"
 msgstr "Animație la pornire și oprire"
 
+msgid "Stop GPU Applications"
+msgstr "Oprește aplicațiile care folosesc GPU"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Opriți toate aplicațiile care folosesc GPU când treceți în modul Eco"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Oprește/pornește serviciile NVIDIA în funcție de starea dGPU"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Oprește serviciile NVIDIA când GPU-ul dedicat este dezactivat\nși le repornește automat când GPU-ul este activat"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Împiedică sarcinile din fundal, precum Windows Update,\nsă încălzească laptopul adormit și să descarce bateria."
+
 msgid "Strobe"
 msgstr "Stroboscop"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Schimbă la modul Eco pe baterie și la Standard când este conectat"
 
 msgid "Sync with laptop"
 msgstr "Sincronizează cu laptopul"
@@ -435,6 +471,12 @@ msgstr "Implicit sistem"
 
 msgid "Temperature Target"
 msgstr "Temperatura țintă"
+
+msgid "Test Layout"
+msgstr "Aspect de test"
+
+msgid "Thank You"
+msgstr "Mulțumesc"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Timp până la Hibernare în mod repaus pe baterie"

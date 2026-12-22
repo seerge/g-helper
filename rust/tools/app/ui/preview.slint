@@ -7,11 +7,11 @@ import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverla
 component Fill {
     init => {
         App.status = {
-            model: "ROG Zephyrus G14 GA401QM", cpu-temp: 62, cpu-fan: 2900, gpu-temp: 59, gpu-fan: 0,
+            model: "ROG Zephyrus G14 GA401QM", cpu-temp: 62, cpu-fan: 2900, gpu-temp: 59, gpu-fan: 0, cpu-fan-text: "2900RPM", gpu-fan-text: "0RPM", gpu-name: "NVIDIA GeForce RTX 3060 Laptop GPU",
             mode: 0, gpu: 0, gpu-auto: true, gpu-supported: true, hz: 120, max-hz: 120, screen-auto: true,
             power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, charge: 96.4, startup: true, fn-lock: 0,
-            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
-            xgm: -1, xgm-light: -1, apply-fans: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 85, overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60,
+            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295.1", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
+            xgm: -1, xgm-light: -1, apply-fans: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 50, overlay-battery: -1, overlay-cpu-color: 3988735, overlay-gpu-color: 65360, overlay-cpu-hex: "#3CDCFF", overlay-gpu-hex: "#00FF50", overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60, can-calibrate: true,
             ram: "6.0 / 15.4 GB", health: "91%", power-flow: "", app-memory: "18 MB"
         };
         App.bindings = [{slot: 0, label: "M1", action: 0}, {slot: 1, label: "M2", action: 1}, {slot: 2, label: "M3", action: 16}, {slot: 3, label: "M4/ROG", action: 17}, {slot: 4, label: "FN+F4", action: 7}, {slot: 5, label: "FN+C", action: 11}, {slot: 6, label: "FN+V", action: 18, custom: "calc.exe"}];
@@ -48,6 +48,16 @@ export component PreviewCustomFans inherits ClassicFans { Fill { } Custom { } }
 export component PreviewCustomModern inherits ModernWindow { Fill { } Custom { } }
 export component PreviewCustomPanel inherits ModernPanel { Fill { } Custom { } }
 export component PreviewClassic inherits ClassicWindow { Fill { } }
+// 没有 Eco 的机型。
+component NoEco { in property <bool> mux; init => { App.status.gpu-supported = false; App.status.stop-gpu = true; App.status.mux-supported = root.mux; App.status.clocks-known = false; App.status.fahrenheit = true; } }
+export component PreviewStop inherits ClassicWindow { Fill { } NoEco { } }
+export component PreviewStopMux inherits ClassicWindow { Fill { } NoEco { mux: true; } }
+export component PreviewStopPanel inherits ModernPanel { Fill { } NoEco { } }
+export component PreviewStopMuxPanel inherits ModernPanel { Fill { } NoEco { mux: true; } }
+export component PreviewStopFans inherits ClassicFans { Fill { } NoEco { } }
+export component PreviewNoGpu inherits ClassicWindow { Fill { } NoEco { } init => { App.status.no-gpu = true; } }
+export component PreviewNoGpuPanel inherits ModernPanel { Fill { } NoEco { } init => { App.status.no-gpu = true; } }
+export component PreviewGpuTab inherits ClassicFans { Fill { } init => { App.status.no-offsets = true; } tab: 1; }
 export component PreviewFans inherits ClassicFans { Fill { } }
 export component PreviewExtra inherits ClassicExtra { Fill { } }
 export component PreviewDialog inherits ClassicWindow {
@@ -94,7 +104,9 @@ export component PreviewOverlay inherits Overlay {
     cpu: { name: "Ryzen 5900HS", temp: "CPU: 82°", fan: "4300RPM", power: "34.9W", usage: 41, clock: "3900MHz", memory: "11.2GB", memory-usage: 72 };
     cpu-area: "M 0 26 L 40 24 L 80 27 L 120 22 L 120 37 L 0 37 Z";
     gpu-area: "M 0 8 L 40 4 L 80 9 L 120 1 L 120 22 L 80 27 L 40 24 L 0 26 Z";
-    battery-level: "83%"; battery-rate: "-96.1W";
+    cpu-line: "M 0 26 L 40 24 L 80 27 L 120 22";
+    gpu-line: "M 0 8 L 40 4 L 80 9 L 120 1";
+    battery-level: "83%"; battery-percent: 83; battery-charging: true; battery-rate: "+96.1";
 }
 export component PreviewOverlayLine inherits PreviewOverlay {
     init => { self.show = { fps: true, temp: true, chart: true, power: true, one-line: true }; }

@@ -10,7 +10,7 @@ use crate::control::{Control, ghelper_int, ghelper_value};
 use crate::peripherals::bus;
 use crate::peripherals::manager::{Command, Devices};
 use crate::windows_settings::on_ac_power;
-use crate::{audio, dynamic_lighting, journal, screen_colors};
+use crate::{audio, dynamic_lighting, journal, screen_colors, windows_sensors};
 use asus_acpi::{AcpiKeyboard, DeviceId, gpu_eco_device};
 use asus_hid::WindowsHidProvider;
 use asus_model::ModelIdentity;
@@ -21,7 +21,7 @@ use asus_planner::input::aura::{
     DirectStep, HEAT_STOPS, InitStep, Power, PowerStep, SolidContext, ZONE_TEST, ZonePower,
     ambient_zones, apply_power, battery_color, color_dim, detect, direct_brightness, direct_legacy,
     direct_lightbar, direct_solid, gpu_mode_color, gradient, has_custom, heatmap_color, html_color,
-    init, mode_reports, modes, speed_byte, wheel_report,
+    init, mode_reports, modes, sleep_turns_light_off, speed_byte, wheel_report,
 };
 use asus_planner::input::hid::{
     ASUS_ID, AURA_ID, INPUT_ID, MAIN_AURA_PIDS, REAR_LIGHT_PIDS, padded_feature, probe_response,
@@ -31,6 +31,7 @@ use asus_planner::input::lamp::{
     zone_colors,
 };
 use asus_planner::input::mkey;
+use asus_planner::telemetry::select_cpu_temperature;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
@@ -120,6 +121,8 @@ pub struct Aura {
     devices: OnceLock<Arc<Devices>>,
     /// `sessionLock`：锁屏时不取屏幕颜色。
     pub locked: AtomicBool,
+    /// `backlightActivity` 的反面：闲置后关了键盘灯。
+    pub idle: AtomicBool,
 }
 
 #[derive(Default)]
@@ -230,13 +233,31 @@ impl Control {
         let _ = self.aura.control.set(Arc::downgrade(self));
     }
 
+    /// 后台线程要用时取得自己的引用。
+    pub fn shared(&self) -> Option<Arc<Self>> {
+        self.aura.control.get()?.upgrade()
+    }
+
     /// `isACPI`。
     fn acpi_light(&self) -> bool {
         self.model.is_tuf() || self.model.is_vivo_zen_pro()
     }
 
     pub fn white_light(&self) -> bool {
-        self.model.is_white() || self.aura.detection().is_some_and(|found| found.white)
+        self.is_white() || self.aura.detection().is_some_and(|found| found.white)
+    }
+
+    /// `IsWhite`。
+    fn is_white(&self) -> bool {
+        self.model.is_white() || self.is("no_rgb")
+    }
+
+    /// `SleepBrightness`：关屏时留着键盘灯。
+    pub fn keeps_sleep_light(&self) -> bool {
+        let saved = self.memory().key_power;
+        let saved = saved.map(|states| states & POWER_SLEEP != 0);
+        let saved = saved.or_else(|| ghelper_int("keyboard_sleep").map(|value| value == 1));
+        !sleep_turns_light_off(self.model.is_sleep_backlight(), saved)
     }
 
     /// `labelBacklight`：屏幕取色会多用一些资源。
@@ -302,10 +323,11 @@ impl Control {
                             Some(&response),
                             model.is_strix(),
                             model.is_z13(),
-                            model.is_white(),
+                            self.is_white(),
                         );
                         if let Some(found) = found {
                             journal::write(&format!("keyboard light: {found:?}"));
+                            self.set_option("backlight_type", found.raw_type.into());
                             let _ = self.aura.detection.set(found);
                         }
                         Ok(())
@@ -328,12 +350,22 @@ impl Control {
         }
     }
 
-    /// `ApplyBrightness`：依次写 ACPI 和 HID；机型往往只有其中一种，有一种收下就算成功。
-    pub fn send_level(&self, level: i32) -> Result<(), String> {
-        let ally = self.model.is_ally();
-        if level == 0 {
-            self.aura.live().on = false;
+    /// `Charge`：登录之前先叫醒 Z13 的键盘。
+    pub fn wake_keyboard(&self) {
+        let messages: [&[u8]; 2] = [b"]ASUS Tech.Inc.", &[AURA_ID, 0xc0, 0x03, 0x01]];
+        if let Err(error) = write(&keyboards(), &messages) {
+            journal::write(&format!("keyboard before sign-in: {error}"));
         }
+    }
+
+    /// `StartupBacklight`：登录之前只写亮度，不管灯效。
+    pub fn startup_backlight(&self) -> Result<(), String> {
+        self.direct_level(self.keyboard().0)
+    }
+
+    /// `DirectBrightness`：依次写 ACPI 和 HID；机型往往只有其中一种，有一种收下就算成功。
+    fn direct_level(&self, level: i32) -> Result<(), String> {
+        let ally = self.model.is_ally();
         let results = direct_brightness(level, self.acpi_light(), ally)
             .into_iter()
             .map(|step| match step {
@@ -345,7 +377,16 @@ impl Control {
                 BrightnessStep::ApplyAura => Ok(()),
             })
             .collect();
-        accepted(results)?;
+        accepted(results)
+    }
+
+    /// `ApplyBrightness`。
+    pub fn send_level(&self, level: i32) -> Result<(), String> {
+        let ally = self.model.is_ally();
+        if level == 0 {
+            self.aura.live().on = false;
+        }
+        self.direct_level(level)?;
         if level > 0 {
             let mut live = self.aura.live();
             live.init |= !live.on;
@@ -426,6 +467,11 @@ impl Control {
         self.software_look(look.mode, true)?;
         self.repeat(run, look.mode, Duration::from_millis(every));
         Ok(())
+    }
+
+    /// 源码每次同步都从设置里读灯效。外设线程只有一份副本，灯效还没写过时先给它，不触发同步。
+    pub fn share_saved_look(&self) {
+        self.share_look(self.look(), false);
     }
 
     /// `SyncMice`、`SyncKeyboards`、`SyncHeadsets`；键盘自己执行的灯效才同步。
@@ -525,10 +571,20 @@ impl Control {
 
     fn software_look(&self, mode: i32, first: bool) -> Result<(), String> {
         match mode {
-            HEATMAP => match self.read_scalar(DeviceId::TEMP_CPU) {
-                Some(celsius) if celsius > 0 => self.solid(self.heat_color(celsius as f32), first),
-                _ => Ok(()),
-            },
+            HEATMAP => {
+                let pz13 = self.model.contains_model("PZ13");
+                let acpi = (!pz13)
+                    .then(|| self.read_scalar(DeviceId::TEMP_CPU))
+                    .flatten()
+                    .map(|celsius| celsius as f32);
+                let wmi = pz13.then(windows_sensors::read_pz13_temperature).flatten();
+                let counter = (!pz13 && acpi.is_none_or(|celsius| celsius < 0.))
+                    .then(windows_sensors::read_thermal_zone)
+                    .flatten();
+                // 与源码一样，读不到时按 -1 度取最冷的颜色。
+                let found = select_cpu_temperature(pz13, wmi, acpi, counter);
+                self.solid(self.heat_color(found.celsius), first)
+            }
             BATTERY => match crate::windows_settings::battery_percent() {
                 Some(percent) => self.one_color(battery_color(percent as f32), mode),
                 None => Ok(()),
@@ -605,7 +661,8 @@ impl Control {
         }
     }
 
-    /// `timer`：重复执行，直到换了灯效或程序结束。键盘灯关着时跳过。
+    /// `timer`：重复执行，直到换了灯效或程序结束。闲置关灯时跳过；键盘灯关着时
+    /// 外设的颜色仍要更新。
     fn repeat(&self, run: u64, mode: i32, every: Duration) {
         let Some(weak) = self.aura.control.get().cloned() else {
             return;
@@ -620,7 +677,7 @@ impl Control {
                 if control.aura.run.load(Ordering::Acquire) != run || control.locked() {
                     return;
                 }
-                if !control.aura.live().on {
+                if control.aura.idle.load(Ordering::Acquire) {
                     continue;
                 }
                 if let Err(error) = control.software_look(mode, false)

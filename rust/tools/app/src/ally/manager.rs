@@ -33,7 +33,8 @@ pub enum Command {
 pub enum Update {
     State(State),
     Page(Box<Page>),
-    Toast(String),
+    /// 文字，以及是不是手柄模式。
+    Toast(String, bool),
     /// 关掉 AutoTDP 后重新套用性能模式。
     RestoreMode,
 }
@@ -235,14 +236,14 @@ impl Worker {
             Command::ToggleMode => self.engine.toggle_mode(),
             Command::ToggleModeHotkey => {
                 let mode = self.engine.toggle_mode_hotkey();
-                (self.notify)(Update::Toast(mode.to_owned()));
+                (self.notify)(Update::Toast(mode.to_owned(), true));
             }
             Command::ToggleAutoTdp => self.engine.toggle_auto_tdp(),
             Command::ToggleFps(toast) => {
                 self.engine.toggle_fps_limit();
                 if toast {
                     let text = fps_text(self.engine.state().fps_limit);
-                    (self.notify)(Update::Toast(text));
+                    (self.notify)(Update::Toast(text, false));
                 }
             }
             Command::Set(id, value) => {

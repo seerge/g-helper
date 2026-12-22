@@ -75,6 +75,7 @@ impl LaptopKeys {
                 height: cell.height,
                 rgb: color.map_or(NO_LAMP, |color| value(*color)),
                 bound: false,
+                tip: String::new(),
             }
         });
         Page {

@@ -29,8 +29,11 @@ export struct OverlayBlocks {
 }
 
 global Ink {
-    out property <color> cpu: #3cdcff;
-    out property <color> gpu: #00ff50;
+    in-out property <color> cpu: #3cdcff;
+    in-out property <color> gpu: #00ff50;
+    // 图和负载条的底色：原色的三分之一，半透明。
+    in-out property <color> cpu-fill: #14495580;
+    in-out property <color> gpu-fill: #00551b80;
     out property <color> neutral: #ebebeb;
 }
 
@@ -47,12 +50,13 @@ component Bar inherits Rectangle {
     in property <length> unit;
     in property <int> percent;
     in property <color> tint;
+    in property <color> dim;
     width: 5 * root.unit;
     Rectangle {
         y: 1 * root.unit;
         width: 100%;
         height: 15 * root.unit;
-        background: root.tint.with-alpha(0.25);
+        background: root.dim;
         Rectangle {
             y: parent.height - self.height;
             width: 100%;
@@ -79,19 +83,20 @@ component Right inherits HorizontalLayout {
     in property <OverlayRow> data;
     in property <OverlayBlocks> show;
     in property <color> tint;
+    in property <color> dim;
     if root.show.power: Mono { unit: root.unit; width: 50 * root.unit; horizontal-alignment: right; text: root.data.power; color: root.tint; }
     if root.show.usage: HorizontalLayout {
         padding-left: 11 * root.unit;
         spacing: 4 * root.unit;
         Mono { unit: root.unit; width: 30 * root.unit; horizontal-alignment: right; text: root.data.usage < 0 ? "" : root.data.usage + "%"; color: root.tint; }
-        Bar { unit: root.unit; percent: root.data.usage; tint: root.tint; }
+        Bar { unit: root.unit; percent: root.data.usage; tint: root.tint; dim: root.dim; }
     }
     if root.show.clocks: Mono { unit: root.unit; width: 62 * root.unit; horizontal-alignment: right; text: root.data.clock; color: root.tint; }
     if root.show.memory: HorizontalLayout {
         padding-left: 8 * root.unit;
         spacing: 4 * root.unit;
         Mono { unit: root.unit; width: 54 * root.unit; horizontal-alignment: right; text: root.data.memory; color: root.tint; }
-        Bar { unit: root.unit; percent: root.data.memory-usage; tint: root.tint; }
+        Bar { unit: root.unit; percent: root.data.memory-usage; tint: root.tint; dim: root.dim; }
     }
 }
 
@@ -100,9 +105,75 @@ component Chart inherits Rectangle {
     in property <float> rows;
     in property <string> cpu-area;
     in property <string> gpu-area;
+    in property <string> cpu-line;
+    in property <string> gpu-line;
     clip: true;
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-area; fill: Ink.cpu.with-alpha(0.45); }
-    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-area; fill: Ink.gpu.with-alpha(0.45); }
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-area; fill: Ink.cpu-fill; }
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-line; stroke: Ink.cpu; stroke-width: 1.5px; }
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-area; fill: Ink.gpu-fill; }
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-line; stroke: Ink.gpu; stroke-width: 1.5px; }
+}
+
+// `DrawBatteryIcon`：充电时有闪电。
+component BatteryIcon inherits Rectangle {
+    in property <length> unit;
+    in property <int> level;
+    in property <bool> charging;
+    width: 8 * root.unit;
+    height: 18 * root.unit;
+    Rectangle { x: 2 * root.unit; y: 0.5 * root.unit; width: 4 * root.unit; height: 2 * root.unit; background: Ink.neutral; }
+    body := Rectangle {
+        x: 0;
+        y: 2.5 * root.unit;
+        width: 8 * root.unit;
+        height: 13 * root.unit;
+        border-width: 1 * root.unit;
+        border-color: Ink.neutral;
+        inside := Rectangle {
+            x: 1 * root.unit;
+            y: 1 * root.unit;
+            width: 6 * root.unit;
+            height: 11 * root.unit;
+            background: #4e4e4e80;
+            Rectangle {
+                y: parent.height - self.height;
+                width: 100%;
+                height: parent.height * clamp(root.level, 0, 100) / 100;
+                background: Ink.neutral;
+            }
+        }
+        if root.charging: Path {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 7.2 * root.unit;
+            height: 8.32 * root.unit;
+            viewbox-width: 7.2;
+            viewbox-height: 8.32;
+            fill: #191919;
+            commands: "M 4.32 0 L 1.08 4.576 L 3.24 4.576 L 2.52 8.32 L 6.12 3.744 L 3.6 3.744 Z";
+        }
+    }
+}
+
+// 电池的两格：电量和图标、功率和单位。
+component Charge inherits HorizontalLayout {
+    in property <length> unit;
+    in property <string> level;
+    in property <int> percent;
+    in property <bool> charging;
+    padding-left: 8 * root.unit;
+    spacing: 2 * root.unit;
+    Mono { unit: root.unit; width: 38 * root.unit; horizontal-alignment: right; text: root.level; color: Ink.neutral; }
+    BatteryIcon { unit: root.unit; level: root.percent; charging: root.charging; }
+}
+
+component Rate inherits HorizontalLayout {
+    in property <length> unit;
+    in property <string> rate;
+    padding-left: 8 * root.unit;
+    spacing: 2 * root.unit;
+    Mono { unit: root.unit; width: 38 * root.unit; horizontal-alignment: right; text: root.rate; color: Ink.neutral; }
+    Mono { unit: root.unit; width: 8 * root.unit; horizontal-alignment: center; text: root.rate == "" ? "" : "W"; color: Ink.neutral; }
 }
 
 export component Overlay inherits Window {
@@ -113,7 +184,17 @@ export component Overlay inherits Window {
     in property <OverlayRow> cpu;
     in property <string> cpu-area;
     in property <string> gpu-area;
+    in property <string> cpu-line;
+    in property <string> gpu-line;
+    in-out property <color> cpu-color <=> Ink.cpu;
+    in-out property <color> gpu-color <=> Ink.gpu;
+    in-out property <color> cpu-fill <=> Ink.cpu-fill;
+    in-out property <color> gpu-fill <=> Ink.gpu-fill;
+    // 背景的不透明度，0 至 1；文字和图不受影响。
+    in property <float> back-alpha: 0.5;
     in property <string> battery-level;
+    in property <int> battery-percent;
+    in property <bool> battery-charging;
     in property <string> battery-rate;
     // 按着 Ctrl+Shift+Alt 时可以拖动、点击和滚动。
     in property <bool> movable;
@@ -125,9 +206,11 @@ export component Overlay inherits Window {
     title: "GHelper_Rust Overlay";
     no-frame: true;
     always-on-top: true;
-    background: #000000;
+    background: transparent;
     width: body.preferred-width;
     height: body.preferred-height;
+
+    Rectangle { width: 100%; height: 100%; border-radius: 3 * root.unit; background: black.with-alpha(root.back-alpha); }
 
     body := HorizontalLayout {
         padding-left: 8 * root.unit;
@@ -144,31 +227,32 @@ export component Overlay inherits Window {
             color: Ink.gpu;
             text: root.fps;
         }
-        if root.show.one-line && root.show.chart: Chart { rows: 18; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; }
+        if root.show.one-line && root.show.chart: Chart { rows: 18; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; }
         if root.show.one-line: HorizontalLayout {
             padding-left: 8 * root.unit;
             Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
-            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
+            if root.show.battery: Charge { unit: root.unit; level: root.battery-level; percent: root.battery-percent; charging: root.battery-charging; }
             Rectangle { width: 12 * root.unit; }
             Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
-            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
         }
         if !root.show.one-line: VerticalLayout {
             spacing: 1 * root.unit;
             Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
             Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
         }
-        if !root.show.one-line && root.show.chart: Chart { rows: 37; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; }
+        if !root.show.one-line && root.show.chart: Chart { rows: 37; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; cpu-line: root.cpu-line; gpu-line: root.gpu-line; }
         if !root.show.one-line: VerticalLayout {
             spacing: 1 * root.unit;
-            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
-            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; dim: Ink.gpu-fill; }
+            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; dim: Ink.cpu-fill; }
         }
-        if root.show.battery && root.show.one-line: Mono { unit: root.unit; width: 96 * root.unit; horizontal-alignment: right; text: root.battery-level + " " + root.battery-rate; color: Ink.neutral; }
+        if root.show.battery && root.show.one-line: Rate { unit: root.unit; rate: root.battery-rate; }
         if root.show.battery && !root.show.one-line: VerticalLayout {
             spacing: 1 * root.unit;
-            Mono { unit: root.unit; width: 58 * root.unit; horizontal-alignment: right; text: root.battery-level; color: Ink.neutral; }
-            Mono { unit: root.unit; width: 58 * root.unit; horizontal-alignment: right; text: root.battery-rate; color: Ink.neutral; }
+            Charge { unit: root.unit; level: root.battery-level; percent: root.battery-percent; charging: root.battery-charging; }
+            Rate { unit: root.unit; rate: root.battery-rate; }
         }
     }
     TouchArea {

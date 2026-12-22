@@ -334,7 +334,6 @@ impl Headset {
     pub fn capabilities(self) -> HeadsetCapabilities {
         let cetra_rgb = self.model == HeadsetModel::CetraRgb;
         let speed_nova = self.model == HeadsetModel::CetraSpeedNova;
-        let clavis = matches!(self.model, HeadsetModel::Clavis | HeadsetModel::DeltaS);
         let strix = self.model == HeadsetModel::StrixGo24;
         HeadsetCapabilities {
             battery: !matches!(
@@ -375,7 +374,8 @@ impl Headset {
                     | HeadsetModel::Pelta
                     | HeadsetModel::StrixGo24
             ),
-            microphone_type: clavis,
+            // 只有 `Clavis` 改写了 `HasMicrophoneType`，Delta S 没有这一项。
+            microphone_type: self.model == HeadsetModel::Clavis,
             voice_prompt: !matches!(
                 self.model,
                 HeadsetModel::CetraRgb
@@ -471,8 +471,9 @@ impl Headset {
         }
     }
 
+    /// `HasPowerSettings`：默认跟着电池走，Cetra SpeedNova 有电池但没有这一栏。
     pub fn has_power_settings(self) -> bool {
-        self.capabilities().battery
+        self.capabilities().battery && self.model != HeadsetModel::CetraSpeedNova
     }
 
     pub fn has_low_battery_warning(self) -> bool {
@@ -1357,6 +1358,26 @@ mod tests {
         assert!(!cetra.capabilities().battery);
         assert_eq!(cetra.capabilities().usage_page, 0xff53);
         assert_eq!(Headset::new(HeadsetModel::StrixGo24).report_id, 0xff);
+    }
+
+    #[test]
+    fn overrides_that_differ_from_the_base_class() {
+        for model in ALL_HEADSET_MODELS {
+            let headset = Headset::new(model);
+            let battery = headset.capabilities().battery;
+            let power = battery && model != HeadsetModel::CetraSpeedNova;
+            assert_eq!(headset.has_power_settings(), power, "{model:?}");
+            assert_eq!(
+                headset.capabilities().microphone_type,
+                model == HeadsetModel::Clavis,
+                "{model:?}"
+            );
+        }
+        assert!(
+            Headset::new(HeadsetModel::CetraSpeedNova)
+                .capabilities()
+                .battery
+        );
     }
 
     #[test]

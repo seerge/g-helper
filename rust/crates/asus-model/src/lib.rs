@@ -67,6 +67,13 @@ impl ModelIdentity {
             || self.is_ally()
     }
 
+    /// Port of upstream `AppConfig.IsASUS`.
+    pub fn is_asus(&self) -> bool {
+        ["ROG", "TUF", "Vivobook", "Zenbook"]
+            .iter()
+            .any(|name| self.contains_model(name))
+    }
+
     pub fn is_only_ai_max(&self) -> bool {
         self.contains_model("FA401EA") || self.contains_model("HN7306EA")
     }
@@ -89,6 +96,11 @@ impl ModelIdentity {
         self.contains_any(&[
             "GA401", "FX517Z", "FX516P", "X13", "GZ301VIC", "FA617N", "FA617X",
         ]) || self.no_aura()
+    }
+
+    /// `IsSleepBacklight`：睡眠时键盘自己能亮灯。
+    pub fn is_sleep_backlight(&self) -> bool {
+        self.contains_any(&["FA617", "FX507", "FA507", "FA401"])
     }
 
     pub fn is_strix(&self) -> bool {
@@ -348,6 +360,24 @@ pub fn resolve_profile(identity: ModelIdentity) -> ModelProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognises_the_laptop_families() {
+        let model = |name| ModelIdentity::new(name, "unknown");
+        assert!(model("ROG Zephyrus G14 GA401QM").is_asus());
+        assert!(model("ASUS TUF Gaming A15").is_asus());
+        assert!(model("Zenbook S 14").is_asus());
+        assert!(!model("ProArt P16").is_asus());
+    }
+
+    #[test]
+    fn sleep_backlight_models() {
+        let model = |name| ModelIdentity::new(name, "");
+        for name in ["FA617NS", "FX507ZV", "FA507XI", "FA401WV"] {
+            assert!(model(name).is_sleep_backlight(), "{name}");
+        }
+        assert!(!model("GA401QM").is_sleep_backlight());
+    }
 
     #[test]
     fn unknown_models_are_read_only() {

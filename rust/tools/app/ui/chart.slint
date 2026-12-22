@@ -15,7 +15,7 @@ export component Plot inherits Rectangle {
     in property <length> knob: 10px;
     in property <length> stroke: 0.5px;
     in property <float> floor-alpha: 0.35;
-    // 拖动时对齐到 5 的倍数；键盘和无障碍操作总是逐格移动。
+    // `clampFanDots`：每个点只在自己的 10 °C 一格里移动。
     in property <bool> snap;
     in property <color> ground;
     in property <string> floor-label;
@@ -29,6 +29,12 @@ export component Plot inherits Rectangle {
     in property <int> horizontal-lines: 9;
     out property <int> held: -1;
     out property <int> hovered: -1;
+    // 键盘选中的点；用鼠标点过的不算。
+    out property <int> focused: -1;
+    // 要显示数值的点，和 `labelTip` 一样。
+    out property <int> tip: root.held >= 0 ? root.held : root.hovered >= 0 ? root.hovered : root.focused;
+    // Home、End 要去的点。
+    property <int> wanted: -1;
 
     pure function to-x(temp: float) -> length { root.width * (temp - 20) / 90 }
     pure function to-y(percent: float) -> length { root.height * (1 - percent / 100) }
@@ -101,18 +107,31 @@ export component Plot inherits Rectangle {
         accessible-value-step: 1;
         accessible-enabled: root.enabled;
         accessible-action-set-value(v) => {
-            if (v.is-float()) { App.move-point(root.fan, i, point.temp, v.to-float(), false); App.commit-curve(); }
+            if (v.is-float()) { App.move-point(root.fan, i, point.temp, v.to-float(), false, false); App.commit-curve(); }
         }
         focus := FocusScope {
             enabled: root.enabled;
+            function shift(temp: int, percent: int) {
+                root.focused = i;
+                App.move-point(root.fan, i, point.temp + temp, point.percent + percent, root.snap, false);
+                App.commit-curve();
+            }
+            changed has-focus => {
+                if (self.has-focus && !touch.pressed) { root.focused = i; }
+                else if (!self.has-focus && root.focused == i) { root.focused = -1; }
+            }
             key-pressed(event) => {
-                if (event.text == Key.UpArrow) { App.move-point(root.fan, i, point.temp, point.percent + 1, false); App.commit-curve(); return accept; }
-                if (event.text == Key.DownArrow) { App.move-point(root.fan, i, point.temp, point.percent - 1, false); App.commit-curve(); return accept; }
-                if (event.text == Key.LeftArrow) { App.move-point(root.fan, i, point.temp - 1, point.percent, false); App.commit-curve(); return accept; }
-                if (event.text == Key.RightArrow) { App.move-point(root.fan, i, point.temp + 1, point.percent, false); App.commit-curve(); return accept; }
+                if (event.text == Key.UpArrow) { self.shift(0, event.modifiers.shift ? 5 : 1); return accept; }
+                if (event.text == Key.DownArrow) { self.shift(0, event.modifiers.shift ? -5 : -1); return accept; }
+                if (event.text == Key.LeftArrow) { self.shift(event.modifiers.shift ? -5 : -1, 0); return accept; }
+                if (event.text == Key.RightArrow) { self.shift(event.modifiers.shift ? 5 : 1, 0); return accept; }
+                if (event.text == Key.Home) { root.wanted = 0; return accept; }
+                if (event.text == Key.End) { root.wanted = root.points.length - 1; return accept; }
                 reject
             }
         }
+        property <bool> called: root.wanted == i;
+        changed called => { if (self.called) { focus.focus(); root.wanted = -1; } }
         touch := TouchArea {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
@@ -122,12 +141,17 @@ export component Plot inherits Rectangle {
             mouse-cursor: grab;
             changed has-hover => { root.hovered = self.has-hover ? i : -1; }
             changed pressed => { root.held = self.pressed ? i : -1; }
-            pointer-event(event) => { if (event.kind == PointerEventKind.down) { focus.focus(); } else if (event.kind == PointerEventKind.up) { App.commit-curve(); } }
+            // 只按着 Shift：拖一个点，全部点一起上下移动。
+            property <bool> together;
+            pointer-event(event) => {
+                self.together = event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt;
+                if (event.kind == PointerEventKind.down) { root.focused = -1; focus.focus(); } else if (event.kind == PointerEventKind.up) { App.commit-curve(); }
+            }
             moved => {
                 if (self.pressed) {
                     App.move-point(root.fan, i,
                         (20 + 90 * ((self.absolute-position.x + self.mouse-x - root.absolute-position.x) / root.width)).round(),
-                        (100 - 100 * ((self.absolute-position.y + self.mouse-y - root.absolute-position.y) / root.height)).round(), root.snap);
+                        (100 - 100 * ((self.absolute-position.y + self.mouse-y - root.absolute-position.y) / root.height)).round(), root.snap, self.together);
                 }
             }
         }

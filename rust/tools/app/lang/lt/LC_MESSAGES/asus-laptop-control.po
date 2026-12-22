@@ -100,6 +100,9 @@ msgstr "Baterija"
 msgid "Battery Charge Limit"
 msgstr "Įkrovos riba"
 
+msgid "Battery Health"
+msgstr "Baterijos būklė"
+
 msgid "Battery Level"
 msgstr "Baterijos įkrovos lygis"
 
@@ -238,6 +241,12 @@ msgstr "Išjungti uždarius gaubtą"
 msgid "Disable screen overdrive"
 msgstr "Išjungti ekrano pikselių spartinimą"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Išjungti miego režimą uždarius dangtį, kai prijungtas prie tinklo ir prijungtas išorinis monitorius"
+
+msgid "Disables dGPU to save battery"
+msgstr "Išjungiamas dGPU (tausojama baterija)"
+
 msgid "Dock"
 msgstr "Jungčių stotelė"
 
@@ -258,6 +267,9 @@ msgstr "Dinaminis spartinimas"
 
 msgid "Eco"
 msgstr "Ekonomiškas"
+
+msgid "Enables dGPU for standard use"
+msgstr "Įjungiamas dGPU (įprastam naudojimui)"
 
 msgid "Energy Settings"
 msgstr "Energijos nustatymai"
@@ -327,6 +339,9 @@ msgstr "Grėsmė"
 
 msgid "High"
 msgstr "Aukštas"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Laikykite SHIFT, kad vilktumėte visus taškus kartu"
 
 msgid "Hysteresis Down"
 msgstr "Histerezė į apačią"
@@ -420,6 +435,9 @@ msgstr "Senkančio akumuliatoriaus įspėjimas"
 
 msgid "Low battery alert"
 msgstr "Įspėjimas apie senkančią bateriją"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Maksimalus kadrų dažnis (mažesnė delsa)"
 
 msgid "Medium"
 msgstr "Vidutinis"
@@ -529,6 +547,9 @@ msgstr "Maitinimas"
 msgid "Power Limits"
 msgstr "Galios ribos"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Neleidžia PCIe įrenginiams pereiti į mažo energijos suvartojimo budėjimo būsenas.\nRekomenduojama, jei pastebėjote atsitiktinius užstrigimus ar nereaguojančią aparatinę įrangą."
+
 msgid "Primary"
 msgstr "Pirminis"
 
@@ -573,6 +594,9 @@ msgstr "Rog logotipas"
 
 msgid "Rotate 180°"
 msgstr "Pasukti 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Nukreipiama į dGPU (maksimaliai padidinamas kadrų kiekis)"
 
 msgid "Run on Startup"
 msgstr "Paleisti įjungus sistemą"
@@ -640,14 +664,26 @@ msgstr "Statinis"
 msgid "Stop"
 msgstr "Stabdyti"
 
+msgid "Stop GPU Applications"
+msgstr "Stabdyti GPU programėles"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Sustabdyti visas GPU naudojančias programėles, kai perjungiama į ekon. režimą"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Stabdyti/paleisti NVIDIA paslaugas pagal dGPU būseną"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Sustabdo NVIDIA paslaugas, kai diskretinis GPU yra išjungtas,\nir automatiškai jas paleidžia, kai GPU yra įjungtas"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Neleidžia fono užduotims, tokioms kaip „Windows Update“,\nkaitinti miegančio kompiuterio ir eikvoti akumuliatoriaus."
+
 msgid "Strobe"
 msgstr "Blyksniai"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Įkraunant - įprastas režimas; naudojant bateriją - ekonomiškas režimas"
 
 msgid "Sync with laptop"
 msgstr "Sinchronizuoti su nešiojamuoju"
@@ -664,8 +700,14 @@ msgstr "Temperatūros tikslas"
 msgid "Temperatures"
 msgstr "Temperatūros"
 
+msgid "Test Layout"
+msgstr "Bandomasis išdėstymas"
+
 msgid "Text"
 msgstr "Tekstas"
+
+msgid "Thank You"
+msgstr "Ačiū"
 
 msgid "Time Format"
 msgstr "Laiko formatas"

@@ -45,7 +45,7 @@ impl Control {
             let found =
                 WindowsHidProvider::open_by_feature_report_length(ASUS_ID, &PRODUCTS, REPORT)
                     .ok()?;
-            (found.feature_length(), Box::new(HidPort(found)))
+            (found.feature_length(), Box::new(HidPort::new(found)))
         };
         // 各产品的报文相同，编号不影响内容。
         let device = Device::first(&[Interface {
@@ -177,7 +177,7 @@ impl Control {
             detail: String::new(),
             undo: None,
             run: Box::new(move |control| {
-                let special = ghelper_int("xgm_special") == Some(1);
+                let special = control.is("xgm_special");
                 let settings = control.settings();
                 let steps = toggle(
                     i32::from(active),
@@ -219,7 +219,7 @@ impl Control {
             Step::StopGpuApps => {
                 services::stop_named(&["EADesktop", "epicgameslauncher", SMART_DISPLAY]);
                 if self.stop_gpu_apps.load(Ordering::Relaxed) {
-                    services::stop_programs(&services::gpu_programs());
+                    services::stop_programs(&self.gpu_programs());
                 }
                 Ok(())
             }

@@ -1,6 +1,7 @@
 //! `AsusMouse` 的连接状态和 `AsusMouseSettings` 的窗口内容。
 
-use super::{Aura, Context, Device, Kind, Page, Port, Row, Tile, argb, rgb};
+use super::store::Store;
+use super::{Aura, Context, Device, Kind, Page, Port, Row, Tile, argb, log, rgb};
 use asus_planner::mouse::{
     AuraAnimationSpeed, AuraLighting, BindingLayer, COMBO_BINDINGS, DpiSetting, ExchangeStep,
     KEYBOARD_ACTIONS, LIGHTING_OFF, Lighting, LightingPlan, LightingZone, MULTIMEDIA_ACTIONS,
@@ -31,12 +32,19 @@ const MAX_DPI_SLOTS: usize = 4;
 /// 没有 DPI 颜色的型号，按钮固定用这四种颜色。
 const DPI_COLORS: [i32; 4] = [0xff0000, 0x800080, 0x0000ff, 0x008000];
 
+/// `ByteArrayToString`。
+fn bytes(packet: &[u8]) -> String {
+    packet.iter().map(|byte| format!("{byte:02x} ")).collect()
+}
+
 pub struct MouseDevice {
     mouse: Mouse,
     port: Box<dyn Port>,
     product_id: u16,
     ready: bool,
     gone: bool,
+    /// 读 `usb_packet_logger` 用；接口打开后才有。
+    store: Option<Store>,
     /// 最近一次往返结束的时间；直接变色要等 200 ms。
     last_exchange: Option<Instant>,
     battery: i32,
@@ -67,6 +75,11 @@ pub struct MouseDevice {
     action_names: Arc<[String]>,
 }
 
+/// `sliderZoneModeDPI`：上限和刻度照型号，下限是界面上固定的 400。
+fn zone_range(model: MouseModel) -> (i32, i32, i32) {
+    (400, model.max_dpi(), model.dpi_increment())
+}
+
 impl MouseDevice {
     pub fn new(mouse: Mouse, port: Box<dyn Port>) -> Self {
         let model = mouse.model;
@@ -93,6 +106,7 @@ impl MouseDevice {
             product_id: model.product_id().unwrap_or(0),
             ready: false,
             gone: false,
+            store: None,
             last_exchange: None,
             battery: 0,
             charging: false,
@@ -133,29 +147,68 @@ impl MouseDevice {
     }
 
     fn attempts(&mut self, packet: &[u8], match_length: usize) -> Option<Vec<u8>> {
+        let name = self.mouse.model.display_name();
+        // `IsPacketLoggerEnabled`。
+        let verbose = self
+            .store
+            .as_ref()
+            .is_some_and(|store| store.is("usb_packet_logger"));
+        let trace = |text: &dyn Fn() -> String| {
+            if verbose {
+                log(&format!("{name}: {}", text()));
+            }
+        };
+        let took =
+            |what: &str, since: Instant| format!("{what} took {}ms", since.elapsed().as_millis());
         self.port.drain(packet.len());
-        for _ in 0..RESPONSE_ATTEMPTS {
+        for attempt in 0..RESPONSE_ATTEMPTS {
+            // 源码写的是剩余次数减二，所以依次是 1、0、-1。
+            let shown = 1 - attempt as i32;
+            trace(&|| format!("Sending packet: {} Try {shown} of 3", bytes(packet)));
+            let started = Instant::now();
             if self.port.write(packet).is_err() {
+                log(&format!("{name}: Failed to write packet"));
                 self.gone = true;
                 return None;
             }
-            let mut responses: Vec<Vec<u8>> = Vec::new();
+            trace(&|| took("Write", started));
+            let mut first = true;
             loop {
                 let mut response = vec![0; packet.len()];
+                let started = Instant::now();
                 match self.port.read(&mut response, packet[0]) {
-                    Ok(0) => break,
-                    Ok(_) => responses.push(response),
+                    Ok(0) => {
+                        log(&format!("{name}: Timeout reading packet. Trying again."));
+                        break;
+                    }
+                    Ok(_) => trace(&|| took("Read", started)),
                     Err(_) => {
+                        log(&format!("{name}: Failed to read packet"));
                         self.gone = true;
                         return None;
                     }
                 }
-                let seen: Vec<&[u8]> = responses.iter().map(Vec::as_slice).collect();
-                match response_exchange_step(packet, &seen, match_length) {
-                    ExchangeStep::Accept => return responses.pop(),
-                    ExchangeStep::Discard => return None,
-                    ExchangeStep::ReadAgain => {}
+                match response_exchange_step(packet, &response, first, match_length) {
+                    ExchangeStep::Accept => {
+                        trace(&|| format!("Read packet: {}", bytes(&response)));
+                        // 读电量时鼠标没醒也会这样回答，不必记。
+                        let failed = first && response[1..3] == [0xff, 0xaa];
+                        if failed && packet[1..3] != [0x12, 0x07] {
+                            log(&format!("{name}: Mouse returned error (FF AA)"));
+                        }
+                        return Some(response);
+                    }
+                    ExchangeStep::Discard => {
+                        trace(&|| format!("Read packet: {}", bytes(&response)));
+                        log(&format!("{name}: Received empty packet. Stopping here."));
+                        return None;
+                    }
+                    ExchangeStep::ReadAgain => trace(&|| {
+                        let read = bytes(&response);
+                        format!("Read wrong packet left in buffer: {read}. Retrying...")
+                    }),
                 }
+                first = false;
             }
         }
         None
@@ -492,18 +545,9 @@ impl MouseDevice {
             ));
         }
         if model.has_angle_tuning() {
-            let range = (
-                model.angle_tuning_min(),
-                model.angle_tuning_max(),
-                model.angle_tuning_step(),
-            );
-            rows.push(Row::slider(
-                "angle",
-                "",
-                i32::from(self.angle_degrees),
-                range,
-                "°",
-            ));
+            // 源码只在型号不支持微调、滑块隐藏时才套用型号的范围，看得到的滑块固定是这样。
+            let degrees = i32::from(self.angle_degrees);
+            rows.push(Row::slider("angle", "", degrees, (-20, 20, 5), "°"));
         }
         if model.has_acceleration() {
             let range = (0, model.max_acceleration(), 1);
@@ -557,14 +601,9 @@ impl MouseDevice {
                 "{Zone Mode}",
                 self.zone_mode.enabled,
             ));
-            let mut slider = Row::slider(
-                "zone-dpi",
-                "DPI",
-                self.zone_mode.dpi,
-                (model.min_dpi(), model.max_dpi(), model.dpi_increment()),
-                "",
-            )
-            .enabled(self.zone_mode.enabled);
+            let mut slider =
+                Row::slider("zone-dpi", "DPI", self.zone_mode.dpi, zone_range(model), "")
+                    .enabled(self.zone_mode.enabled);
             slider.exponential = true;
             rows.push(slider);
             rows.push(
@@ -762,6 +801,10 @@ impl MouseDevice {
 }
 
 impl Device for MouseDevice {
+    fn attach(&mut self, context: &Context) {
+        self.store = Some(context.store.clone());
+    }
+
     fn tile(&self) -> Tile {
         let model = self.mouse.model;
         Tile {
@@ -939,7 +982,10 @@ impl Device for MouseDevice {
                 let mut state = self.zone_mode;
                 match id {
                     "zone-mode" => state.enabled = value == 1,
-                    "zone-dpi" => state.dpi = value,
+                    "zone-dpi" => {
+                        let (low, high, step) = zone_range(model);
+                        state.dpi = (value / step * step).clamp(low, high);
+                    }
                     _ => state.polling = ZONE_RATES.get(index).copied().unwrap_or(state.polling),
                 }
                 let packets = if id == "zone-mode" {
@@ -1182,6 +1228,22 @@ mod tests {
         assert_eq!(row(&page, "dpi").unwrap().value, 1);
         assert_eq!(row(&page, "power-off").unwrap().value, 2);
         assert!(row(&page, "light-mode").is_some());
+    }
+
+    #[test]
+    fn typed_zone_dpi_stays_between_400_and_the_top_of_the_model() {
+        let context = context();
+        let model = MouseModel::HarpeIIAceWireless;
+        let (mut mouse, _) = device(model);
+        let step = model.dpi_increment();
+        for (typed, kept) in [
+            (1, 400),
+            (1_000_000, model.max_dpi()),
+            (830, 830 / step * step),
+        ] {
+            mouse.set("zone-dpi", typed, &context);
+            assert_eq!(mouse.zone_mode.dpi, kept);
+        }
     }
 
     #[test]

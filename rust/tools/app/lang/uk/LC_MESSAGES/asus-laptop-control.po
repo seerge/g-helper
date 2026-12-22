@@ -94,6 +94,9 @@ msgstr "Батарея"
 msgid "Battery Charge Limit"
 msgstr "Ліміт заряду батареї"
 
+msgid "Battery Health"
+msgstr "Стан батареї"
+
 msgid "Battery Level"
 msgstr "Заряд батареї"
 
@@ -223,6 +226,12 @@ msgstr "Вимкнути при закритті"
 msgid "Disable screen overdrive"
 msgstr "Вимкнути овердрайв дисплею"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Вимкнути сон при закритті кришки, коли підключено живлення та зовнішній монітор"
+
+msgid "Disables dGPU to save battery"
+msgstr "Вимикає dGPU, щоб зберегти заряд"
+
 msgid "Dock"
 msgstr "Док"
 
@@ -240,6 +249,9 @@ msgstr "Драйвери та програми"
 
 msgid "Eco"
 msgstr "Еко"
+
+msgid "Enables dGPU for standard use"
+msgstr "Вмикає dGPU для нормального використання"
 
 msgid "Energy Settings"
 msgstr "Налаштування Енергії"
@@ -300,6 +312,9 @@ msgstr "Небезпека"
 
 msgid "High"
 msgstr "Висока"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Утримуйте SHIFT, щоб перетягнути всі точки разом"
 
 msgid "Hysteresis Down"
 msgstr "Гістерезис вниз"
@@ -390,6 +405,9 @@ msgstr "Попередження про низький заряд"
 
 msgid "Low battery alert"
 msgstr "Сповіщення про низький заряд"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Максимальна частота оновлення для мінімізації затримок"
 
 msgid "Medium"
 msgstr "Середня"
@@ -490,6 +508,9 @@ msgstr "Живлення"
 msgid "Power Limits"
 msgstr "Ліміти Потужності"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Не дозволяє пристроям PCIe переходити в режими низького енергоспоживання.\nРекомендується, якщо ви стикаєтеся з випадковими зависаннями або відсутністю реакції апаратного забезпечення."
+
 msgid "Primary"
 msgstr "Первинна"
 
@@ -534,6 +555,9 @@ msgstr "Логотип Rog"
 
 msgid "Rotate 180°"
 msgstr "Поворот на 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Підключає екран лептопу до dGPU, щоб підвищити FPS"
 
 msgid "Run on Startup"
 msgstr "Запускати на старті"
@@ -595,14 +619,26 @@ msgstr "Статична"
 msgid "Stop"
 msgstr "Зупинити"
 
+msgid "Stop GPU Applications"
+msgstr "Зупинити GPU додатки"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Закривати додатки, що використовують GPU, під час переходу в режим Eco"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Зупиняти/запускати служби NVIDIA залежно від стану dGPU"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Зупиняє служби NVIDIA, коли дискретний GPU вимкнено,\nта автоматично запускає їх, коли GPU ввімкнено"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Не дозволяє фоновим завданням, як-от Windows Update,\nнагрівати сплячий ноутбук і розряджати акумулятор."
+
 msgid "Strobe"
 msgstr "Стробоскоп"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Вмикає Еко на батареї та Стандартний на зарядці"
 
 msgid "Sync with laptop"
 msgstr "Синхронізувати з ноутбуком"
@@ -612,6 +648,12 @@ msgstr "Синхронізувати з мишею"
 
 msgid "System Default"
 msgstr "За замовчуванням"
+
+msgid "Test Layout"
+msgstr "Тестова розкладка"
+
+msgid "Thank You"
+msgstr "Дякуємо"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Час до режиму глибокого сну на акумуляторі"

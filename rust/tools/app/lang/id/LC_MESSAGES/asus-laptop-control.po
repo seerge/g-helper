@@ -82,6 +82,9 @@ msgstr "Baterai"
 msgid "Battery Charge Limit"
 msgstr "Batas Pengisian Baterai"
 
+msgid "Battery Health"
+msgstr "Kesehatan Baterai"
+
 msgid "Battery State"
 msgstr "Status Baterai"
 
@@ -172,6 +175,12 @@ msgstr "Matikan saat menggunakan baterai"
 msgid "Disable screen overdrive"
 msgstr "Nonaktifkan screen overdrive"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Nonaktifkan tidur saat tutup ditutup ketika tersambung daya dan monitor eksternal terhubung"
+
+msgid "Disables dGPU to save battery"
+msgstr "Menonaktikan dGPU untuk menghemat baterai"
+
 msgid "Dock"
 msgstr "Dok"
 
@@ -180,6 +189,9 @@ msgstr "Unduh"
 
 msgid "Drivers and Software"
 msgstr "Driver dan Software"
+
+msgid "Enables dGPU for standard use"
+msgstr "Mengaktifkan dGPU untuk penggunaan standar"
 
 msgid "Energy Settings"
 msgstr "Pengaturan Energi"
@@ -222,6 +234,9 @@ msgstr "Pengaturan GPU"
 
 msgid "High"
 msgstr "Tinggi"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Tahan SHIFT untuk menyeret semua titik bersamaan"
 
 msgid "Hysteresis Down"
 msgstr "Histeresis Turun"
@@ -270,6 +285,9 @@ msgstr "Peringatan Baterai Rendah pada"
 
 msgid "Low battery alert"
 msgstr "Peringatan baterai lemah"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Maks refresh rate untuk mengurangi latensi"
 
 msgid "Medium"
 msgstr "Sedang"
@@ -343,6 +361,9 @@ msgstr "Daya"
 msgid "Power Limits"
 msgstr "Batas Daya"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Mencegah perangkat PCIe memasuki status idle hemat daya.\nDirekomendasikan jika Anda mengalami hang acak atau perangkat keras tidak responsif."
+
 msgid "Primary"
 msgstr "Utama"
 
@@ -372,6 +393,9 @@ msgstr "Logo Rog"
 
 msgid "Rotate 180°"
 msgstr "Putar 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Merutekan layar laptop ke dGPU, memaksimalkan FPS"
 
 msgid "Run on Startup"
 msgstr "Jalankan di Startup"
@@ -421,14 +445,26 @@ msgstr "Statis"
 msgid "Stop"
 msgstr "Berhenti"
 
+msgid "Stop GPU Applications"
+msgstr "Hentikan Aplikasi GPU"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Hentikan semua aplikasi yang menggunakan GPU saat beralih ke mode Eco"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Hentikan/jalankan layanan NVIDIA berdasarkan status dGPU"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Menghentikan layanan NVIDIA saat GPU diskret dinonaktifkan\ndan menjalankannya kembali secara otomatis saat GPU diaktifkan"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Mencegah tugas latar belakang seperti Windows Update\nmemanaskan laptop yang tertidur dan menguras baterai."
+
 msgid "Strobe"
 msgstr "Berkedip"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Beralih ke Mode Eco saat menggunakan baterai dan ke Mode Standar saat mengisi daya."
 
 msgid "Sync with laptop"
 msgstr "Sinkronkan dengan laptop"
@@ -441,6 +477,12 @@ msgstr "Bawaan sistem"
 
 msgid "Temperature Target"
 msgstr "Target Suhu"
+
+msgid "Test Layout"
+msgstr "Tata Letak Uji"
+
+msgid "Thank You"
+msgstr "Terima kasih"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Waktu hingga Hibernasi dalam mode tidur saat menggunakan baterai"

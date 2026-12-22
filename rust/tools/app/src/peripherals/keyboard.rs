@@ -1,12 +1,12 @@
 //! `AsusKeyboard` 的连接状态和 `AsusKeyboardSettings` 的窗口内容。
 
-use super::{Context, Device, Key, Kind, Page, Port, Row, RowKind, Tile};
+use super::{Context, Device, Key, Kind, Page, Port, Row, RowKind, Tile, hex, log};
 use asus_planner::keyboard::{
     AuraSpeed, Keyboard, KeyboardLightingMode, KeyboardModel, LaptopAuraConfig, LightingPlan,
     LightingSettings, OledAction, OledModeItem, Rgb, StoredLighting, profile_from_event,
 };
 use asus_planner::keyboard_layout::{
-    KEY_LIST, KEYS, KeyDef, MEDIA_KEYS, MOUSE_LIST, MULTIMEDIA_LIST, legend,
+    DATA, KEY_LIST, KEYS, KeyDef, LayoutData, MEDIA_KEYS, MOUSE_LIST, MULTIMEDIA_LIST, legend,
 };
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -57,6 +57,8 @@ pub(super) struct Cell {
     pub height: f32,
     pub led: usize,
     pub span: usize,
+    /// 键名，合并的键用第一个。
+    name: String,
     code: Option<u16>,
 }
 
@@ -91,6 +93,7 @@ pub(super) fn grid(rows: &[Vec<KeyDef>], multi_layout: i32) -> (Vec<Cell>, (f32,
                     height: def.height,
                     led,
                     span: 1,
+                    name: def.name.to_string(),
                     code: code.copied(),
                 });
             }
@@ -140,6 +143,8 @@ pub struct KeyboardDevice {
     /// 键盘自己回报的灯效，没有存过设置时用。
     mode: KeyboardLightingMode,
     multi_layout: i32,
+    /// `ForcedLayoutName`：假键盘可以换成别的布局来看。
+    forced_layout: Option<&'static str>,
     colors: Vec<Rgb>,
     paint: Rgb,
     cells: Vec<Cell>,
@@ -195,6 +200,7 @@ impl KeyboardDevice {
             profile: profile as usize,
             mode: KeyboardLightingMode::Static,
             multi_layout: -1,
+            forced_layout: None,
             colors: Vec::new(),
             paint: Rgb::RED,
             cells: Vec::new(),
@@ -209,6 +215,7 @@ impl KeyboardDevice {
         };
         device.arrange();
         device.load_colors(context);
+        device.reset_paint(context);
         device
     }
 
@@ -224,19 +231,38 @@ impl KeyboardDevice {
         let mut packet = packet.to_vec();
         packet.resize(self.keyboard.packet_size(), 0);
         self.port.drain(packet.len());
-        if self.port.write(&packet).is_err() {
-            self.gone = true;
-            return None;
+        // 假设备由 `Canned` 自己记。
+        let name = self.keyboard.display_name();
+        let logged = !self.port.test();
+        if logged {
+            log(&format!("{name} OUT: {}", hex(&packet, 21)));
         }
         let mut response = vec![0; packet.len()];
-        match self.port.read(&mut response, packet[0]) {
-            Ok(0) => None,
-            Ok(_) => (response[1..3] != [0xff, 0xaa]).then_some(response),
-            Err(_) => {
-                self.gone = true;
-                None
+        let port = &mut self.port;
+        let read = port
+            .write(&packet)
+            .and_then(|()| port.read(&mut response, packet[0]));
+        if read.is_ok_and(|length| length > 0) {
+            if logged {
+                log(&format!("{name} IN:  {}", hex(&response, 21)));
             }
+            if response[1..3] != [0xff, 0xaa] {
+                return Some(response);
+            }
+        } else {
+            log(&format!("{name}: Failed to communicate"));
         }
+        // 没有回应不一定是断开，系统里找不到了才移除。
+        self.gone = !self.port.present();
+        None
+    }
+
+    fn led_ids(&self) -> &'static [u8] {
+        &self.layout().led_ids
+    }
+
+    fn layout(&self) -> &'static LayoutData {
+        self.keyboard.layout(self.multi_layout, self.forced_layout)
     }
 
     /// 依次写入，没有回应就停下。
@@ -250,7 +276,7 @@ impl KeyboardDevice {
     }
 
     fn arrange(&mut self) {
-        let mut rows = self.keyboard.layout(self.multi_layout, None).rows.clone();
+        let mut rows = self.layout().rows.clone();
         let media = self.keyboard.media_key_count();
         if media > 0 {
             rows.push((1..=media).map(|i| KeyDef::new(format!("M{i}"))).collect());
@@ -370,7 +396,9 @@ impl KeyboardDevice {
 
     fn load_colors(&mut self, context: &Context) {
         let fill = self.stored(context).color;
-        let count = self.keyboard.layout_led_count(self.multi_layout, None);
+        let count = self
+            .keyboard
+            .layout_led_count(self.multi_layout, self.forced_layout);
         self.colors = vec![fill; count];
         let text = context.store.text(&self.colors_key()).unwrap_or_default();
         for (slot, value) in self.colors.iter_mut().zip(text.split(',')) {
@@ -378,7 +406,18 @@ impl KeyboardDevice {
                 *slot = Rgb::from_argb(argb as i32);
             }
         }
-        self.paint = fill;
+    }
+
+    /// `BuildKeyGrid`：建按键图时把涂色换成当前灯效的颜色，换配置文件时不动。
+    fn reset_paint(&mut self, context: &Context) {
+        self.paint = self.stored(context).color;
+    }
+
+    /// `BuildTestLayoutSelector` 的选项，第一项是键盘自己的布局。
+    fn test_layouts() -> Vec<&'static str> {
+        let mut names: Vec<&str> = DATA.iter().map(|(name, _)| *name).collect();
+        names.sort_unstable_by_key(|name| name.to_lowercase());
+        names
     }
 
     fn store_colors(&self, context: &Context) {
@@ -394,7 +433,7 @@ impl KeyboardDevice {
 
     pub fn apply_stored(&mut self, context: &Context) {
         let stored = self.stored(context);
-        let leds = &self.keyboard.layout(self.multi_layout, None).led_ids;
+        let leds = self.led_ids();
         let packets = self
             .keyboard
             .apply_stored_lighting_packets(&stored, &self.colors, leds);
@@ -425,7 +464,7 @@ impl KeyboardDevice {
         let sync = context.store.is("keyboard_aura_sync");
         let mut settings = self.settings(context);
         change(&mut settings);
-        let leds = &self.keyboard.layout(self.multi_layout, None).led_ids;
+        let leds = self.led_ids();
         let plan = self.keyboard.apply_settings_plan(
             self.profile,
             false,
@@ -446,7 +485,7 @@ impl KeyboardDevice {
         settings.brightness = value;
         self.store_colors(context);
         self.changed = true;
-        let leds = &self.keyboard.layout(self.multi_layout, None).led_ids;
+        let leds = self.led_ids();
         let plan = self.keyboard.slider_brightness_plan(
             self.profile,
             false,
@@ -468,7 +507,7 @@ impl KeyboardDevice {
     fn write_colors(&mut self, context: &Context) {
         self.changed = true;
         let stored = self.stored(context);
-        let leds = &self.keyboard.layout(self.multi_layout, None).led_ids;
+        let leds = self.led_ids();
         let packets = self.keyboard.set_led_colors_packets(
             &self.colors,
             leds,
@@ -537,7 +576,7 @@ impl KeyboardDevice {
 
     fn reset_bindings(&mut self, context: &Context) {
         self.changed = true;
-        let rows = &self.keyboard.layout(self.multi_layout, None).rows;
+        let rows = &self.layout().rows;
         let plan = self
             .keyboard
             .reset_all_bindings_plan(self.profile, rows, |code| self.binding(code, context));
@@ -721,6 +760,20 @@ impl KeyboardDevice {
             }
         }
         if keyboard.has_per_key_rgb() {
+            if self.port.test() {
+                let names = Self::test_layouts();
+                let index = self.forced_layout.and_then(|forced| {
+                    let place = names.iter().position(|name| *name == forced)?;
+                    Some(place + 1)
+                });
+                let names = std::iter::once("(device)").chain(names);
+                rows.push(Row::combo(
+                    "test-layout",
+                    "{Test Layout}",
+                    Some(index.unwrap_or(0)),
+                    names.map(str::to_owned).collect(),
+                ));
+            }
             rows.push(Row::section("{Keys}"));
             if mode == KeyboardLightingMode::Direct {
                 rows.extend(paint_rows(color(self.paint), manual));
@@ -869,6 +922,7 @@ impl Device for KeyboardDevice {
                 bound: cell
                     .code
                     .is_some_and(|code| self.binding(code, context) != 0),
+                tip: format!("{} (LED {})", cell.name, cell.led),
             })
             .collect();
         Page {
@@ -938,6 +992,7 @@ impl Device for KeyboardDevice {
     fn opened(&mut self, context: &Context) {
         self.read_profile(context);
         self.load(context);
+        self.reset_paint(context);
     }
 
     fn closed(&mut self, context: &Context) {
@@ -990,6 +1045,15 @@ impl Device for KeyboardDevice {
                 self.write_colors(context);
             }
             "key" => self.click(index, context),
+            // 源码把窗口关掉再打开。
+            "test-layout" if self.port.test() => {
+                let picked = index.checked_sub(1);
+                self.closed(context);
+                self.forced_layout =
+                    picked.and_then(|index| Self::test_layouts().get(index).copied());
+                self.arrange();
+                self.opened(context);
+            }
             "bind" => self.bind(value, context),
             "bind-reset" => self.reset_bindings(context),
             "power-off" => {
@@ -1281,6 +1345,42 @@ mod tests {
         assert_eq!(row(&page, "profile").unwrap().value, 3);
         assert_eq!(row(&page, "power-off").unwrap().value, 2);
         assert!(page.keys.len() > 60);
+    }
+
+    #[test]
+    fn no_answer_only_drops_a_keyboard_that_windows_no_longer_lists() {
+        struct Silent(bool);
+        impl Port for Silent {
+            fn write(&mut self, _: &[u8]) -> Result<(), super::super::Gone> {
+                Err(super::super::Gone)
+            }
+            fn read(&mut self, _: &mut [u8], _: u8) -> Result<usize, super::super::Gone> {
+                Ok(0)
+            }
+            fn drain(&mut self, _: usize) {}
+            fn present(&self) -> bool {
+                self.0
+            }
+        }
+        let context = context();
+        for present in [true, false] {
+            let keyboard = Keyboard::new(KeyboardModel::Azoth);
+            let mut keyboard = KeyboardDevice::new(keyboard, Box::new(Silent(present)), &context);
+            keyboard.read_battery(&context);
+            assert_eq!(keyboard.gone(), !present);
+        }
+    }
+
+    #[test]
+    fn the_paint_colour_survives_a_profile_change_but_not_reopening() {
+        let context = context();
+        let (mut keyboard, _) = device(KeyboardModel::StrixScopeIi, &context);
+        keyboard.opened(&context);
+        keyboard.set("paint", 0x12_3456, &context);
+        keyboard.set("profile", 1, &context);
+        assert_eq!(color(keyboard.paint), 0x12_3456);
+        keyboard.opened(&context);
+        assert_eq!(color(keyboard.paint), 0xff_0000);
     }
 
     #[test]

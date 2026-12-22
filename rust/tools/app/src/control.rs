@@ -2,6 +2,7 @@
 //! 能读回的核对读回值，其余看固件或设备是否接受。
 
 use crate::curve_edit::{self, Curves};
+use crate::gpu_control::GpuControl;
 use crate::keyboard_light::{
     Aura, KeyboardLight, Look, POWER_ALL, POWER_AWAKE, POWER_BATTERY, POWER_BOOT, POWER_SLEEP,
     REAR_MODES, imported_color, imported_power,
@@ -19,7 +20,7 @@ use crate::windows_settings::{
     PlanSetting, PowerMode, on_ac_power, read_plan_setting, read_power_mode, read_refresh_rates,
     set_plan_setting, set_refresh_rate, switch_power_mode,
 };
-use crate::{journal, services, startup, t, visual};
+use crate::{elevate, journal, services, startup, t, visual};
 use asus_acpi::write::{
     BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, Extra, ReadEvidence, WriteAuthority, WriteCoordinator,
     WriteError,
@@ -147,7 +148,10 @@ pub struct Control {
     /// 随独显开关停止和启动 NVIDIA 服务。
     pub nvidia_services: AtomicBool,
     /// 找到过 NVIDIA 独显；程序库只在用到时加载。
-    nvidia: AtomicBool,
+    pub(crate) nvidia: AtomicBool,
+    pub(crate) gpu: GpuControl,
+    /// 浮层刚打开，重新试一次失败过的功耗计数器。
+    pub reset_cpu_power: AtomicBool,
     /// 有画面要显示独显的功耗和显存。
     pub shows_gpu_power: AtomicBool,
     /// 重新找显卡：下一次的时间，和每次没找到时再等多久。
@@ -195,6 +199,8 @@ impl Control {
             stop_gpu_apps: AtomicBool::new(false),
             nvidia_services: AtomicBool::new(false),
             nvidia: AtomicBool::new(false),
+            gpu: GpuControl::default(),
+            reset_cpu_power: AtomicBool::new(false),
             shows_gpu_power: AtomicBool::new(false),
             gpu_search: Mutex::new(None),
             nvidia_pending: AtomicBool::new(false),
@@ -221,10 +227,6 @@ impl Control {
         control
     }
 
-    pub fn note_gpu(&self, reader: &Reader) {
-        self.nvidia.store(reader.gpu_loaded(), Ordering::Release);
-    }
-
     fn clocks(&self) -> Option<NvidiaClocks> {
         self.has_clocks().then(NvidiaClocks::open)?
     }
@@ -243,7 +245,7 @@ impl Control {
 
     /// 还没有找到显卡，也没有正在找时，再找一次。
     pub fn find_gpu(&self) -> bool {
-        let wanted = !self.has_clocks() && self.gpu_search().is_none();
+        let wanted = !self.gpu_found() && self.gpu_search().is_none();
         if wanted {
             self.search_gpu(&[]);
         }
@@ -473,7 +475,16 @@ impl Control {
             Action::ClockOffsets(core, memory) => self.clock_offsets((core, memory)),
             Action::ClockLimit(limit) => self.clock_limit(limit),
             Action::PowerMode(mode) => self.windows_power_mode(mode),
-            Action::Plan(setting, value) => plan_setting(setting, value),
+            Action::Plan(setting, value) => {
+                let mut proposal = plan_setting(setting, value)?;
+                let write = proposal.run;
+                proposal.run = Box::new(move |control| {
+                    let proof = write(control)?;
+                    control.keep_plan(setting, value);
+                    Ok(proof)
+                });
+                Ok(proposal)
+            }
             Action::Refresh(rate) => refresh_rate(rate),
             Action::Keyboard(light) => self.keyboard_light(light),
             Action::Visual(mode, temperature) => self.visual_mode(mode, temperature),
@@ -482,6 +493,18 @@ impl Control {
             Action::AsusServices(run) => self.asus_services(run),
             Action::XgMobile(enable) => self.toggle_xgm(enable),
             Action::Option(choice) => self.option_choice(choice),
+        }
+    }
+
+    /// 记下用户选的计划设置，否则下次套用模式又写回默认的。键名与 G-Helper 相同。
+    pub fn keep_plan(&self, setting: PlanSetting, (ac, dc): (u32, u32)) {
+        match setting {
+            PlanSetting::Boost => self.edit_mode(|settings| settings.boost = Some(ac)),
+            PlanSetting::PcieLinkState => self.set_option("aspm", i32::from(ac == 0)),
+            PlanSetting::StandbyNetwork => {
+                self.set_option("standby_networking", i32::from((ac, dc) == (0, 0)));
+            }
+            PlanSetting::LidAction | PlanSetting::HibernateAfter => {}
         }
     }
 
@@ -571,6 +594,23 @@ impl Control {
         })
     }
 
+    /// 恢复组合键的写入：固件回报 MUX 才写，已经是混合输出也照写。
+    pub fn recover_mux(&self) -> Result<(), String> {
+        self.gate()?;
+        let current = read_switch(self.mux_device())?;
+        let authority = WriteAuthority::authorize_gpu_mux(
+            &self.model.model,
+            &self.model.bios,
+            ReadEvidence::gpu_mux(self.model.is_vivo_zen_pro(), current),
+            true,
+        )
+        .map_err(|error| error.to_string())?;
+        Self::coordinator(authority)?
+            .recover_gpu_mux()
+            .map(drop)
+            .map_err(|error| self.write_error(&error))
+    }
+
     /// 换到独显直连之前独显必须开着；半秒后再读一次，仍是 Eco 就不继续。
     fn leave_eco(&self) -> Result<(), String> {
         let vivo = self.model.is_vivo_zen_pro();
@@ -611,7 +651,7 @@ impl Control {
         };
         let (before, after) = (name(current), name(requested));
         let programs = if requested == 1 && self.stop_gpu_apps.load(Ordering::Relaxed) {
-            services::gpu_programs()
+            self.gpu_programs()
         } else {
             Vec::new()
         };
@@ -622,21 +662,21 @@ impl Control {
             names.dedup();
             let names = names.join(", ");
             t!(
-                "The NVIDIA GPU is switched off. These programs use it and are closed without saving: {names}.",
-                "NVIDIA 顯示卡會關閉。以下程式正在使用它，會直接關閉且不存檔：{names}。",
-                "NVIDIA 显卡会关闭。以下程序正在使用它，会直接关闭且不保存：{names}。"
+                "The dGPU is switched off. These programs use it and are closed without saving: {names}.",
+                "獨立顯示卡會關閉。以下程式正在使用它，會直接關閉且不存檔：{names}。",
+                "独显会关闭。以下程序正在使用它，会直接关闭且不保存：{names}。"
             )
         } else if requested == 1 {
             t!(
-                "The NVIDIA GPU is switched off. Close programs that use it first.",
-                "NVIDIA 顯示卡會關閉。請先關閉正在使用它的程式。",
-                "NVIDIA 显卡会关闭。请先关闭正在使用它的程序。"
+                "The dGPU is switched off. Close programs that use it first.",
+                "獨立顯示卡會關閉。請先關閉正在使用它的程式。",
+                "独显会关闭。请先关闭正在使用它的程序。"
             )
         } else {
             t!(
-                "The NVIDIA GPU is switched on.",
-                "NVIDIA 顯示卡會開啟。",
-                "NVIDIA 显卡会开启。"
+                "The dGPU is switched on.",
+                "獨立顯示卡會開啟。",
+                "独显会开启。"
             )
         };
         let authority = WriteAuthority::authorize_gpu_eco(
@@ -664,17 +704,24 @@ impl Control {
                 if requested == 1 {
                     services::stop_named(&["EADesktop", "epicgameslauncher", SMART_DISPLAY]);
                     services::stop_programs(&programs);
-                    if nvidia {
-                        services::set_nvidia(false)?;
+                    control.hold_gpu();
+                    // `StopNVService`：停不掉也继续，与源码相同。
+                    if nvidia && let Err(error) = services::set_nvidia(false) {
+                        crate::journal::write(&format!("NVIDIA services: {error}"));
                     }
                 }
                 let result = coordinator.set_gpu_eco(requested);
+                if requested == 1 {
+                    control.free_gpu();
+                }
                 // 独显开着就要有服务：刚打开，或没能关掉。
                 if requested == 0 || nvidia && result.is_err() {
                     control.restart_nvidia(nvidia);
                 }
                 if requested == 0 && result.is_ok() {
                     control.search_gpu(&[2, 2, 2, 5, 5, 5]);
+                } else if result.is_err() {
+                    control.search_gpu(&[0]);
                 }
                 result
                     .map(|_| firmware_proof())
@@ -757,7 +804,7 @@ impl Control {
             return Err(String::new());
         }
         // 没有改动的一条和固件自带的曲线照原样写；固件曲线不一定满足本应用的限制。
-        let firmware = firmware_fan_curves(self.base());
+        let firmware = self.firmware_fan_curves(self.base());
         for (fan, name) in ["CPU", "GPU", "Mid", "XG Mobile"].into_iter().enumerate() {
             let Some(curve) = requested.get(fan) else {
                 continue;
@@ -815,6 +862,7 @@ impl Control {
                     control.push_hidden_fast(settings, requested.0, requested.1);
                     settings.power = Some(requested);
                 });
+                control.ask_for_smu();
                 control.write_power()?;
                 Ok(if settings.apply_power && control.smu_power() {
                     t!("Accepted by the CPU", "CPU 已接受", "CPU 已接受")
@@ -902,6 +950,10 @@ impl Control {
                     }
                 });
                 let applied = control.settings().apply_power;
+                // 这几个滑杆都是 `TrackPower_MouseUp`。
+                if extra == Extra::FastPower || Extra::CROSS.contains(&extra) {
+                    control.ask_for_smu();
+                }
                 if extra.is_hysteresis() {
                     control.write_hysteresis()?;
                 } else if extra == Extra::FastPower {
@@ -920,6 +972,17 @@ impl Control {
         ))
     }
 
+    /// `IsClampFanDots`。
+    pub fn clamps_fans(&self) -> bool {
+        self.option("fan_clamp") != Some(0)
+    }
+
+    /// 固件在切换模式后载入的默认曲线，已经修正。
+    fn firmware_fan_curves(&self, base: i32) -> Option<Curves> {
+        let curves = crate::snapshot::firmware_curves(&open_read_only().ok()?, base as u32)?;
+        Some(curves.normalized(base, self.clamps_fans()))
+    }
+
     fn factory_proposal(&self) -> Proposal {
         let base = self.base();
         immediate(
@@ -928,7 +991,7 @@ impl Control {
             t!("firmware default", "韌體預設", "固件默认"),
             None,
             move |control| {
-                control.factory_defaults(firmware_fan_curves(base))?;
+                control.factory_defaults(control.firmware_fan_curves(base))?;
                 Ok(accepted_proof())
             },
         )
@@ -987,23 +1050,13 @@ impl Control {
     }
 
     pub(crate) fn nvidia_clocks(&self) -> Result<NvidiaClocks, String> {
-        let clocks = self.clocks().ok_or_else(|| {
+        self.clocks().ok_or_else(|| {
             t!(
                 "No NVIDIA laptop GPU was found.",
                 "找不到 NVIDIA 筆電顯示卡。",
                 "找不到 NVIDIA 笔记本显卡。"
             )
-        })?;
-        // 驱动对非管理员返回 NVAPI_INVALID_USER_PRIVILEGE。源码以管理员身份重启
-        // 自己；本应用重启会丢失已确认的风扇、模式和功耗状态，所以只提示。
-        if !self.administrator {
-            return Err(t!(
-                "The NVIDIA driver accepts clock changes only from an administrator. Quit this app and start it with Run as administrator.",
-                "NVIDIA 驅動只接受系統管理員變更時脈。請結束本程式，再以系統管理員身分執行。",
-                "NVIDIA 驱动只接受管理员更改频率。请退出本程序，再以管理员身份运行。"
-            ));
-        }
-        Ok(clocks)
+        })
     }
 
     /// `trackGPU_Scroll` 加 `SetGPUClocks`：记在当前模式里，再写入驱动。
@@ -1027,7 +1080,7 @@ impl Control {
             Some(Action::ClockOffsets(current.0, current.1)),
             move |control| {
                 control.edit_mode(|settings| settings.clocks = Some(requested));
-                control.write_clocks(&control.settings())?;
+                control.write_clocks(&control.settings(), true)?;
                 Ok(driver_proof())
             },
         ))
@@ -1056,7 +1109,7 @@ impl Control {
             Some(Action::ClockLimit(current)),
             move |control| {
                 control.edit_mode(|settings| settings.clock_limit = Some(requested));
-                control.write_clocks(&control.settings())?;
+                control.write_clocks(&control.settings(), true)?;
                 Ok(driver_proof())
             },
         ))
@@ -1068,7 +1121,10 @@ impl Control {
 
     /// `IsUsedGPU`。
     pub fn gpu_in_use(&self) -> bool {
-        self.clocks().is_some_and(|clocks| clocks.in_use())
+        if self.has_clocks() {
+            return self.clocks().is_some_and(|clocks| clocks.in_use());
+        }
+        self.gpu_found() && crate::amd_gpu::in_use()
     }
 
     /// `AutoGPUMode`：要不要切换，以及切到 0 Standard 还是 1 Eco。
@@ -1084,6 +1140,10 @@ impl Control {
 
     /// `AutoGPUMode` 里自动和强制两种情况共同的条件。
     pub fn gpu_target(&self, target: i32) -> (bool, i32) {
+        if self.gpu.suspended.load(Ordering::Acquire) {
+            crate::journal::write("GPU mode not switched: the laptop is going to sleep");
+            return (false, target);
+        }
         let vivo = self.model.is_vivo_zen_pro();
         let eco = self.read_scalar(gpu_eco_device(vivo));
         // MUX 直连独显时不切换。
@@ -1125,10 +1185,12 @@ impl Control {
 
     /// `InitVisual`：恢复用户选过的画面模式。
     pub fn write_visual(&self) -> Result<(), String> {
-        let Some((mode, temperature)) = self.memory().visual else {
+        // 源码在这两种情况下不初始化画面设置。
+        if self.is("hide_visual") || visual::gamuts(&self.model).is_empty() {
             return Ok(());
-        };
+        }
         self.gate()?;
+        let (mode, temperature) = self.visual();
         let modes = visual::modes(&self.model);
         let (Some(mode), Some(temperature)) = (
             modes.get(mode).copied(),
@@ -1136,9 +1198,6 @@ impl Control {
         ) else {
             return Ok(());
         };
-        if !visual::available(&self.model, mode) {
-            return Ok(());
-        }
         self.set_visual(mode, *temperature, true)
     }
 
@@ -1232,19 +1291,21 @@ impl Control {
                     })
                     .map_err(|error| control.write_error(&error))?;
                 control.known().fan_max = Some(measured);
-                let [cpu, gpu, _] = measured.map(|value| value * 100);
-                Ok(t!(
-                    "CPU {cpu} RPM, GPU {gpu} RPM",
-                    "CPU {cpu} RPM，GPU {gpu} RPM",
-                    "CPU {cpu} RPM，GPU {gpu} RPM"
-                ))
+                // `FinishCalibration`：只列出测到的风扇。
+                let fans = ["CPU", "GPU", "Mid"].into_iter().zip(measured);
+                let fans: Vec<_> = fans
+                    .filter(|(_, top)| *top > 0)
+                    .map(|(name, top)| format!("{name} {} RPM", top * 100))
+                    .collect();
+                Ok(fans.join(&t!(", ", "，", "，")))
             }),
         })
     }
 
     fn asus_services(&self, run: bool) -> Result<Proposal, String> {
         if !self.administrator {
-            return Err(administrator_needed());
+            elevate::ask(elevate::SERVICES);
+            return Err(String::new());
         }
         let (installed, running) = services::asus_count();
         differs(&running, &if run { installed } else { 0 })?;
@@ -1334,13 +1395,6 @@ impl Control {
         if mode >= modes.len() || temperature >= visual::TEMPERATURES.len() {
             return Err(range_error(0, modes.len() as i32 - 1));
         }
-        if !visual::available(&self.model, modes[mode]) {
-            return Err(t!(
-                "E-Reading needs the ASUS colour profile Asus_Monochrome.icm, which is not installed.",
-                "E-Reading 需要 ASUS 色彩設定檔 Asus_Monochrome.icm，這台電腦沒有安裝。",
-                "E-Reading 需要 ASUS 颜色配置文件 Asus_Monochrome.icm，这台电脑没有安装。"
-            ));
-        }
         let previous = self.visual();
         differs(&previous, &(mode, temperature))?;
         let value = move |(mode, temperature): (usize, usize)| {
@@ -1363,6 +1417,15 @@ impl Control {
             after,
             undo: Some(Action::Visual(previous.0, previous.1)),
             run: Box::new(move |control| {
+                // 源码没有单色配置时先要求管理员权限，再执行。
+                if control.visual_needs_admin(new.0, new.1) {
+                    // 先记下来，重新启动后就会套用。
+                    control.remember(|memory| memory.visual = Some((mode, temperature)));
+                    if elevate::run_as_admin(elevate::PLAIN) {
+                        return Ok(sent_proof());
+                    }
+                    control.remember(|memory| memory.visual = Some(previous));
+                }
                 control.restore_on_error(control.set_visual(new.0, new.1, false), || {
                     control.set_visual(old.0, old.1, false)
                 })?;
@@ -1376,13 +1439,24 @@ impl Control {
         let current = startup::scheduled()?;
         differs(&current, &requested)?;
         let administrator = self.administrator;
+        // 任务改不了时，源码以管理员身份重开自己，由用户再点一次。
+        let needs_administrator = move |error| {
+            if !administrator {
+                elevate::ask(elevate::PLAIN);
+            }
+            error
+        };
         Ok(setting(
             t!("Run on startup", "開機時執行", "开机时运行"),
             on_off(current),
             on_off(requested),
             Action::Startup(current),
             windows_proof(),
-            move || startup::set(requested, administrator).map(drop),
+            move || {
+                startup::set(requested, administrator)
+                    .map(drop)
+                    .map_err(needs_administrator)
+            },
         ))
     }
 }
@@ -1566,6 +1640,9 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
         (PlanSetting::Boost, 2) => t!("aggressive", "積極", "积极"),
         (PlanSetting::PcieLinkState, 1) => t!("moderate", "中等", "中等"),
         (PlanSetting::PcieLinkState, 2) => t!("maximum", "最大", "最大"),
+        (PlanSetting::StandbyNetwork, 2) => {
+            t!("managed by Windows", "由 Windows 管理", "由 Windows 管理")
+        }
         (_, 0) => on_off(false),
         (_, 1) => on_off(true),
         (_, other) => other.to_string(),
@@ -1660,7 +1737,7 @@ pub(crate) fn windows_proof() -> String {
     )
 }
 
-/// `Charge`：登录之前以 SYSTEM 身份写入充电上限，然后退出。
+/// `Charge`：登录之前以 SYSTEM 身份写入充电上限，再点亮键盘，然后退出。
 pub fn apply_at_boot(model: ModelIdentity, memory: Memory) -> Result<(), String> {
     let control = Control::new(
         model,
@@ -1669,26 +1746,33 @@ pub fn apply_at_boot(model: ModelIdentity, memory: Memory) -> Result<(), String>
             ..memory
         },
     );
-    if control.charge_limit() == BATTERY_LIMIT_MAX {
-        return Ok(());
+    if control.model.is_z13() && foreign_writer_block().is_none() {
+        control.wake_keyboard();
     }
     let mut result = Ok(());
-    // 驱动可能还没就绪。
-    for _ in 0..BOOT_TRIES {
-        result = control.write_charge();
-        if result.is_ok() || control.locked() {
-            break;
+    if control
+        .saved_charge_limit()
+        .is_some_and(|limit| limit < BATTERY_LIMIT_MAX)
+    {
+        // 驱动可能还没就绪。
+        for _ in 0..BOOT_TRIES {
+            result = control.write_charge();
+            if result.is_ok() || control.locked() {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
         }
-        std::thread::sleep(Duration::from_secs(1));
     }
-    result
+    // `StartupBacklight`。
+    let backlight = foreign_writer_block().map_or_else(|| control.startup_backlight(), Err);
+    result.and(backlight)
 }
 
-pub(crate) fn administrator_needed() -> String {
+pub(crate) fn clocks_need_administrator() -> String {
     t!(
-        "Windows allows this only for an administrator. Quit this app and start it with Run as administrator.",
-        "Windows 只允許系統管理員變更這項設定。請結束本程式，再以系統管理員身分執行。",
-        "Windows 只允许管理员更改这项设置。请退出本程序，再以管理员身份运行。"
+        "The NVIDIA driver accepts clock changes only from an administrator. Quit this app and start it with Run as administrator.",
+        "NVIDIA 驅動只接受系統管理員變更時脈。請結束本程式，再以系統管理員身分執行。",
+        "NVIDIA 驱动只接受管理员更改频率。请退出本程序，再以管理员身份运行。"
     )
 }
 
@@ -1848,11 +1932,6 @@ fn extra_text(extra: Extra, value: i32) -> String {
     }
 }
 
-/// 固件在切换模式后载入的默认曲线。
-fn firmware_fan_curves(mode: i32) -> Option<Curves> {
-    crate::snapshot::firmware_curves(&open_read_only().ok()?, mode as u32)
-}
-
 /// G-Helper 配置中指定模式的 `fan_profile_cpu_N`、`fan_profile_gpu_N`，
 /// `fan_profile_mid_N`，格式为 `1E-2D-…` 的 16 个十六进制字节。
 pub fn ghelper_fan_curves(mode: i32) -> Option<Curves> {
@@ -1875,22 +1954,14 @@ pub fn ghelper_fan_curves(mode: i32) -> Option<Curves> {
     })
 }
 
-/// 只在启动后第一次用到时读一次文件。
 pub fn ghelper_value(key: &str) -> Option<serde_json::Value> {
-    static CONFIG: OnceLock<Option<config_compat::LegacyConfig>> = OnceLock::new();
-    let load = || {
-        let path = std::path::Path::new(&std::env::var_os("APPDATA")?)
-            .join("GHelper")
-            .join("config.json");
-        config_compat::LegacyConfig::parse(&std::fs::read_to_string(path).ok()?).ok()
-    };
-    CONFIG.get_or_init(load).as_ref()?.get(key).cloned()
+    crate::import::config()?.get(key).cloned()
 }
 
 pub fn ghelper_int(key: &str) -> Option<i32> {
-    i32::try_from(ghelper_value(key)?.as_i64()?).ok()
+    crate::import::config()?.int(key)
 }
 
 pub fn ghelper_text(key: &str) -> Option<String> {
-    Some(ghelper_value(key)?.as_str()?.to_owned())
+    crate::import::config()?.text(key)
 }

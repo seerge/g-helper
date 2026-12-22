@@ -304,8 +304,9 @@ impl Control {
                 let previous = self.known_scalar(DeviceId::SCREEN_HDR_CONTROL)?;
                 immediate(
                     t!("HDR control", "HDR 控制", "HDR 控制"),
-                    state(previous > 0),
-                    state(value > 0),
+                    // 源码写回的值与读数的关系因固件而异，所以列出数值。
+                    previous.to_string(),
+                    value.to_string(),
                     undo(Choice::HdrControl(previous)),
                     move |control| {
                         steps(control, set_hdr_control(Some(value)))?;

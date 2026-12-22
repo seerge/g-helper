@@ -76,6 +76,9 @@ msgstr "Batteri"
 msgid "Battery Charge Limit"
 msgstr "Batteriopladningsgrænse"
 
+msgid "Battery Health"
+msgstr "Batteritilstand"
+
 msgid "Battery State"
 msgstr "Batteritilstand"
 
@@ -178,6 +181,12 @@ msgstr "Deaktiver ved lukning af låg"
 msgid "Disable screen overdrive"
 msgstr "Deaktiver Overdrive på skærmen"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Deaktiver dvale ved låget lukket, når tilsluttet strøm og ekstern skærm er forbundet"
+
+msgid "Disables dGPU to save battery"
+msgstr "Deaktiverer dGPU for at spare på batteriet"
+
 msgid "Download"
 msgstr "Hent"
 
@@ -192,6 +201,9 @@ msgstr "Dynamisk boost"
 
 msgid "Eco"
 msgstr "Øko"
+
+msgid "Enables dGPU for standard use"
+msgstr "Aktiverer dGPU til standardbrug"
 
 msgid "Energy Settings"
 msgstr "Energiindstillinger"
@@ -240,6 +252,9 @@ msgstr "GPU-indstillinger"
 
 msgid "High"
 msgstr "Høj"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Hold SHIFT nede for at trække alle punkter samtidig"
 
 msgid "Hysteresis Down"
 msgstr "Hysterese ned"
@@ -315,6 +330,9 @@ msgstr "Lav batteriadvarsel ved"
 
 msgid "Low battery alert"
 msgstr "Advarsel om lavt batteri"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Maks. opdateringshastighed for lavere latenstid"
 
 msgid "Medium"
 msgstr "Middel"
@@ -403,6 +421,9 @@ msgstr "Strøm"
 msgid "Power Limits"
 msgstr "Strømgrænser"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Forhindrer PCIe-enheder i at gå i lavenergi-inaktive tilstande.\nAnbefales, hvis du oplever tilfældige hængninger eller hardware, der ikke reagerer."
+
 msgid "Primary"
 msgstr "Primær"
 
@@ -441,6 +462,9 @@ msgstr "ROG logo"
 
 msgid "Rotate 180°"
 msgstr "Roter 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Kobler laptop-skærmen direkte til dGPU, hvilket maksimerer FPS"
 
 msgid "Run on Startup"
 msgstr "Kør ved opstart"
@@ -484,14 +508,26 @@ msgstr "Start- og lukningsanimation"
 msgid "Static"
 msgstr "Statisk"
 
+msgid "Stop GPU Applications"
+msgstr "Stop GPU-programmer"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Stop alle apps der bruger GPU når du skifter til Øko"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "Stop/start NVIDIA-tjenester baseret på dGPU-tilstand"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Stopper NVIDIA-tjenester, når den dedikerede GPU er deaktiveret,\nog genstarter dem automatisk, når GPU'en er aktiveret"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Forhindrer baggrundsopgaver som Windows Update\ni at opvarme den sovende bærbare og dræne batteriet."
+
 msgid "Strobe"
 msgstr "Strobelys"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Skift til Øko på batteri og til Standard, når tilsluttet strøm"
 
 msgid "Sync with laptop"
 msgstr "Synkroniser med laptop"
@@ -504,6 +540,12 @@ msgstr "Systemstandard"
 
 msgid "Temperature Target"
 msgstr "Temperaturmål"
+
+msgid "Test Layout"
+msgstr "Testlayout"
+
+msgid "Thank You"
+msgstr "Tak"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Tid til dvale i standby på batteriet"

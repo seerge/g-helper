@@ -1,10 +1,13 @@
-//! 本应用自己的设置，存于 `%APPDATA%\asus-laptop-control\settings.json`。
+//! 本应用自己的设置，存于 `%APPDATA%\asus-laptop-control\settings.json`；
+//! 程序旁边有 `asus-laptop-control.json` 时用那一份。
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use asus_acpi::write::Extra;
+use config_compat::LegacyConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// 一个性能模式自己的设置，对应源码中带模式号的键。None 表示没有设过。
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -87,7 +90,7 @@ pub struct Overlay {
     pub mode: i32,
     /// 百分比。
     pub size: i32,
-    /// 不透明度百分比。
+    /// 旧版整个窗口的不透明度百分比；现在用 `overlay_alpha`，只为读写旧设置而保留。
     pub opacity: i32,
     /// 贴着哪个角（1 右、2 下，按位组合）和到该角的距离。
     pub place: (i32, i32, i32),
@@ -168,35 +171,78 @@ pub struct Prefs {
 }
 
 fn path() -> Option<PathBuf> {
-    crate::journal::path("settings.json")
+    // 旁边的 `settings.json` 可能是别的程序的，所以用自己的名字。
+    crate::import::beside_program("asus-laptop-control.json")
+        .or_else(|| crate::journal::path("settings.json"))
+}
+
+fn backup(path: &Path) -> PathBuf {
+    path.with_extension("json.bak")
+}
+
+/// 损坏或缺失时用上次保存前的备份。
+fn read(path: &Path) -> Option<Prefs> {
+    let parse = |path: &Path| {
+        let config = LegacyConfig::parse_lenient(&std::fs::read_to_string(path).ok()?).ok()?;
+        serde_json::from_value(serde_json::Value::Object(config.as_object().clone())).ok()
+    };
+    parse(path).or_else(|| parse(&backup(path)))
+}
+
+/// `WriteAtomic`：先写临时文件并确认已经落盘再换上，原来的先留作备份；
+/// 任何时候中断，`path` 都是完整的一份。
+fn write(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let temporary = path.with_extension("tmp");
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    if path.is_file() {
+        std::fs::copy(path, backup(path))?;
+    }
+    std::fs::rename(&temporary, path)
 }
 
 impl Prefs {
-    /// 文件缺失或损坏时用默认值；损坏的文件会在下次保存时被覆盖。
+    /// 文件和备份都没有或者都损坏时，沿用 G-Helper 的设置。
     pub fn load() -> Self {
         path()
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|text| serde_json::from_str(&text).ok())
+            .and_then(|path| read(&path))
+            .or_else(|| Some(crate::import::prefs(crate::import::config()?)))
             .unwrap_or_default()
     }
 
-    /// 先写临时文件再改名，避免中断后留下半个文件。
     pub fn save(&self) -> Result<(), String> {
         let path = path().ok_or("APPDATA is not set")?;
         let text = serde_json::to_string_pretty(self).map_err(|error| error.to_string())?;
-        let write = || {
-            std::fs::create_dir_all(path.parent()?).ok()?;
-            let temporary = path.with_extension("tmp");
-            std::fs::write(&temporary, text).ok()?;
-            std::fs::rename(&temporary, &path).ok()
-        };
-        write().ok_or_else(|| format!("{} could not be written", path.display()))
+        write(&path, &text)
+            .map_err(|error| format!("{} could not be written: {error}", path.display()))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Prefs;
+    use super::{Prefs, read, write};
+
+    #[test]
+    fn a_damaged_file_is_replaced_by_the_backup() {
+        let folder = std::env::temp_dir().join(format!("settings-{}", std::process::id()));
+        let path = folder.join("settings.json");
+        assert_eq!(read(&path), None);
+        let classic = |file: &str| {
+            std::fs::write(&path, file).unwrap();
+            read(&path).map(|prefs| prefs.classic)
+        };
+        write(&path, r#"{"classic":true}"#).unwrap();
+        write(&path, r#"{"topmost":true}"#).unwrap();
+        assert!(read(&path).unwrap().topmost);
+        assert_eq!(classic("\0\0\0"), Some(true));
+        assert_eq!(classic("{\"classic\":false,}"), Some(false));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn unknown_and_missing_fields_are_accepted() {

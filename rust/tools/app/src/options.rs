@@ -22,7 +22,7 @@ use asus_planner::orchestration::system_helpers::{
     touchscreen_status, touchscreen_toggle_command,
 };
 use std::collections::BTreeMap;
-use std::sync::{MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// 改写到键盘里的 M 键。
 #[derive(Default)]
@@ -255,26 +255,30 @@ impl Control {
             return Ok(());
         }
         self.gate()?;
-        let mut keys = self.mkeys();
-        if keys.defaults.as_ref().is_some_and(Vec::is_empty) {
+        // 写键盘时不占着 `mkeys`：界面线程处理按键时也要读它。
+        static WRITING: Mutex<()> = Mutex::new(());
+        let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = self.mkeys().defaults.clone();
+        if known.as_ref().is_some_and(Vec::is_empty) {
             return Ok(());
         }
         let device = MKeyDevice::open()?;
-        if keys.defaults.is_none() {
+        let defaults = known.unwrap_or_else(|| {
             let defaults = device.defaults();
             journal::write(&format!("M key remap: {defaults:02X?}"));
-            keys.defaults = Some(defaults);
-        }
-        let defaults = keys.defaults.clone().unwrap_or_default();
+            self.mkeys().defaults = Some(defaults.clone());
+            defaults
+        });
         if reset {
             for report in mkey::reset(&defaults) {
                 device.send(&report)?;
             }
-            keys.bound.clear();
+            self.mkeys().bound.clear();
             return Ok(());
         }
+        let actions = self.mkeys().actions.clone();
         let action = |name: &str| {
-            let action = keys.actions.get(name).cloned();
+            let action = actions.get(name).cloned();
             action.or_else(|| ghelper_text(name))
         };
         let (m3, m4) = (action("m3"), action("m4"));
@@ -295,7 +299,7 @@ impl Control {
                 (slot, sent.map_or(Binding::None, |sent| sent.on_success))
             })
             .collect();
-        keys.bound = bound;
+        self.mkeys().bound = bound;
         Ok(())
     }
 }

@@ -97,6 +97,9 @@ msgstr "Pil"
 msgid "Battery Charge Limit"
 msgstr "Pil Şarj Limiti"
 
+msgid "Battery Health"
+msgstr "Pil Sağlığı"
+
 msgid "Battery Level"
 msgstr "Pil Seviyesi"
 
@@ -232,6 +235,12 @@ msgstr "Kapak kapandığında devre dışı bırak"
 msgid "Disable screen overdrive"
 msgstr "Ekran overdrive özelliğini devre dışı bırak"
 
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Şarjda ve harici monitör bağlıyken kapağı kapatınca uyku moduna geçme"
+
+msgid "Disables dGPU to save battery"
+msgstr "Pil tasarrufu için dGPU devre dışı bırakılır"
+
 msgid "Dock"
 msgstr "Yuva"
 
@@ -249,6 +258,9 @@ msgstr "Sürücüler ve Yazılımlar"
 
 msgid "Eco"
 msgstr "Eko"
+
+msgid "Enables dGPU for standard use"
+msgstr "Standart kullanım için dGPU etkinleştirilir"
 
 msgid "Energy Settings"
 msgstr "Enerji Ayarları"
@@ -312,6 +324,9 @@ msgstr "Tehlike"
 
 msgid "High"
 msgstr "Yüksek"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Tüm noktaları birlikte sürüklemek için SHIFT tuşunu basılı tutun"
 
 msgid "Hysteresis Down"
 msgstr "Histerezis aşağı"
@@ -399,6 +414,9 @@ msgstr "Düşük Pil Uyarısı seviyesi"
 
 msgid "Low battery alert"
 msgstr "Düşük pil uyarısı"
+
+msgid "Max refresh rate for lower latency"
+msgstr "En düşük gecikme için en yüksek yenileme hızı"
 
 msgid "Medium"
 msgstr "Orta"
@@ -502,6 +520,9 @@ msgstr "Güç"
 msgid "Power Limits"
 msgstr "Güç Sınırları"
 
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe aygıtlarının düşük güçlü boşta durumlarına geçmesini engeller.\nRastgele takılmalar veya yanıt vermeyen donanım yaşıyorsanız önerilir."
+
 msgid "Primary"
 msgstr "Birincil"
 
@@ -543,6 +564,9 @@ msgstr "Rog Logosu"
 
 msgid "Rotate 180°"
 msgstr "180° Döndür"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Dizüstü ekranı doğrudan dGPU üstünden çalışır FPS artar"
 
 msgid "Run on Startup"
 msgstr "Başlangıçta Çalıştır"
@@ -604,14 +628,26 @@ msgstr "Sabit"
 msgid "Stop"
 msgstr "Durdur"
 
+msgid "Stop GPU Applications"
+msgstr "GPU Uygulamalarını Durdur"
+
 msgid "Stop all apps using GPU when switching to Eco"
 msgstr "Eco moda geçerken GPU kullanan tüm uygulamaları durdur"
 
 msgid "Stop/Start NVIDIA services based on dGPU state"
 msgstr "dGPU durumuna göre NVIDIA hizmetlerini durdur/başlat"
 
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Ayrık GPU devre dışıyken NVIDIA hizmetlerini durdurur\nve GPU etkinleştirildiğinde otomatik olarak yeniden başlatır"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update gibi arka plan görevlerinin uyuyan\ndizüstünü ısıtmasını ve pili tüketmesini engeller."
+
 msgid "Strobe"
 msgstr "Flaş"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Pil ile çalışırken Eco moda, Elektrik ile Standart moda geçilir"
 
 msgid "Sync with laptop"
 msgstr "Dizüstüyle senkronize et"
@@ -627,6 +663,12 @@ msgstr "Sıcaklık Hedefi"
 
 msgid "Temperatures"
 msgstr "Sıcaklık dereceleri"
+
+msgid "Test Layout"
+msgstr "Test Düzeni"
+
+msgid "Thank You"
+msgstr "Teşekkürler"
 
 msgid "Time to hibernate in sleep on battery"
 msgstr "Uyku modunda Hazırda Bekleme Moduna geçiş süresi (Pil)"

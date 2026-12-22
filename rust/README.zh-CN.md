@@ -49,7 +49,8 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 ## 下载
 
 从 [Releases](https://github.com/medking82/g-helper/releases) 下载 `GHelper_Rust.exe`，直接运行，不需要安装。
-放在哪个文件夹都可以，设置保存在 `%APPDATA%\asus-laptop-control`。程序没有签名，第一次运行时 Windows 可能会提醒。
+放在哪个文件夹都可以，设置保存在 `%APPDATA%\asus-laptop-control`；程序旁边有 `asus-laptop-control.json` 时用那一份。
+第一次运行会沿用 G-Helper 的设置。程序没有签名，第一次运行时 Windows 可能会提醒。
 
 有新版本时，程序会问要不要下载，然后替换自己的文件并重新启动。不想检查更新时，先退出程序，再把
 `settings.json` 里的 `"skip_updates"` 设为 `true`。
@@ -58,7 +59,7 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 
 - 先退出 G-Helper。`GHelper.exe` 运行时，本程序不写入任何设置。
 - 需要 ASUS System Control Interface 驱动，没有时只能读取。
-- 显卡频率和浮层里的帧率需要管理员权限。
+- 显卡频率和浮层里的帧率需要管理员权限。与 G-Helper 一样，改动这类设置时，程序会在你同意后以管理员身份重新启动。
 - 还没有设置过的值，会从已有的 G-Helper 配置读取。
 
 ## 编译

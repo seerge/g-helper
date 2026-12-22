@@ -36,7 +36,7 @@ pub struct Smu {
     _turn: MutexGuard<'static, ()>,
 }
 
-fn connect() -> Result<HANDLE, ConnectResult> {
+pub(crate) fn connect() -> Result<HANDLE, ConnectResult> {
     let path = wide(r"\\?\GLOBALROOT\Device\PawnIO");
     let device = unsafe {
         CreateFileW(
@@ -53,6 +53,31 @@ fn connect() -> Result<HANDLE, ConnectResult> {
         return Err(ConnectResult::from_open_failure(unsafe { GetLastError() }));
     }
     Ok(device)
+}
+
+/// 向 PawnIO 发一个请求；失败时为 None。
+pub(crate) fn device_control(
+    device: HANDLE,
+    code: u32,
+    input: &[u8],
+    output_bytes: usize,
+) -> Option<Vec<u8>> {
+    let mut output = vec![0u8; output_bytes];
+    let mut returned = 0;
+    let ok = unsafe {
+        DeviceIoControl(
+            device,
+            code,
+            input.as_ptr().cast(),
+            u32::try_from(input.len()).ok()?,
+            output.as_mut_ptr().cast(),
+            u32::try_from(output_bytes).ok()?,
+            &mut returned,
+            null_mut(),
+        )
+    };
+    output.truncate(returned as usize);
+    (ok != 0).then_some(output)
 }
 
 /// `IsPawnInstalled`：只尝试打开设备，不载入模块。
@@ -124,22 +149,7 @@ impl Smu {
     }
 
     fn control(&self, code: u32, input: &[u8], output_bytes: usize) -> Option<Vec<u8>> {
-        let mut output = vec![0u8; output_bytes];
-        let mut returned = 0;
-        let ok = unsafe {
-            DeviceIoControl(
-                self.device,
-                code,
-                input.as_ptr().cast(),
-                u32::try_from(input.len()).ok()?,
-                output.as_mut_ptr().cast(),
-                u32::try_from(output_bytes).ok()?,
-                &mut returned,
-                null_mut(),
-            )
-        };
-        output.truncate(returned as usize);
-        (ok != 0).then_some(output)
+        device_control(self.device, code, input, output_bytes)
     }
 
     fn execute(&self, request: &ExecuteRequest) -> Option<Vec<u8>> {
