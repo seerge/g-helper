@@ -563,6 +563,9 @@
   <data name="LTDeadzones" xml:space="preserve">
     <value>左扳机死区</value>
   </data>
+  <data name="ManualMode" xml:space="preserve">
+    <value>固件手动模式（实验性）</value>
+  </data>
   <data name="MatrixAudio" xml:space="preserve">
     <value>音频可视化器</value>
   </data>

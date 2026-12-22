@@ -663,10 +663,16 @@ public static class AppConfig
     public static bool IsApplyFans() => IsMode("auto_apply");
     public static bool IsApplyUV() => IsMode("auto_uv");
 
+    private static bool RequiresManualModeByModel() => ContainsModel("G733");
+
+    public static bool CanSelectManualMode() =>
+        Modes.IsCurrentCustom() && Modes.GetCurrentBase() != AsusACPI.PerformanceFullSpeed && !RequiresManualModeByModel();
+
     public static bool IsManualModeRequired()
     {
         if (!IsApplyPower()) return false;
-        return Is("manual_mode") || ContainsModel("G733");
+        if (CanSelectManualMode()) return GetMode("manual_mode", Get("manual_mode")) == 1;
+        return Is("manual_mode") || RequiresManualModeByModel();
     }
 
     public static bool IsResetRequired()

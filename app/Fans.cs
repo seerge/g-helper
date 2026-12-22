@@ -56,6 +56,7 @@ namespace GHelper
             Text = Properties.Strings.FansAndPower;
             labelPowerLimits.Text = Properties.Strings.PowerLimits;
             checkApplyPower.Text = Properties.Strings.ApplyPowerLimits;
+            checkManualMode.Text = Properties.Strings.ManualMode;
 
             labelFans.Text = "BIOS " + Properties.Strings.FanCurves;
             labelBoost.Text = Properties.Strings.CPUBoost;
@@ -196,6 +197,7 @@ namespace GHelper
 
             checkApplyFans.Click += CheckApplyFans_Click;
             checkApplyPower.Click += CheckApplyPower_Click;
+            checkManualMode.Click += CheckManualMode_Click;
 
             trackGPUClockLimit.Minimum = NvidiaGpuControl.MinClockLimit;
             trackGPUClockLimit.Maximum = NvidiaGpuControl.MaxClockLimit;
@@ -998,6 +1000,12 @@ namespace GHelper
 
         }
 
+        private void CheckManualMode_Click(object? sender, EventArgs e)
+        {
+            AppConfig.SetMode("manual_mode", checkManualMode.Checked ? 1 : 0);
+            modeControl.SetPerformanceMode();
+        }
+
         private void CheckApplyFans_Click(object? sender, EventArgs e)
         {
             if (sender is null) return;
@@ -1089,6 +1097,9 @@ namespace GHelper
             }
 
             checkApplyPower.Checked = AppConfig.IsApplyPower();
+            checkManualMode.Visible = AppConfig.CanSelectManualMode();
+            checkManualMode.Enabled = checkApplyPower.Checked;
+            checkManualMode.Checked = AppConfig.IsManualModeRequired();
 
             int limit_total = AppConfig.GetMode("limit_total", AsusACPI.DefaultTotal);
             int limit_slow = AppConfig.GetMode("limit_slow", limit_total);
@@ -1340,6 +1351,8 @@ namespace GHelper
 
             AppConfig.SetMode("auto_apply", 0);
             AppConfig.SetMode("auto_apply_power", 0);
+            AppConfig.RemoveMode("manual_mode");
+            checkManualMode.Checked = checkManualMode.Enabled = false;
 
             trackUV.Value = CpuInfo.MaxCPUUV;
             trackUViGPU.Value = CpuInfo.MaxIGPUUV;
