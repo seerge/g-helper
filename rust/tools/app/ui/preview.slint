@@ -10,8 +10,8 @@ component Fill {
             model: "ROG Zephyrus G14 GA401QM", cpu-temp: 62, cpu-fan: 2900, gpu-temp: 59, gpu-fan: 0,
             mode: 0, gpu: 0, gpu-auto: true, gpu-supported: true, hz: 120, max-hz: 120, screen-auto: true,
             power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, charge: 96.4, startup: true, fn-lock: 0,
-            visual-supported: true, visual: 0, visual-temp: 3, version: "0.3.0", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
-            xgm: -1, xgm-light: -1, apply-fans: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 85, overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60,
+            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
+            xgm: -1, xgm-light: -1, apply-fans: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 85, overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60,
             ram: "6.0 / 15.4 GB", health: "91%", power-flow: "", app-memory: "18 MB"
         };
         App.bindings = [{slot: 0, label: "M1", action: 0}, {slot: 1, label: "M2", action: 1}, {slot: 2, label: "M3", action: 16}, {slot: 3, label: "M4/ROG", action: 17}, {slot: 4, label: "FN+F4", action: 7}, {slot: 5, label: "FN+C", action: 11}, {slot: 6, label: "FN+V", action: 18, custom: "calc.exe"}];
@@ -226,3 +226,42 @@ export component PreviewAllyMain inherits ClassicWindow { Fill { } Handheld { } 
 export component PreviewAllyDock inherits ClassicWindow { Fill { } Dock { } Handheld { } }
 export component PreviewAllyExtra inherits ClassicExtra { Fill { } Handheld { } }
 export component PreviewAllyPanel inherits ModernPanel { Fill { } Handheld { } }
+
+// 逐键颜色和 Windows 动态光效的提示。
+component CustomKeys {
+    init => {
+        App.status.key-color = true;
+        App.status.key-custom = true;
+        App.status.dynamic-lighting = true;
+        App.light-modes = [Words.light(0), Words.light(1), Words.light(2), Words.light(28)];
+        App.status.key-mode = 3;
+        Gear.title = "Laptop Keyboard";
+        Gear.has-keys = true;
+        Gear.rows = [
+            {kind: 4, id: "paint", label: "Color", value: 65535, text: "#00FFFF", enabled: true},
+            {kind: 7, id: "palette", colors: [0, 16777215, 16711680, 65280, 255], enabled: true},
+            {kind: 6, id: "fill", options: ["Fill All"], enabled: true},
+            {kind: 1, id: "layout", value: 1, options: ["(auto)", "Scar15"], enabled: true},
+        ];
+        Gear.keys = [{legend: "Esc", width: 1, height: 1, paint: 16711680}, {legend: "F1", x: 2, width: 1, height: 1, paint: 8421504}, {legend: "Tab", y: 1.25, width: 1.5, height: 1, paint: 255}];
+    }
+}
+export component PreviewKeyColorsMain inherits ClassicWindow { Fill { } CustomKeys { } }
+export component PreviewKeyColorsGadgets inherits ClassicWindow { Fill { } Gadgets { } CustomKeys { } }
+export component PreviewKeyColorsPanel inherits ModernPanel { Fill { } CustomKeys { } }
+export component PreviewKeyColorsKeys inherits DeviceWindow { columns: 15; lines: 2.25; Fill { } CustomKeys { } }
+export component PreviewKeyColorsKeysClassic inherits DeviceWindow { classic: true; columns: 15; lines: 2.25; Fill { } CustomKeys { } }
+// 有核显降压、没有 A0 的 AMD 机型，刚读过功耗上限。
+component Tuning {
+    init => {
+        App.status.undervolts-igpu = true;
+        App.status.igpu-undervolt = -10;
+        App.status.undervolt = -15;
+        App.status.smu-power = true;
+        App.status.power-watts = 0;
+        App.status.tuning-note = "SPL: 35.0W | sPPT 54.0W | fPPT 65.0W | APU 45.0W, Temp: 95°C";
+    }
+}
+export component PreviewTuningFans inherits ClassicFans { Fill { } Tuning { } init => { self.tab = 2; } }
+export component PreviewTuningPower inherits ClassicFans { Fill { } Third { } Tuning { } }
+export component PreviewTuningModern inherits ModernWindow { Fill { } Third { } Tuning { } }

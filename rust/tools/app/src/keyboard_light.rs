@@ -4,22 +4,24 @@
 //! 与源码一样，报文发给每个带有相应 Feature 报告的 ASUS 键盘；TUF、Vivobook 和
 //! Zenbook 另外经 ACPI 写入。灯光状态读不回来，只知道设备收下了报文。
 
+mod custom;
+
 use crate::control::{Control, ghelper_int, ghelper_value};
 use crate::peripherals::bus;
 use crate::peripherals::manager::{Command, Devices};
 use crate::windows_settings::on_ac_power;
-use crate::{audio, journal, screen_colors};
+use crate::{audio, dynamic_lighting, journal, screen_colors};
 use asus_acpi::{AcpiKeyboard, DeviceId, gpu_eco_device};
 use asus_hid::WindowsHidProvider;
 use asus_model::ModelIdentity;
 use asus_planner::audio::AudioLevels;
 use asus_planner::color::{Rgb, SmoothColor};
 use asus_planner::input::aura::{
-    BacklightType, BrightnessStep, Color, Detection, DirectColors, DirectLayout, DirectStep,
-    InitStep, Power, PowerStep, SolidContext, ZONE_TEST, ZonePower, ambient_zones, apply_power,
-    battery_color, color_dim, detect, direct_brightness, direct_legacy, direct_lightbar,
-    direct_solid, gpu_mode_color, gradient, heatmap_color, init, mode_reports, modes, speed_byte,
-    wheel_report,
+    BacklightType, BrightnessStep, CUSTOM, Color, Detection, DirectColors, DirectLayout,
+    DirectStep, HEAT_STOPS, InitStep, Power, PowerStep, SolidContext, ZONE_TEST, ZonePower,
+    ambient_zones, apply_power, battery_color, color_dim, detect, direct_brightness, direct_legacy,
+    direct_lightbar, direct_solid, gpu_mode_color, gradient, has_custom, heatmap_color, html_color,
+    init, mode_reports, modes, speed_byte, wheel_report,
 };
 use asus_planner::input::hid::{
     ASUS_ID, AURA_ID, INPUT_ID, MAIN_AURA_PIDS, REAR_LIGHT_PIDS, padded_feature, probe_response,
@@ -28,6 +30,7 @@ use asus_planner::input::lamp::{
     ControlStep, Lamp, ModeChange, ReportBase, lamp_count, lamps, mode_change, multi_reports,
     zone_colors,
 };
+use asus_planner::input::mkey;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
@@ -236,14 +239,35 @@ impl Control {
         self.model.is_white() || self.aura.detection().is_some_and(|found| found.white)
     }
 
-    /// 有没有可选的灯效。只能经 Windows 动态照明控制的机型没有移植。
+    /// `labelBacklight`：屏幕取色会多用一些资源。
+    pub fn ambient_light(&self) -> bool {
+        self.has_light_modes() && self.look().mode == AMBIENT
+    }
+
+    /// 有没有可选的灯效。
     pub fn has_light_modes(&self) -> bool {
-        !self.model.no_aura() && !self.model.dynamic_lighting_only()
+        !self.model.no_aura()
     }
 
     pub fn light_modes(&self) -> Vec<i32> {
         let kind = self.aura.detection().map(|found| found.kind);
-        modes(kind, self.white_light(), self.model.is_ally())
+        let layout = self.key_layout_name().is_some();
+        modes(
+            kind,
+            self.white_light(),
+            self.model.is_ally(),
+            self.model.dynamic_lighting_only(),
+            has_custom(kind, self.model.no_direct_rgb(), layout),
+        )
+    }
+
+    /// 灯效显示成哪一个的名称：只有 Windows 动态光效的机型，Breathe 实际是色彩循环。
+    pub fn shown_light_mode(&self, mode: i32) -> i32 {
+        if mode == 1 && self.model.dynamic_lighting_only() && !self.white_light() {
+            2
+        } else {
+            mode
+        }
     }
 
     /// 可单独开关的灯区：1 键盘、2 标志、4 灯带、8 背板。只有键盘时为 0。
@@ -266,7 +290,7 @@ impl Control {
             known.is_some(),
             0,
             self.model.is_z13(),
-            false,
+            self.is("skip_aura"),
             self.model.is_proart(),
         );
         for step in steps {
@@ -328,7 +352,7 @@ impl Control {
             live.on = true;
         }
         let look = self.look();
-        if ally || (level > 0 && look.mode == GRADIENT) {
+        if ally || (level > 0 && matches!(look.mode, GRADIENT | CUSTOM)) {
             self.send_look(look)?;
         }
         Ok(())
@@ -366,9 +390,6 @@ impl Control {
 
     /// `ApplyAura`。
     pub fn send_look(&self, look: Look) -> Result<(), String> {
-        if self.model.dynamic_lighting_only() {
-            return Ok(());
-        }
         let run = self.aura.run.fetch_add(1, Ordering::AcqRel) + 1;
         if !matches!(look.mode, AUDIO | AUDIO_PULSE) {
             audio::unsubscribe(LISTENER);
@@ -397,7 +418,9 @@ impl Control {
                     None => Ok(()),
                 };
             }
-            GPU_MODE => return self.one_color(gpu_mode_color(self.gpu_mode()), look.mode),
+            GPU_MODE => return self.one_color(self.gpu_color(), look.mode),
+            CUSTOM => return self.custom_look(),
+            _ if self.model.dynamic_lighting_only() => return dynamic_lighting::apply(look),
             _ => return self.hardware_look(look),
         };
         self.software_look(look.mode, true)?;
@@ -471,10 +494,39 @@ impl Control {
         Ok(())
     }
 
+    /// 用户在设置里指定的颜色。
+    fn custom_color(&self, key: &str) -> Option<Color> {
+        html_color(&self.text(key)?)
+    }
+
+    fn gpu_color(&self) -> Color {
+        let mode = self.gpu_mode();
+        let key = match mode {
+            2 => "color_ultimate",
+            1 => "color_eco",
+            _ => "color_standard",
+        };
+        self.custom_color(key)
+            .unwrap_or_else(|| gpu_mode_color(mode))
+    }
+
+    fn heat_color(&self, celsius: f32) -> Color {
+        let mut stops = HEAT_STOPS;
+        for ((heat, color), name) in stops.iter_mut().zip(["freeze", "cold", "warm", "hot"]) {
+            if let Some(value) = self.option(&format!("temp_{name}")) {
+                *heat = value as f32;
+            }
+            if let Some(value) = self.custom_color(&format!("color_{name}")) {
+                *color = value;
+            }
+        }
+        heatmap_color(celsius, &stops)
+    }
+
     fn software_look(&self, mode: i32, first: bool) -> Result<(), String> {
         match mode {
             HEATMAP => match self.read_scalar(DeviceId::TEMP_CPU) {
-                Some(celsius) if celsius > 0 => self.solid(heatmap_color(celsius as f32), first),
+                Some(celsius) if celsius > 0 => self.solid(self.heat_color(celsius as f32), first),
                 _ => Ok(()),
             },
             BATTERY => match crate::windows_settings::battery_percent() {
@@ -779,7 +831,13 @@ impl Control {
         }
     }
 
+    /// `SetColors`。
     fn lamp_zones(&self, zones: &[Color; 8]) -> Result<(), String> {
+        self.send_lamps(|lamps| zone_colors(lamps, zones))
+    }
+
+    /// `SetLamps`。
+    fn send_lamps(&self, colors: impl FnOnce(&[Lamp]) -> Vec<Color>) -> Result<(), String> {
         let (base, controlled) = {
             let live = self.aura.live();
             let Some((base, _)) = live.lamps.device else {
@@ -801,7 +859,7 @@ impl Control {
             self.aura.live().lamps.controlled = true;
         }
         let mut live = self.aura.live();
-        let result = multi_reports(base, &zone_colors(&live.lamps.lamps, zones))
+        let result = multi_reports(base, &colors(&live.lamps.lamps))
             .iter()
             .try_for_each(|report| live.lamps.send(report));
         if result.is_err() {
@@ -926,6 +984,47 @@ pub fn input_found(report: u8) -> bool {
 /// `AsusHid.WriteInput`：长度不足时由 hidapi 补零。
 pub fn set_feature(report: u8, message: &[u8]) -> Result<(), String> {
     any(open(&keyboards(), report)?, |device| device.set(message))
+}
+
+/// 能改写 M 键的键盘（`MKeyControl.FindDevice`）。
+pub struct MKeyDevice(WindowsHidProvider);
+
+impl MKeyDevice {
+    pub fn open() -> Result<Self, String> {
+        let mut found = open(&keyboards(), AURA_ID)?;
+        let usages: Vec<Vec<u32>> = found
+            .iter()
+            .map(|(_, device)| device.usage().into_iter().collect())
+            .collect();
+        let usages: Vec<&[u32]> = usages.iter().map(Vec::as_slice).collect();
+        let index = mkey::select_device(&usages).unwrap_or(0);
+        Ok(Self(found.swap_remove(index).1))
+    }
+
+    /// 各键的出厂动作；键盘不支持时为空。
+    pub fn defaults(&self) -> Vec<u8> {
+        let _bus = bus();
+        if self.0.set(&mkey::PROBE_REQUEST).is_err() {
+            return Vec::new();
+        }
+        let mut seed = vec![0; self.0.feature_length().max(2)];
+        seed[0] = AURA_ID;
+        for _ in 0..mkey::PROBE_TRIES {
+            std::thread::sleep(Duration::from_millis(mkey::PROBE_DELAY_MS.into()));
+            let Ok(response) = self.0.get(&seed) else {
+                return Vec::new();
+            };
+            if let Some(defaults) = mkey::probe_defaults(&response) {
+                return defaults.to_vec();
+            }
+        }
+        Vec::new()
+    }
+
+    pub fn send(&self, report: &[u8]) -> Result<(), String> {
+        let _bus = bus();
+        self.0.set(report).map_err(|error| error.to_string())
+    }
 }
 
 /// `AsusHid.Write`。

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.295 (2026-12-22)
+
+The version number now follows G-Helper: this version ports 0.295 and the two commits after it. A third number, as in 0.295.1, marks changes to the Rust port only. The version before this one was 0.3.0.
+
+This version adds the G-Helper features that were still missing. The earlier list of missing features was incomplete. Most of these depend on hardware that was not available, so they follow the source and are untested.
+
+- Keyboard: colors for single keys, and lighting on the models that only support Windows Dynamic Lighting (S560, M540 and UX760).
+- Screen: ScreenPad brightness, OLED dimming, multi-zone and mini LED choices, FHD mode on dual-mode panels, and color profiles.
+- Extra settings: arrow lock, touchscreen, number pad, status LED, ambient light sensor, CPU cores and memory for the integrated GPU, each only where the laptop reports it.
+- AMD: CPU power limits, undervolting per core and for the integrated GPU through PawnIO, for models whose firmware offers no power setting.
+- GPU: recovery when the laptop starts with the GPU half switched off, and wider clock limits for models that allow them.
+- Battery report, a notice when Windows energy saver is on, and an offer to open ASUS's uninstaller when Armoury Crate is running.
+- Tray: a black and white icon, and an icon that follows the performance mode.
+- More of G-Helper's settings that are only in its configuration file now work. [The rest are listed here](docs/differences.md).
+
+### 中文
+
+版本号改为与 G-Helper 一致：这个版本移植的是 0.295 和它之后的两个提交。只改 Rust 版时才加第三位，例如 0.295.1。上一个版本是 0.3.0。
+
+这个版本补上之前还缺的 G-Helper 功能。之前列出的缺少项目并不完整。这些功能大多要特定硬件才能测，手边没有，所以是照源码移植，未经实测。
+
+- 键盘：单个按键的颜色；只支持 Windows 动态光效的机型（S560、M540、UX760）也能调灯光。
+- 屏幕：ScreenPad 亮度、OLED 调光、多分区与 Mini LED 选项、双模式屏幕的 FHD 模式，以及颜色配置文件。
+- 更多设置：方向键锁定、触摸屏、数字键盘、状态灯、环境光传感器、CPU 核心数和核显内存。电脑回报支持才会显示。
+- AMD：固件没有提供功耗设置的机型，可以经 PawnIO 调 CPU 功耗上限、逐核降压和核显降压。
+- 显卡：开机时显卡处于半关闭状态会自动恢复；允许更大范围的机型，频率限制也跟着放宽。
+- 电池报告；Windows 节能模式打开时会提示；Armoury Crate 正在运行时，可以打开 ASUS 的卸载程序。
+- 托盘：黑白图标，以及随性能模式变色的图标。
+- G-Helper 只写在配置文件里的设置，现在支持得更多。[还不支持的列在这里](docs/differences.md)（英文）。
+
 ## 0.3.0 (2026-12-22)
 
 - The program can update itself. As in G-Helper, it checks GitHub when its window opens, at most once in 12 hours, and asks before it downloads. **No** skips that version. The version number in the window also starts the update, or opens the releases when there is none.

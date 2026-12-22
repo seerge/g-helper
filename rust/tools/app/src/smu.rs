@@ -1,4 +1,4 @@
-//! `RyzenSmu.cs` 的 `SetCoAll`、`SetThm` 和 `GetPowerLimits`：经 PawnIO 驱动访问 CPU 的 SMU。
+//! `RyzenSmu.cs` 的 `SetAllLimits`、`SetCo*`、`SetThm` 和 `GetPowerLimits`：经 PawnIO 驱动访问 CPU 的 SMU。
 //! 请求内容来自 `asus_planner::silicon`；这里只执行。
 //! 只有实测过的功耗表用来读回温度上限，其他 CPU 同源码一样只看 SMU 是否接受。
 //!
@@ -8,9 +8,10 @@ use crate::snapshot::wide;
 use crate::{t, tuning};
 use asus_planner::silicon::pawn::{ConnectResult, ExecuteRequest, LOAD_CONTROL_CODE, load_payload};
 use asus_planner::silicon::smu::{
-    CommandPlan, CpuFamily, MailboxLayout, PmTableStep, PollBackoff, PollDecision, SmuCommand,
-    SmuStatus, cpu_family, decode_identity, decode_power_limits, identity_requests, mailbox_poll,
-    plan_curve_all, plan_thermal_limit, pm_table_steps, poll_backoff,
+    CommandPlan, CpuFamily, MailboxLayout, PmTableStep, PollBackoff, PollDecision, PowerLimits,
+    SmuCommand, SmuStatus, cpu_family, decode_identity, decode_power_limits, identity_requests,
+    mailbox_poll, plan_curve_all, plan_curve_gfx, plan_curve_per_core, plan_power_limits,
+    plan_thermal_limit, pm_table_steps, poll_backoff,
 };
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -65,6 +66,22 @@ pub fn installed() -> bool {
     }
 }
 
+pub fn not_installed() -> String {
+    t!(
+        "The PawnIO driver is not installed.",
+        "沒有安裝 PawnIO 驅動。",
+        "没有安装 PawnIO 驱动。"
+    )
+}
+
+pub fn needs_administrator() -> String {
+    t!(
+        "The PawnIO driver accepts only an administrator. Quit this app and start it with Run as administrator.",
+        "PawnIO 驅動只接受系統管理員。請結束本程式，再以系統管理員身分執行。",
+        "PawnIO 驱动只接受管理员。请退出本程序，再以管理员身份运行。"
+    )
+}
+
 fn no_answer() -> String {
     t!(
         "The CPU did not answer through the PawnIO driver.",
@@ -77,16 +94,8 @@ impl Smu {
     pub fn open() -> Result<Self, String> {
         let turn = MAILBOX.lock().unwrap_or_else(PoisonError::into_inner);
         let device = connect().map_err(|result| match result {
-            ConnectResult::NotInstalled => t!(
-                "The PawnIO driver is not installed.",
-                "沒有安裝 PawnIO 驅動。",
-                "没有安装 PawnIO 驱动。"
-            ),
-            ConnectResult::AccessDenied => t!(
-                "The PawnIO driver accepts only an administrator. Quit this app and start it with Run as administrator.",
-                "PawnIO 驅動只接受系統管理員。請結束本程式，再以系統管理員身分執行。",
-                "PawnIO 驱动只接受管理员。请退出本程序，再以管理员身份运行。"
-            ),
+            ConnectResult::NotInstalled => not_installed(),
+            ConnectResult::AccessDenied => needs_administrator(),
             ConnectResult::Ok | ConnectResult::OtherError => no_answer(),
         })?;
         let mut smu = Self {
@@ -108,6 +117,10 @@ impl Smu {
         smu.table_version = table.unwrap_or_default() as u32;
         smu.family = cpu_family(code);
         Ok(smu)
+    }
+
+    pub fn family(&self) -> CpuFamily {
+        self.family
     }
 
     fn control(&self, code: u32, input: &[u8], output_bytes: usize) -> Option<Vec<u8>> {
@@ -220,9 +233,23 @@ impl Smu {
         if self.table_version != tuning::TABLE_VERSION {
             return Ok(None);
         }
-        decode_power_limits(self.table_version, &self.table()?)
+        self.power_limits()
             .map(|limits| Some(limits.tctl_c.round() as i32))
-            .ok_or_else(no_answer)
+    }
+
+    /// `GetPowerLimits`。
+    pub fn power_limits(&self) -> Result<PowerLimits, String> {
+        decode_power_limits(self.table_version, &self.table()?).ok_or_else(no_answer)
+    }
+
+    /// `SetAllLimits`，次序为 STAPM、fast、slow（瓦）。三项都写，返回第一个错误。
+    pub fn set_power_limits(&self, [stapm, fast, slow]: [i32; 3]) -> Result<(), String> {
+        let mut result = Ok(());
+        for plan in plan_power_limits(self.family, stapm, fast, slow) {
+            let sent = self.send(&plan);
+            result = result.and(sent);
+        }
+        result
     }
 
     pub fn set_temperature_limit(&self, celsius: i32) -> Result<(), String> {
@@ -231,6 +258,14 @@ impl Smu {
 
     pub fn set_undervolt(&self, steps: i32) -> Result<(), String> {
         self.send(&plan_curve_all(self.family, steps))
+    }
+
+    pub fn set_core_undervolt(&self, core: i32, steps: i32) -> Result<(), String> {
+        self.send(&plan_curve_per_core(self.family, core, steps))
+    }
+
+    pub fn set_igpu_undervolt(&self, steps: i32) -> Result<(), String> {
+        self.send(&plan_curve_gfx(self.family, steps))
     }
 }
 

@@ -42,6 +42,8 @@ which takes another 19 MB.
   power mode, GPU clocks and power per mode
 - GPU modes: Eco, Standard, Optimized and Ultimate
 - Refresh rate, visual modes, charge limit, keyboard lighting, key bindings and a game overlay
+- Untested: colors for single keys, ScreenPad, OLED dimming, arrow lock, touchscreen, number pad
+  and other settings that only some models have
 - CPU temperature limit and undervolting, if you install the [PawnIO](https://pawnio.eu/) driver
 - Untested: ASUS mice, keyboards and headsets, AniMe Matrix, Slash, ROG Ally and XG Mobile
 

@@ -27,6 +27,7 @@ use std::ffi::c_void;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::ptr::null_mut;
+use std::sync::OnceLock;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -359,6 +360,59 @@ impl Drop for Nvml {
     }
 }
 
+/// `ScreenELMB.NvAux`：经 DisplayPort 辅助通道读写面板；负数为读取，失败时返回 -1。
+pub fn dpcd_aux(value: i32) -> i32 {
+    use asus_planner::display::elmb::{
+        NVIDIA_CALL_FLAGS, NVIDIA_QUERY_ID, aux_result, nvidia_aux_args,
+    };
+    const ENUM_DISPLAYS: u32 = 0x9ABD_D40D;
+    const DISPLAY_NAME: u32 = 0x22A7_8B05;
+    const DISPLAY_ID: u32 = 0xAE45_7190;
+    type EnumDisplays = unsafe extern "C" fn(u32, *mut NvHandle) -> i32;
+    type DisplayName = unsafe extern "C" fn(NvHandle, *mut u8) -> i32;
+    type DisplayId = unsafe extern "C" fn(*const u8, *mut u32) -> i32;
+    type Aux = unsafe extern "C" fn(NvHandle, *mut u32, u32) -> i32;
+    let found = || -> Option<i32> {
+        let nvapi = Driver::open(false)?;
+        let nvapi = &nvapi.nvapi;
+        let next: EnumDisplays = nvapi.function(ENUM_DISPLAYS)?;
+        let name_of: DisplayName = nvapi.function(DISPLAY_NAME)?;
+        let id_of: DisplayId = nvapi.function(DISPLAY_ID)?;
+        let aux: Aux = nvapi.function(NVIDIA_QUERY_ID)?;
+        let access = |display, id, value| {
+            let bytes = nvidia_aux_args(id, value);
+            let mut words = [0u32; 0x70 / 4];
+            for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+                *word = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            }
+            let status = unsafe { aux(display, words.as_mut_ptr(), NVIDIA_CALL_FLAGS) };
+            aux_result(status, words[4].to_le_bytes()[0])
+        };
+        (0..)
+            .map_while(|index| {
+                let mut display = null_mut();
+                (unsafe { next(index, &mut display) } == STATUS_OK).then_some(display)
+            })
+            .find_map(|display| {
+                let mut name = [0u8; SHORT_STRING_LENGTH];
+                let mut id = 0;
+                let named = unsafe {
+                    name_of(display, name.as_mut_ptr()) == STATUS_OK
+                        && id_of(name.as_ptr(), &mut id) == STATUS_OK
+                };
+                let read = named
+                    .then(|| access(display, id, -1))
+                    .filter(|read| *read >= 0)?;
+                Some(if value < 0 {
+                    read
+                } else {
+                    access(display, id, value)
+                })
+            })
+    };
+    found().unwrap_or(-1)
+}
+
 /// 正在用独显绘图的进程号（NVML）。源码用 NVAPI 的 `GetActiveApplications`。
 pub fn graphics_processes() -> Vec<u32> {
     /// `nvmlProcessInfo_v2_t`。
@@ -424,14 +478,30 @@ const WAKE_TRIES: u32 = 20;
 const WAKE_POLL: std::time::Duration = std::time::Duration::from_millis(100);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// 源码的默认范围：核心 ±250 MHz、显存 ±500 MHz、上限不低于 400 MHz。
+/// 源码的默认范围：核心 ±250 MHz、显存 ±500 MHz、上限不低于 400 MHz；
+/// 几种新显卡放宽，用户也可以在设置文件里改。启动时算一次。
+static CLOCK_BOUNDS: OnceLock<ClockBounds> = OnceLock::new();
+
+pub fn set_clock_limits(gpu: &str, option: impl Fn(&str) -> Option<i32>) {
+    let config = OffsetConfig {
+        min_core: option("min_gpu_core"),
+        max_core: option("max_gpu_core"),
+        min_memory: option("min_gpu_memory"),
+        max_memory: option("max_gpu_memory"),
+        min_clock: option("min_gpu_clock"),
+    };
+    let _ = CLOCK_BOUNDS.set(ClockBounds::from_config(config).for_gpu(Some(gpu), config));
+}
+
 pub fn clock_bounds() -> ClockBounds {
-    ClockBounds::from_config(OffsetConfig {
-        min_core: None,
-        max_core: None,
-        min_memory: None,
-        max_memory: None,
-        min_clock: None,
+    *CLOCK_BOUNDS.get_or_init(|| {
+        ClockBounds::from_config(OffsetConfig {
+            min_core: None,
+            max_core: None,
+            min_memory: None,
+            max_memory: None,
+            min_clock: None,
+        })
     })
 }
 

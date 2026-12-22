@@ -7,10 +7,15 @@ use crate::snapshot::wide;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::CloseHandle;
+use std::sync::atomic::{AtomicBool, Ordering};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::Security::AppLocker::{
     SAFER_COMPUTE_TOKEN_FROM_LEVEL_FLAGS, SAFER_LEVEL_OPEN, SAFER_LEVELID_NORMALUSER,
     SAFER_SCOPEID_USER, SaferCloseLevel, SaferComputeTokenFromLevel, SaferCreateLevel,
+};
+use windows_sys::Win32::Security::{
+    SECURITY_MANDATORY_LABEL_AUTHORITY, SID, SID_AND_ATTRIBUTES, SetTokenInformation,
+    TOKEN_MANDATORY_LABEL, TokenIntegrityLevel,
 };
 use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
 use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
@@ -20,11 +25,13 @@ use windows_sys::Win32::System::Services::{
 };
 use windows_sys::Win32::System::Threading::{
     CreateProcessAsUserW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW, STARTUPINFOW,
-    TerminateProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
+    STARTF_USESHOWWINDOW, STARTUPINFOW, TerminateProcess,
 };
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const SE_GROUP_INTEGRITY: u32 = 0x20;
+const MEDIUM_INTEGRITY: u32 = 0x2000;
 
 /// `AsusService.services`。
 const ASUS: [&str; 14] = [
@@ -90,6 +97,19 @@ const SYSTEM_PROCESSES: [&str; 41] = [
     "system",
 ];
 
+/// `servicesAC`：Armoury Crate 自己的服务；打开 `stop_ac` 或是 ROG Ally 才一起处理。
+const ARMOURY: [&str; 3] = [
+    "ArmouryCrateSEService",
+    "ArmouryCrateService",
+    "LightingService",
+];
+pub static STOP_ARMOURY: AtomicBool = AtomicBool::new(false);
+
+/// `IsArmouryRunning`。
+pub fn armoury_running() -> bool {
+    !named(&["ArmouryCrate.Service", "LightingService"]).is_empty()
+}
+
 /// 已安装的 ASUS 服务：名称和是否在运行。
 fn asus_services() -> Vec<(&'static str, bool)> {
     unsafe {
@@ -97,8 +117,10 @@ fn asus_services() -> Vec<(&'static str, bool)> {
         if manager.is_null() {
             return Vec::new();
         }
+        let armoury = STOP_ARMOURY.load(Ordering::Relaxed);
         let found = ASUS
             .into_iter()
+            .chain(ARMOURY.into_iter().filter(|_| armoury))
             .filter_map(|name| {
                 let service = OpenServiceW(manager, wide(name).as_ptr(), SERVICE_QUERY_STATUS);
                 if service.is_null() {
@@ -122,7 +144,11 @@ pub fn asus_count() -> (usize, usize) {
     (services.len(), running)
 }
 
-fn powershell(script: &str) -> Result<(), String> {
+pub fn powershell(script: &str) -> Result<(), String> {
+    powershell_output(script).map(drop)
+}
+
+pub fn powershell_output(script: &str) -> Result<String, String> {
     let root = std::env::var("SystemRoot").map_err(|error| error.to_string())?;
     let output = Command::new(format!(
         r"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -132,7 +158,7 @@ fn powershell(script: &str) -> Result<(), String> {
     .output()
     .map_err(|error| format!("powershell.exe: {error}"))?;
     if output.status.success() {
-        Ok(())
+        Ok(crate::text::decode_console(&output.stdout))
     } else {
         Err(crate::text::decode_console(&output.stderr)
             .trim()
@@ -149,8 +175,13 @@ pub fn set_asus(run: bool) -> Result<(), String> {
                 "$ErrorActionPreference='Stop'; Set-Service -Name '{name}' -StartupType Automatic -Status Running"
             ))
         } else if running {
+            let start = if ARMOURY.contains(&name) {
+                "Manual"
+            } else {
+                "Disabled"
+            };
             powershell(&format!(
-                "$ErrorActionPreference='Stop'; Stop-Service -Name '{name}' -Force; Set-Service -Name '{name}' -StartupType Disabled"
+                "$ErrorActionPreference='Stop'; Stop-Service -Name '{name}' -Force; Set-Service -Name '{name}' -StartupType {start}"
             ))
         } else {
             Ok(())
@@ -196,9 +227,58 @@ pub fn process_running(name: &str) -> bool {
     !named(&[name]).is_empty()
 }
 
+/// `RunAsRestrictedUser`：在看不见的 cmd 里以普通权限执行一条命令。
+pub fn run_in_shell(command: &str, administrator: bool) -> bool {
+    if command.trim().is_empty() {
+        return true;
+    }
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| String::from(r"C:\Windows"));
+    let system = format!(r"{root}\System32");
+    let shell = format!(r"{system}\cmd.exe");
+    if administrator {
+        return start_restricted(&format!("\"{shell}\" /C {command}"), Some(&system));
+    }
+    Command::new(shell)
+        .raw_arg(format!("/C {command}"))
+        .current_dir(system)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .is_ok()
+}
+
 /// `RestrictedProcessHelper.RunAsRestrictedUser`：用普通用户权限执行一条命令行。
 pub fn run_restricted(command: &str) -> bool {
-    let mut line = crate::snapshot::wide(command);
+    start_restricted(command, None)
+}
+
+/// 令牌降到中等完整性级别（`S-1-16-8192`）。
+unsafe fn lower_integrity(token: HANDLE) -> bool {
+    let mut sid = SID {
+        Revision: 1,
+        SubAuthorityCount: 1,
+        IdentifierAuthority: SECURITY_MANDATORY_LABEL_AUTHORITY,
+        SubAuthority: [MEDIUM_INTEGRITY],
+    };
+    let label = TOKEN_MANDATORY_LABEL {
+        Label: SID_AND_ATTRIBUTES {
+            Sid: (&raw mut sid).cast(),
+            Attributes: SE_GROUP_INTEGRITY,
+        },
+    };
+    unsafe {
+        SetTokenInformation(
+            token,
+            TokenIntegrityLevel,
+            (&raw const label).cast(),
+            size_of::<TOKEN_MANDATORY_LABEL>() as u32,
+        ) != 0
+    }
+}
+
+/// 给出 `hidden_in` 时不显示窗口，并从该文件夹开始。
+fn start_restricted(command: &str, hidden_in: Option<&str>) -> bool {
+    let mut line = wide(command);
+    let folder = hidden_in.map(wide);
     unsafe {
         let mut level = null_mut();
         if SaferCreateLevel(
@@ -223,8 +303,18 @@ pub fn run_restricted(command: &str) -> bool {
         if created == 0 {
             return false;
         }
+        if !lower_integrity(token) {
+            CloseHandle(token);
+            return false;
+        }
         let startup = STARTUPINFOW {
             cb: size_of::<STARTUPINFOW>() as u32,
+            // 只有这个标志时显示方式为 0，即隐藏。
+            dwFlags: if hidden_in.is_some() {
+                STARTF_USESHOWWINDOW
+            } else {
+                0
+            },
             ..STARTUPINFOW::default()
         };
         let mut process = PROCESS_INFORMATION::default();
@@ -237,7 +327,7 @@ pub fn run_restricted(command: &str) -> bool {
             0,
             0,
             null(),
-            null(),
+            folder.as_ref().map_or(null(), |folder| folder.as_ptr()),
             &startup,
             &mut process,
         );
@@ -257,6 +347,13 @@ pub fn set_nvidia(run: bool) -> Result<(), String> {
     } else {
         "$ErrorActionPreference='Stop'; Stop-Service -Name 'NvContainerLocalSystem','NVDisplay.ContainerLocalSystem' -Force"
     })
+}
+
+/// `RestartNvContainer`。
+pub fn restart_nvidia_container() -> Result<(), String> {
+    powershell(
+        "$ErrorActionPreference='Stop'; Restart-Service -Name 'NvContainerLocalSystem' -Force",
+    )
 }
 
 fn is_system_process(name: &str) -> bool {

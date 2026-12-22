@@ -155,3 +155,14 @@ fn shutdown_and_sleep_use_different_guards_and_status() {
     assert!(reset_request(&gu, false, false, 2).is_none());
     assert_eq!(reset_request(&gu, false, true, 2).unwrap().args[4], 0);
 }
+
+#[test]
+fn usbc_has_its_own_slot_only_when_enabled() {
+    let usbc = Some(2);
+    assert_eq!(performance_slot(Line::Offline, usbc, true), 0);
+    assert_eq!(performance_slot(Line::Online, usbc, true), 2);
+    assert_eq!(performance_slot(Line::Online, usbc, false), 1);
+    assert_eq!(performance_slot(Line::Online, Some(3), true), 1);
+    assert_eq!(performance_slot(Line::Unknown, None, false), 1);
+    assert_eq!(performance_slot(Line::Unknown, None, true), 0);
+}

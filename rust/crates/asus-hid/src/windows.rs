@@ -310,6 +310,12 @@ impl WindowsHidProvider {
         self.feature_length
     }
 
+    /// Usage page and usage of the opened collection, as HidSharp combines them.
+    pub fn usage(&self) -> Option<u32> {
+        let info = self.device.get_device_info().ok()?;
+        Some(u32::from(info.usage_page()) << 16 | u32::from(info.usage()))
+    }
+
     pub fn set(&self, data: &[u8]) -> Result<(), HidProviderError> {
         self.device.send_feature_report(data).map_err(map_hid_error)
     }

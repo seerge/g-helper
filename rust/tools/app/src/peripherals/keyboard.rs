@@ -17,7 +17,7 @@ const NEVER: u8 = 0xff;
 pub const LAUNCH_CODE: u16 = 0xc200;
 pub const LAUNCH_SLOTS: u16 = 4;
 
-const PALETTE: [i32; 14] = [
+pub(super) const PALETTE: [i32; 14] = [
     0x000000, 0xffffff, 0xff0000, 0xff8000, 0xffff00, 0x80ff00, 0x00ff00, 0x00ffff, 0x0080ff,
     0x0000ff, 0x8000ff, 0xff00ff, 0xff0080, 0x808080,
 ];
@@ -49,15 +49,74 @@ struct Target {
 }
 
 /// 按键图上的一个键。同名相邻的灯合成一个。
-struct Cell {
-    legend: String,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    led: usize,
-    span: usize,
+pub(super) struct Cell {
+    pub legend: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub led: usize,
+    pub span: usize,
     code: Option<u16>,
+}
+
+/// `KeyGrid.Build`：各键的位置和整张图的大小。
+pub(super) fn grid(rows: &[Vec<KeyDef>], multi_layout: i32) -> (Vec<Cell>, (f32, f32)) {
+    let mut cells: Vec<Cell> = Vec::new();
+    let (mut led, mut width, mut y) = (0, 0f32, 0f32);
+    for row in rows {
+        let mut x = 0f32;
+        let start = cells.len();
+        for def in row {
+            x += def.gap;
+            let text = legend(&def.name, multi_layout);
+            if cells.len() > start
+                && def.gap == 0.0
+                && def.name != "Lightbar"
+                && let Some(previous) = cells.last_mut()
+                && !previous.legend.is_empty()
+                && previous.legend == text
+            {
+                previous.width = x + def.width - previous.x;
+                previous.span += 1;
+            } else {
+                let code = KEYS
+                    .get(def.name.as_str())
+                    .or_else(|| MEDIA_KEYS.get(def.name.as_str()));
+                cells.push(Cell {
+                    legend: text,
+                    x,
+                    y: y + def.top,
+                    width: def.width,
+                    height: def.height,
+                    led,
+                    span: 1,
+                    code: code.copied(),
+                });
+            }
+            x += def.width;
+            led += 1;
+        }
+        width = width.max(x);
+        let bottom = row
+            .iter()
+            .map(|def| def.top + def.height)
+            .fold(0f32, f32::max);
+        y += bottom.min(1.0);
+    }
+    (cells, (width.max(1.0), y.max(1.0)))
+}
+
+/// `KeyGrid.BindPaint`：涂色、色块和全部填充。
+pub(super) fn paint_rows(paint: i32, enabled: bool) -> [Row; 3] {
+    let mut palette = Row::choice("palette", "", None, Vec::new()).enabled(enabled);
+    palette.kind = RowKind::Palette;
+    palette.colors = PALETTE.to_vec();
+    [
+        Row::color("paint", "{Color}", paint).enabled(enabled),
+        palette,
+        Row::action("fill", &["{Fill All}"]).enabled(enabled),
+    ]
 }
 
 /// 灯效预览，只在设置窗口开着时计算。
@@ -190,56 +249,14 @@ impl KeyboardDevice {
         self.exchange(&packet);
     }
 
-    /// `KeyGrid.Build`。
     fn arrange(&mut self) {
         let mut rows = self.keyboard.layout(self.multi_layout, None).rows.clone();
         let media = self.keyboard.media_key_count();
         if media > 0 {
             rows.push((1..=media).map(|i| KeyDef::new(format!("M{i}"))).collect());
         }
-        let mut cells: Vec<Cell> = Vec::new();
-        let (mut led, mut width, mut y) = (0, 0f32, 0f32);
-        for row in &rows {
-            let mut x = 0f32;
-            let start = cells.len();
-            for def in row {
-                x += def.gap;
-                let text = legend(&def.name, self.multi_layout);
-                if cells.len() > start
-                    && def.gap == 0.0
-                    && def.name != "Lightbar"
-                    && let Some(previous) = cells.last_mut()
-                    && !previous.legend.is_empty()
-                    && previous.legend == text
-                {
-                    previous.width = x + def.width - previous.x;
-                    previous.span += 1;
-                } else {
-                    let code = KEYS
-                        .get(def.name.as_str())
-                        .or_else(|| MEDIA_KEYS.get(def.name.as_str()));
-                    cells.push(Cell {
-                        legend: text,
-                        x,
-                        y: y + def.top,
-                        width: def.width,
-                        height: def.height,
-                        led,
-                        span: 1,
-                        code: code.copied(),
-                    });
-                }
-                x += def.width;
-                led += 1;
-            }
-            width = width.max(x);
-            let bottom = row
-                .iter()
-                .map(|def| def.top + def.height)
-                .fold(0f32, f32::max);
-            y += bottom.min(1.0);
-        }
-        self.size = (width.max(1.0), y.max(1.0));
+        let (cells, size) = grid(&rows, self.multi_layout);
+        self.size = size;
         self.preview = Preview {
             glow: vec![(0.0, Rgb::BLACK); cells.len()],
             seed: 0x9e37_79b9,
@@ -706,12 +723,7 @@ impl KeyboardDevice {
         if keyboard.has_per_key_rgb() {
             rows.push(Row::section("{Keys}"));
             if mode == KeyboardLightingMode::Direct {
-                let mut palette = Row::choice("palette", "", None, Vec::new()).enabled(manual);
-                palette.kind = RowKind::Palette;
-                palette.colors = PALETTE.to_vec();
-                rows.push(Row::color("paint", "{Color}", color(self.paint)).enabled(manual));
-                rows.push(palette);
-                rows.push(Row::action("fill", &["{Fill All}"]).enabled(manual));
+                rows.extend(paint_rows(color(self.paint), manual));
             }
         }
         rows

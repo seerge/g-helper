@@ -16,10 +16,10 @@ pub fn path(name: &str) -> Option<PathBuf> {
     Some(root.join("asus-laptop-control").join(name))
 }
 
-/// 降压生效时留下的记录：级数和写入时间。写入前先记，死机后才查得到；归零后删除。
-pub fn set_undervolt_record(steps: i32) -> std::io::Result<()> {
+/// 降压生效时留下的记录：CPU 和核显的级数，以及写入时间。写入前先记，死机后才查得到；归零后删除。
+pub fn set_undervolt_record(cpu: i32, igpu: i32) -> std::io::Result<()> {
     let path = path("undervolt.txt").ok_or(std::io::ErrorKind::NotFound)?;
-    if steps == 0 {
+    if (cpu, igpu) == (0, 0) {
         return match std::fs::remove_file(path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
@@ -29,16 +29,23 @@ pub fn set_undervolt_record(steps: i32) -> std::io::Result<()> {
         std::fs::create_dir_all(folder)?;
     }
     let mut file = std::fs::File::create(path)?;
-    write!(file, "{steps}")?;
+    write!(file, "{cpu} {igpu}")?;
     file.sync_all()
 }
 
-pub fn undervolt_record() -> Option<(i32, SystemTime)> {
+pub fn undervolt_record() -> Option<([i32; 2], SystemTime)> {
     let path = path("undervolt.txt")?;
     let time = path.metadata().ok()?.modified().ok()?;
     // 内容可能因死机而没有写完整；时间仍然有用。
-    let steps = std::fs::read_to_string(path).ok()?.trim().parse();
-    Some((steps.unwrap_or(0), time))
+    Some((record_steps(&std::fs::read_to_string(path).ok()?), time))
+}
+
+/// 旧版只记 CPU 一个数。
+fn record_steps(text: &str) -> [i32; 2] {
+    let mut steps = text
+        .split_whitespace()
+        .map(|word| word.parse().unwrap_or(0));
+    [steps.next().unwrap_or(0), steps.next().unwrap_or(0)]
 }
 
 fn append(name: &str, text: &str) -> std::io::Result<PathBuf> {
@@ -114,8 +121,15 @@ fn report(started: &str, hits: impl Iterator<Item = ScanHit>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{report, tail};
+    use super::{record_steps, report, tail};
     use asus_acpi::ScanHit;
+
+    #[test]
+    fn undervolt_records_of_older_versions_are_read() {
+        assert_eq!(record_steps("-15"), [-15, 0]);
+        assert_eq!(record_steps("-15 -10"), [-15, -10]);
+        assert_eq!(record_steps(""), [0, 0]);
+    }
 
     #[test]
     fn only_the_last_lines_are_kept() {

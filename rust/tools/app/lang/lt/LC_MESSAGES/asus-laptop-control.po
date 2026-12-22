@@ -22,6 +22,12 @@ msgstr "Visada"
 msgid "Ambient"
 msgstr "Aplinkos garsai"
 
+msgid "Ambient light sensor"
+msgstr "Aplinkos šviesos jutiklis"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "„Ambient“ režimas gali padidinti energijos suvartojimą"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Kampų lygiavimas / Derinimas"
 
@@ -112,6 +118,9 @@ msgstr "Saistymas"
 msgid "Bit Stream"
 msgstr "Bitų srautas"
 
+msgid "Black and white tray icon"
+msgstr "Naudoti juodai baltą piktogramą"
+
 msgid "Boom"
 msgstr "Ant laikiklio"
 
@@ -147,6 +156,9 @@ msgstr "„Buzzer“"
 
 msgid "CPU Boost"
 msgstr "CPU spartinimas"
+
+msgid "CPU Cores Configuration"
+msgstr "Procesoriaus branduolių konfigūracija"
 
 msgid "CPU Fan Profile"
 msgstr "CPU aušintuvo profilis"
@@ -223,6 +235,9 @@ msgstr "Išjungti naudojant akumuliatorių"
 msgid "Disable on lid close"
 msgstr "Išjungti uždarius gaubtą"
 
+msgid "Disable screen overdrive"
+msgstr "Išjungti ekrano pikselių spartinimą"
+
 msgid "Dock"
 msgstr "Jungčių stotelė"
 
@@ -231,6 +246,9 @@ msgstr "Paremti"
 
 msgid "Download"
 msgstr "Atsisiųsti"
+
+msgid "Download Color Profiles"
+msgstr "Atsisiųsti spalvų profilius"
 
 msgid "Drivers and Software"
 msgstr "Tvarkyklės ir programinė įranga"
@@ -262,6 +280,9 @@ msgstr "Išplėstiniai"
 msgid "Extra Settings"
 msgstr "Išplėstiniai nustatymai"
 
+msgid "Extreme Low Motion Blur"
+msgstr "Judesio suliejimo sumažinimas"
+
 msgid "Factory Defaults"
 msgstr "Numatytieji"
 
@@ -276,6 +297,9 @@ msgstr "Greitas"
 
 msgid "Fill All"
 msgstr "Užpildyti visus"
+
+msgid "Flicker-free Dimming"
+msgstr "Užtamsinimas be mirgėjimo"
 
 msgid "Flow"
 msgstr "Srautas"
@@ -340,6 +364,12 @@ msgstr "Klaviatūra"
 msgid "Keys"
 msgstr "Klavišai"
 
+msgid "Keystone Sound"
+msgstr "Keystone garsas"
+
+msgid "LED Status Indicators"
+msgstr "LED būsenos indikatoriai"
+
 msgid "Laptop Backlight"
 msgstr "Apšvietimas"
 
@@ -397,6 +427,9 @@ msgstr "Vidutinis"
 msgid "Memory Clock Offset"
 msgstr "Atminties taktų poslinkis"
 
+msgid "Memory assigned to iGPU"
+msgstr "Atmintis priskirta integruotai vaizdo plokštei"
+
 msgid "Microphone"
 msgstr "Mikrofonas"
 
@@ -414,6 +447,12 @@ msgstr "Režimas"
 
 msgid "Motion Sync"
 msgstr "Judesio sinch."
+
+msgid "Multi Zone"
+msgstr "Kelios zonos"
+
+msgid "Multi Zone Strong"
+msgstr "Kelių zonų stiprumas"
 
 msgid "Mute Mic"
 msgstr "Mikrofono nutildymas"
@@ -439,11 +478,26 @@ msgstr "Išjungta"
 msgid "On"
 msgstr "Įjungta"
 
+msgid "On Always"
+msgstr "Visada įjungta"
+
+msgid "On Battery"
+msgstr "Veikiant iš baterijos"
+
+msgid "One Zone"
+msgstr "Viena zona"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimalus ekrano ryškumas"
+
 msgid "Optimized"
 msgstr "Optimizuotas"
 
 msgid "Other"
 msgstr "Kita"
+
+msgid "Overdrive"
+msgstr "Pikselių spartinimas"
 
 msgid "Overlay"
 msgstr "Perdanga"
@@ -462,6 +516,9 @@ msgstr "Paveikslėlis / GIF"
 
 msgid "Play / Pause"
 msgstr "Paleisti / Pristabdyti"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Išjunkite „Windows“ > „Dinaminis apšvietimas“"
 
 msgid "Polling Rate"
 msgstr "Iškvietų dažnis"
@@ -499,6 +556,9 @@ msgstr "Atsitiktinė"
 msgid "React"
 msgstr "Reaktyvinis"
 
+msgid "Read Limits"
+msgstr "Skaityti ribas"
+
 msgid "Reset"
 msgstr "Atstatyti"
 
@@ -525,6 +585,12 @@ msgstr "Mastelio kokybė"
 
 msgid "Screen"
 msgstr "Ekranas"
+
+msgid "Screenpad Brightness Down"
+msgstr "Ekrano skydelio ryškumo mažinimas"
+
+msgid "Screenpad Brightness Up"
+msgstr "Ekrano skydelio ryškumo didinimas"
 
 msgid "Scrollwheel"
 msgstr "Ratukas"
@@ -613,14 +679,23 @@ msgstr "Perjungti Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Perjungti Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Perjungti Miniled (jei palaikoma)"
+
 msgid "Toggle Screen"
 msgstr "Perjungti ekraną"
 
 msgid "Toggle Touchpad"
 msgstr "Valdyti liečiamąjį jutiklį (Touchpad)"
 
+msgid "Toggle Touchscreen"
+msgstr "Valdyti jutiklinį ekraną"
+
 msgid "Transmission"
 msgstr "Perdavimas"
+
+msgid "Turned off"
+msgstr "Išjungta"
 
 msgid "Ultimate"
 msgstr "Maksimalus"
@@ -651,6 +726,12 @@ msgstr "Vibracijos stiprumas"
 
 msgid "Visual Mode"
 msgstr "Vizualinis režimas"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Vizualiniai režimai nepasiekiami, kuomet įjungtas HDR"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Vizualiniai režimai nepasiekiami, kuomet kompiuterio ekranas išjungtas"
 
 msgid "Visualizer Mode"
 msgstr "Vizualizatoriaus režimas"
@@ -690,6 +771,10 @@ msgstr "Režimas"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Aplinkos garsai"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Tinkintas"
 
 msgctxt "overlay"
 msgid "Complete"

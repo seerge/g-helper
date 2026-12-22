@@ -2,7 +2,7 @@
 //! 只有 Ally 才启动后台线程；手柄不是 Auto、AutoTDP 也没开时，线程停在 `recv`。
 
 #[cfg(windows)]
-mod adl;
+pub mod adl;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub mod engine;
 #[cfg(windows)]

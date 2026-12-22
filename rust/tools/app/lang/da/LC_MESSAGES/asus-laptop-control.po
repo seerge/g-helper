@@ -13,6 +13,9 @@ msgstr "Alle"
 msgid "Always"
 msgstr "Altid"
 
+msgid "Ambient light sensor"
+msgstr "Sensor for omgivende lys"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Vinkellåsning / Justering"
 
@@ -82,6 +85,9 @@ msgstr "Batteriniveauindikator"
 msgid "Binary Banner"
 msgstr "Binær banner"
 
+msgid "Black and white tray icon"
+msgstr "Sort/hvid bakkeikon"
+
 msgid "Boot Sound"
 msgstr "Opstarts-lyd"
 
@@ -102,6 +108,9 @@ msgstr "Lysstyrke op"
 
 msgid "Button Response"
 msgstr "Knaprespons"
+
+msgid "CPU Cores Configuration"
+msgstr "Konfiguration af CPU-kerner"
 
 msgid "CPU Fan Profile"
 msgstr "CPU blæserkurveprofil"
@@ -166,8 +175,14 @@ msgstr "Deaktiver på batteri"
 msgid "Disable on lid close"
 msgstr "Deaktiver ved lukning af låg"
 
+msgid "Disable screen overdrive"
+msgstr "Deaktiver Overdrive på skærmen"
+
 msgid "Download"
 msgstr "Hent"
+
+msgid "Download Color Profiles"
+msgstr "Hent farveprofiler"
 
 msgid "Drivers and Software"
 msgstr "Drivere og software"
@@ -207,6 +222,9 @@ msgstr "Hurtig"
 
 msgid "Fill All"
 msgstr "Udfyld alle"
+
+msgid "Flicker-free Dimming"
+msgstr "Flimmerfri dæmpning"
 
 msgid "GPU Fan Profile"
 msgstr "GPU blæserkurveprofil"
@@ -256,6 +274,12 @@ msgstr "Tastatur"
 msgid "Keys"
 msgstr "Taster"
 
+msgid "Keystone Sound"
+msgstr "Keystone-lyd"
+
+msgid "LED Status Indicators"
+msgstr "LED statusindikatorer"
+
 msgid "Laptop Backlight"
 msgstr "Laptop baggrundsbelysning"
 
@@ -298,6 +322,9 @@ msgstr "Middel"
 msgid "Memory Clock Offset"
 msgstr "Memory Clock offset"
 
+msgid "Memory assigned to iGPU"
+msgstr "Hukommelse tildelt til iGPU"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -312,6 +339,12 @@ msgstr "minutter"
 
 msgid "Mode"
 msgstr "Tilstand"
+
+msgid "Multi Zone"
+msgstr "Multizone"
+
+msgid "Multi Zone Strong"
+msgstr "Multizone stærk"
 
 msgid "Mute Mic"
 msgstr "Lydløs mikrofon"
@@ -333,6 +366,18 @@ msgstr "Slukket"
 
 msgid "On"
 msgstr "Til"
+
+msgid "On Always"
+msgstr "Altid til"
+
+msgid "On Battery"
+msgstr "På batteri"
+
+msgid "One Zone"
+msgstr "En zone"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimal skærmlysstyrke"
 
 msgid "Optimized"
 msgstr "Optimeret"
@@ -379,6 +424,9 @@ msgstr "Tilfældig"
 msgid "React"
 msgstr "Reager"
 
+msgid "Read Limits"
+msgstr "Læs grænser"
+
 msgid "Reset"
 msgstr "Nulstil"
 
@@ -402,6 +450,12 @@ msgstr "Skaleringskvalitet"
 
 msgid "Screen"
 msgstr "Skærm"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad lysstyrke ned"
+
+msgid "Screenpad Brightness Up"
+msgstr "Skærmtastatur lysstyrke op"
 
 msgid "Scrollwheel"
 msgstr "Scroll-hjul"
@@ -460,8 +514,14 @@ msgstr "Slå Aura til/fra"
 msgid "Toggle Fn-Lock"
 msgstr "Slå Fn-lås til/fra"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Slå MiniLED til/fra (hvis understøttet)"
+
 msgid "Toggle Screen"
 msgstr "Slå skærmen til/fra"
+
+msgid "Turned off"
+msgstr "Slukket"
 
 msgid "Ultimate"
 msgstr "Ultimativ"
@@ -483,6 +543,12 @@ msgstr "Vibrationsstyrke"
 
 msgid "Visual Mode"
 msgstr "Visuel tilstand"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Visuelle tilstande er ikke tilgængelige, når HDR er aktiv"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Visuelle tilstande er ikke tilgængelige, når laptopskærmen er slukket"
 
 msgid "Voice Prompt Language"
 msgstr "Sprog for stemmemeddelelser"
@@ -509,6 +575,10 @@ msgstr "Strøm"
 msgctxt "key"
 msgid "Mode"
 msgstr "Tilstand"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Brugerdefineret"
 
 msgctxt "power mode"
 msgid "Balanced"

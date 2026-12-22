@@ -22,6 +22,12 @@ msgstr "Завжди"
 msgid "Ambient"
 msgstr "Зовнішні звуки"
 
+msgid "Ambient light sensor"
+msgstr "Датчик зовнішнього освітлення"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Режим Ambient може збільшити використання ресурсів"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Вирівнювання кута / Налаштування"
 
@@ -106,6 +112,9 @@ msgstr "Прив'язка"
 msgid "Bit Stream"
 msgstr "Бітовий потік"
 
+msgid "Black and white tray icon"
+msgstr "Чорно-біла іконка трею"
+
 msgid "Boom"
 msgstr "На штанзі"
 
@@ -138,6 +147,9 @@ msgstr "Відповідь Кнопок"
 
 msgid "Buzzer"
 msgstr "Дзвінок"
+
+msgid "CPU Cores Configuration"
+msgstr "Конфігурація ядер ЦП"
 
 msgid "CPU Fan Profile"
 msgstr "Профіль кулеру CPU"
@@ -208,6 +220,9 @@ msgstr "Вимкнути на батареї"
 msgid "Disable on lid close"
 msgstr "Вимкнути при закритті"
 
+msgid "Disable screen overdrive"
+msgstr "Вимкнути овердрайв дисплею"
+
 msgid "Dock"
 msgstr "Док"
 
@@ -216,6 +231,9 @@ msgstr "Донат"
 
 msgid "Download"
 msgstr "Завантажити"
+
+msgid "Download Color Profiles"
+msgstr "Завантажити Колірні Профілі"
 
 msgid "Drivers and Software"
 msgstr "Драйвери та програми"
@@ -255,6 +273,9 @@ msgstr "Швидка"
 
 msgid "Fill All"
 msgstr "Заповнити все"
+
+msgid "Flicker-free Dimming"
+msgstr "Затемнення"
 
 msgid "Flow"
 msgstr "Потік"
@@ -316,6 +337,12 @@ msgstr "Клавіатура"
 msgid "Keys"
 msgstr "Клавіші"
 
+msgid "Keystone Sound"
+msgstr "Звук Keystone"
+
+msgid "LED Status Indicators"
+msgstr "LED-Індикатори стану"
+
 msgid "Laptop Backlight"
 msgstr "Підсвітка"
 
@@ -367,6 +394,9 @@ msgstr "Сповіщення про низький заряд"
 msgid "Medium"
 msgstr "Середня"
 
+msgid "Memory assigned to iGPU"
+msgstr "Пам'ять призначена на iGPU"
+
 msgid "Microphone"
 msgstr "Мікрофон"
 
@@ -381,6 +411,12 @@ msgstr "Хвилини"
 
 msgid "Mode"
 msgstr "Режим"
+
+msgid "Multi Zone"
+msgstr "Мульти зона"
+
+msgid "Multi Zone Strong"
+msgstr "Мульти зона сильна"
 
 msgid "Mute Mic"
 msgstr "Вимкнути мікрофон"
@@ -406,11 +442,26 @@ msgstr "Вимкнена"
 msgid "On"
 msgstr "Увімк."
 
+msgid "On Always"
+msgstr "Завжди увімкнено"
+
+msgid "On Battery"
+msgstr "Від батареї"
+
+msgid "One Zone"
+msgstr "Одна зона"
+
+msgid "Optimal Display Brightness"
+msgstr "Оптимальна яскравість екрана"
+
 msgid "Optimized"
 msgstr "Авто"
 
 msgid "Other"
 msgstr "Інше"
+
+msgid "Overdrive"
+msgstr "Овердрайв"
 
 msgid "Performance"
 msgstr "Режим Швидкодії"
@@ -426,6 +477,9 @@ msgstr "Картинка / GIF"
 
 msgid "Play / Pause"
 msgstr "Відтворення / Пауза"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Вимкніть Windows > > Динамічне освітлення"
 
 msgid "Polling Rate"
 msgstr "Частота опитування"
@@ -463,6 +517,9 @@ msgstr "Випадкова"
 msgid "React"
 msgstr "Реактивна"
 
+msgid "Read Limits"
+msgstr "Зчитати ліміти"
+
 msgid "Reset"
 msgstr "Скинути"
 
@@ -486,6 +543,12 @@ msgstr "Масштабування"
 
 msgid "Screen"
 msgstr "Дисплей"
+
+msgid "Screenpad Brightness Down"
+msgstr "Зменшити яскравість Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Збільшити яскравість Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Колесо"
@@ -559,14 +622,23 @@ msgstr "Аура"
 msgid "Toggle Fn-Lock"
 msgstr "Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Міні-лед (якщо є)"
+
 msgid "Toggle Screen"
 msgstr "Вимкнути екран"
+
+msgid "Toggle Touchscreen"
+msgstr "Сенсорний екран"
 
 msgid "Transmission"
 msgstr "Трансмісія"
 
 msgid "Turbo"
 msgstr "Турбо"
+
+msgid "Turned off"
+msgstr "Вимкнений"
 
 msgid "Ultimate"
 msgstr "Ультімейт"
@@ -597,6 +669,12 @@ msgstr "Сила вібрації"
 
 msgid "Visual Mode"
 msgstr "Візуальний режим"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Візуальні режими недоступні, коли HDR активний"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Візуальні режими недоступні, коли екран вимкнений"
 
 msgid "Voice Prompt Language"
 msgstr "Мова голосових підказок"
@@ -630,6 +708,10 @@ msgstr "Режим"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Зовнішні звуки"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Своє"
 
 msgctxt "power mode"
 msgid "Balanced"

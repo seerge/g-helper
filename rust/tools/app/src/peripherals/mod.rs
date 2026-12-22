@@ -9,6 +9,7 @@
 pub mod canned;
 pub mod headset;
 pub mod keyboard;
+pub mod laptop;
 #[cfg(windows)]
 pub mod manager;
 pub mod mouse;

@@ -43,6 +43,12 @@ msgstr "一律"
 msgid "Ambient"
 msgstr "環境音"
 
+msgid "Ambient light sensor"
+msgstr "環境光感測器"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "環境音模式可能會增加效能損耗"
+
 msgid "Angle Snapping / Tuning"
 msgstr "直線修正/定位角度"
 
@@ -163,6 +169,9 @@ msgstr "綁定"
 msgid "Bit Stream"
 msgstr "位元流"
 
+msgid "Black and white tray icon"
+msgstr "工作列圖示黑白化"
+
 msgid "Boom"
 msgstr "懸臂"
 
@@ -202,6 +211,9 @@ msgstr "按鍵回應"
 msgid "CPU Boost"
 msgstr "CPU 加速"
 
+msgid "CPU Cores Configuration"
+msgstr "CPU 核心配置"
+
 msgid "CPU Fan Profile"
 msgstr "CPU 風扇設定檔"
 
@@ -228,6 +240,9 @@ msgstr "CPU 降壓和溫度上限需要 PawnIO 核心驅動。"
 
 msgid "CPU: {0}  Fan: {1}"
 msgstr "CPU：{0}  風扇：{1}"
+
+msgid "Calculator"
+msgstr "計算機"
 
 msgid "Calibrate"
 msgstr "校準"
@@ -358,6 +373,9 @@ msgstr "電池模式時關閉"
 msgid "Disable on lid close"
 msgstr "蓋上螢幕時取消"
 
+msgid "Disable screen overdrive"
+msgstr "禁用螢幕加速OD"
+
 msgid "Disabled"
 msgstr "停用"
 
@@ -372,6 +390,9 @@ msgstr "完成"
 
 msgid "Download"
 msgstr "下載"
+
+msgid "Download Color Profiles"
+msgstr "下載色彩設定檔"
 
 msgid "Download: {0}"
 msgstr "可下載：{0}"
@@ -459,6 +480,9 @@ msgstr "韌體預設"
 
 msgid "Firmware minimum speed"
 msgstr "韌體最低轉速"
+
+msgid "Flicker-free Dimming"
+msgstr "不閃屏調光(Flicker-free Dimming)"
 
 msgid "Flow"
 msgstr "流動"
@@ -553,6 +577,12 @@ msgstr "鍵盤燈"
 msgid "Keys"
 msgstr "按鍵"
 
+msgid "Keystone Sound"
+msgstr "Keystone 音效"
+
+msgid "LED Status Indicators"
+msgstr "LED狀態指示器"
+
 msgid "Laptop Backlight"
 msgstr "背光"
 
@@ -604,6 +634,9 @@ msgstr "低電量警告"
 msgid "Low battery alert"
 msgstr "低電量提醒"
 
+msgid "Manual"
+msgstr "手動"
+
 msgid "Maximum"
 msgstr "上限"
 
@@ -615,6 +648,9 @@ msgstr "中"
 
 msgid "Memory Clock Offset"
 msgstr "顯示卡記憶體偏移量(Offset)"
+
+msgid "Memory assigned to iGPU"
+msgstr "分配給 iGPU 的記憶體"
 
 msgid "Microphone"
 msgstr "麥克風"
@@ -643,6 +679,12 @@ msgstr "動態同步"
 msgid "Mouse"
 msgstr "滑鼠"
 
+msgid "Multi Zone"
+msgstr "多區"
+
+msgid "Multi Zone Strong"
+msgstr "多區強化"
+
 msgid "Multimedia"
 msgstr "多媒體"
 
@@ -657,6 +699,9 @@ msgstr "名稱"
 
 msgid "Needs administrator"
 msgstr "需要系統管理員"
+
+msgid "Needs the PawnIO driver"
+msgstr "需要 PawnIO 驅動"
 
 msgid "Neutral"
 msgstr "中性"
@@ -697,8 +742,17 @@ msgstr "關閉"
 msgid "On"
 msgstr "開"
 
+msgid "On Always"
+msgstr "一律開啟"
+
+msgid "On Battery"
+msgstr "使用電池時"
+
 msgid "On only when plugged in"
 msgstr "接電源時才開啟"
+
+msgid "One Zone"
+msgstr "單區"
 
 msgid "One line"
 msgstr "單行"
@@ -721,11 +775,17 @@ msgstr "開啟程式視窗"
 msgid "Open log"
 msgstr "開啟日誌"
 
+msgid "Optimal Display Brightness"
+msgstr "最佳顯示亮度"
+
 msgid "Optimized"
 msgstr "自動調節"
 
 msgid "Other"
 msgstr "其他"
+
+msgid "Overdrive"
+msgstr "OD"
 
 msgid "Overlay"
 msgstr "效能監控"
@@ -750,6 +810,9 @@ msgstr "平台（CPU + GPU）"
 
 msgid "Play / Pause"
 msgstr "播放/暫停"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "請關閉「Windows設定」裡的「動態光效」"
 
 msgid "Polling Rate"
 msgstr "輪詢率"
@@ -796,6 +859,9 @@ msgstr "隨機"
 msgid "React"
 msgstr "觸發"
 
+msgid "Read Limits"
+msgstr "讀取上限"
+
 msgid "Read from Windows"
 msgstr "由 Windows 讀取"
 
@@ -825,6 +891,9 @@ msgstr "連發（毫秒）"
 
 msgid "Reset"
 msgstr "重設"
+
+msgid "Resolution"
+msgstr "解析度"
 
 msgid "Restart"
 msgstr "重新啟動"
@@ -861,6 +930,12 @@ msgstr "風景"
 
 msgid "Screen"
 msgstr "螢幕"
+
+msgid "Screenpad Brightness Down"
+msgstr "第二觸控螢幕亮度降低"
+
+msgid "Screenpad Brightness Up"
+msgstr "第二觸控螢幕亮度提高"
 
 msgid "Scrollwheel"
 msgstr "滾輪"
@@ -976,14 +1051,23 @@ msgstr "切換 Aura 模式"
 msgid "Toggle Fn-Lock"
 msgstr "切換 Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "切換 mini-LED (若有支援)"
+
 msgid "Toggle Screen"
 msgstr "切換螢幕"
+
+msgid "Toggle Touchscreen"
+msgstr "切換螢幕觸控"
 
 msgid "Toggle overlay"
 msgstr "切換浮層"
 
 msgid "Transmission"
 msgstr "傳遞"
+
+msgid "Tray icon by performance mode"
+msgstr "匣圖示隨性能模式變色"
 
 msgid "Treat a USB-C charger as battery"
 msgstr "把 USB-C 充電器當作電池供電"
@@ -996,6 +1080,9 @@ msgstr "閒置後關閉（使用電池）"
 
 msgid "Turn off when idle, plugged in"
 msgstr "閒置後關閉（接上電源）"
+
+msgid "Turned off"
+msgstr "已關閉"
 
 msgid "Ultimate"
 msgstr "獨顯輸出"
@@ -1041,6 +1128,12 @@ msgstr "震動強度"
 
 msgid "Visual Mode"
 msgstr "色域模式"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR開啟時不支援色域模式"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "筆電螢幕闔上時不支援色域模式"
 
 msgid "Voice Prompt Language"
 msgstr "語音提示語言"
@@ -1099,6 +1192,9 @@ msgstr "獨立顯卡"
 msgid "iGPU + dGPU"
 msgstr "內顯 + 獨顯"
 
+msgid "iGPU Undervolt"
+msgstr "內顯降壓"
+
 msgid "iGPU only"
 msgstr "僅限內顯"
 
@@ -1154,6 +1250,10 @@ msgstr "音樂律動"
 msgctxt "light"
 msgid "Audio Spectrum"
 msgstr "音樂頻譜"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "自訂"
 
 msgctxt "light"
 msgid "Flash"

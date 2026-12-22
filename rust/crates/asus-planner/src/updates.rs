@@ -583,6 +583,13 @@ mod tests {
         );
         assert_eq!(newer_release(json, "0.10.0"), Ok(None));
         assert_eq!(newer_release(json, "0.11.0"), Ok(None));
+        // 版本号从 0.3.0 改为跟随 G-Helper 的 0.295。
+        let followed = json.replace("0.10.0", "0.295");
+        assert!(newer_release(&followed, "0.3.0").unwrap().is_some());
+        assert_eq!(newer_release(&followed, "0.295.0"), Ok(None));
+        let fixed = json.replace("0.10.0", "0.295.1");
+        assert!(newer_release(&fixed, "0.295.0").unwrap().is_some());
+        assert!(newer_release(&followed, "0.295.1").unwrap().is_none());
         assert!(newer_release(&json.replace("rust-v", "v"), "0.9.1").is_err());
         assert!(newer_release(&json.replace(".exe", ".zip"), "0.9.1").is_err());
         assert!(newer_release(&json.replace("https:", "http:"), "0.9.1").is_err());

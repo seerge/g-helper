@@ -22,6 +22,12 @@ msgstr "Her zaman"
 msgid "Ambient"
 msgstr "Ortam"
 
+msgid "Ambient light sensor"
+msgstr "Ortam ışığı sensörü"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Ortam modu kaynak kullanımını artırabilir"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Açı Yakalama / Ayarlama"
 
@@ -109,6 +115,9 @@ msgstr "Tuş Atamaları"
 msgid "Bit Stream"
 msgstr "Bit Akışı"
 
+msgid "Black and white tray icon"
+msgstr "Siyah ve beyaz tepsi simgesi"
+
 msgid "Boom"
 msgstr "Kollu"
 
@@ -144,6 +153,9 @@ msgstr "Zil"
 
 msgid "CPU Boost"
 msgstr "CPU Artışı"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU Çekirdek Yapılandırması"
 
 msgid "CPU Fan Profile"
 msgstr "CPU Fan Profili"
@@ -217,6 +229,9 @@ msgstr "Pille çalışırken kapat"
 msgid "Disable on lid close"
 msgstr "Kapak kapandığında devre dışı bırak"
 
+msgid "Disable screen overdrive"
+msgstr "Ekran overdrive özelliğini devre dışı bırak"
+
 msgid "Dock"
 msgstr "Yuva"
 
@@ -225,6 +240,9 @@ msgstr "Bağış"
 
 msgid "Download"
 msgstr "İndir"
+
+msgid "Download Color Profiles"
+msgstr "Renk Profillerini İndir"
 
 msgid "Drivers and Software"
 msgstr "Sürücüler ve Yazılımlar"
@@ -264,6 +282,9 @@ msgstr "Hızlı"
 
 msgid "Fill All"
 msgstr "Tümünü Doldur"
+
+msgid "Flicker-free Dimming"
+msgstr "Titreşimsiz Karartma"
 
 msgid "Flow"
 msgstr "Akış"
@@ -328,6 +349,12 @@ msgstr "Klavye"
 msgid "Keys"
 msgstr "Tuşlar"
 
+msgid "Keystone Sound"
+msgstr "Keystone Sesi"
+
+msgid "LED Status Indicators"
+msgstr "LED Durum Göstergeleri"
+
 msgid "Laptop Backlight"
 msgstr "Laptop Aydınlatması"
 
@@ -379,6 +406,9 @@ msgstr "Orta"
 msgid "Memory Clock Offset"
 msgstr "Bellek Frekans Dengesi"
 
+msgid "Memory assigned to iGPU"
+msgstr "iGPU için Atanan Bellek"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -396,6 +426,12 @@ msgstr "Performans Modu"
 
 msgid "Motion Sync"
 msgstr "Hareket Eşitlemesi"
+
+msgid "Multi Zone"
+msgstr "Çoklu Bölge"
+
+msgid "Multi Zone Strong"
+msgstr "Çoklu Bölge Güçlü"
 
 msgid "Mute Mic"
 msgstr "Mikrofonu Sustur"
@@ -417,6 +453,18 @@ msgstr "Kapalı"
 
 msgid "On"
 msgstr "Açık"
+
+msgid "On Always"
+msgstr "Her zaman açık"
+
+msgid "On Battery"
+msgstr "Pilde"
+
+msgid "One Zone"
+msgstr "Tek Bölge"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimum Ekran Parlaklığı"
 
 msgid "Optimized"
 msgstr "İyileştirilmiş"
@@ -441,6 +489,9 @@ msgstr "Resim / Gif"
 
 msgid "Play / Pause"
 msgstr "Oynat / Duraklat"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Windows Dinamik Aydınlatmayı > Lütfen Kapatın"
 
 msgid "Polling Rate"
 msgstr "Yoklama Sıklığı"
@@ -475,6 +526,9 @@ msgstr "Rastgele"
 msgid "React"
 msgstr "Reaksiyon"
 
+msgid "Read Limits"
+msgstr "Limitleri oku"
+
 msgid "Reset"
 msgstr "Sıfırla"
 
@@ -498,6 +552,12 @@ msgstr "Ölçeklendirme Kalitesi"
 
 msgid "Screen"
 msgstr "Ekran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad Parlaklığını Azalt"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad Parlaklığını Artır"
 
 msgid "Scrollwheel"
 msgstr "Kaydırma Tekerleği"
@@ -577,11 +637,20 @@ msgstr "Aura Değiştir"
 msgid "Toggle Fn-Lock"
 msgstr "Fn-Lock Değiştir"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Miniled Değiştir (destekleniyorsa)"
+
 msgid "Toggle Screen"
 msgstr "Ekranı Değiştir"
 
+msgid "Toggle Touchscreen"
+msgstr "Dokunmatik Ekranı Değiştir"
+
 msgid "Transmission"
 msgstr "İletim"
+
+msgid "Turned off"
+msgstr "Kapatıldı"
 
 msgid "Underglow"
 msgstr "Alttan Aydınlatma"
@@ -609,6 +678,12 @@ msgstr "Titreşim Yoğunluğu"
 
 msgid "Visual Mode"
 msgstr "Görsel Mod"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR etkin olduğunda Görsel Modlar kullanılamaz"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Bilgisayar ekranı kapalı olduğunda Görsel Modlar kullanılamaz"
 
 msgid "Voice Prompt Language"
 msgstr "Sesli Uyarı Dili"
@@ -645,6 +720,10 @@ msgstr "Performans Modu"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ortam"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Özel"
 
 msgctxt "overlay"
 msgid "Complete"

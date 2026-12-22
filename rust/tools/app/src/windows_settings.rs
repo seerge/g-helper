@@ -7,13 +7,17 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use crate::setting_write::{SettingError, apply};
-use asus_planner::display::native::{DisplayPath, Target, find_laptop_screen};
+use asus_planner::display::native::{
+    AdvancedColor, ColorPath, ColorPaths, ColorStatus, DisplayPath, Target, find_laptop_screen,
+    get_hdr_status,
+};
 use asus_planner::power::{BALANCED, SILENT, TURBO};
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
 use std::time::Duration;
 use windows_sys::Win32::Devices::Display::{
-    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+    DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO,
     DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
     DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes,
     QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
@@ -153,6 +157,9 @@ fn write_power_mode(mode: PowerMode) -> Result<(), String> {
 
 /// `GetBatterySaverStatus`：省电模式打开时源码不写。
 fn battery_saver_on() -> bool {
+    if let Some(on) = crate::care::energy_saver_state() {
+        return on;
+    }
     let mut status = SYSTEM_POWER_STATUS::default();
     unsafe { GetSystemPowerStatus(&mut status) != 0 && status.SystemStatusFlag == 1 }
 }
@@ -161,20 +168,37 @@ fn pause() {
     std::thread::sleep(Duration::from_millis(200));
 }
 
-/// `SetPowerMode`：回到平衡计划再换电源模式；省电模式打开时不换。
-pub fn switch_power_mode(requested: PowerMode) -> Result<(), String> {
+/// `scheme` 里的电源计划，写成 GUID。
+pub fn plan_id(text: &str) -> Option<u128> {
+    let digits: String = text
+        .chars()
+        .filter(|sign| !matches!(sign, '{' | '}' | '-' | ' '))
+        .collect();
+    (digits.len() == 32)
+        .then(|| u128::from_str_radix(&digits, 16).ok())
+        .flatten()
+}
+
+/// `SetPowerMode`：回到平衡计划（或用户指定的 `plan`）再换电源模式；省电模式打开时不换。
+pub fn switch_power_mode(requested: PowerMode, plan: Option<u128>) -> Result<(), String> {
     let plan = if requested == PowerMode::HighPerformancePlan {
         PLAN_HIGH_PERFORMANCE
     } else {
-        PLAN_BALANCED
+        plan.unwrap_or(PLAN_BALANCED)
     };
-    if guid_value(&active_scheme()?) != plan {
+    // `SetPowerPlan`：电源模式的 GUID 不是计划，跳过。
+    let overlay = plan != PLAN_HIGH_PERFORMANCE
+        && PowerMode::LIST.iter().any(|mode| mode.guid() == Some(plan));
+    if !overlay && guid_value(&active_scheme()?) != plan {
         let scheme = GUID::from_u128(plan);
         power_status("PowerSetActiveScheme", unsafe {
             PowerSetActiveScheme(null_mut(), &scheme)
         })?;
     }
-    if plan == PLAN_HIGH_PERFORMANCE || battery_saver_on() || read_power_mode() == Ok(requested) {
+    if requested == PowerMode::HighPerformancePlan
+        || battery_saver_on()
+        || read_power_mode() == Ok(requested)
+    {
         return Ok(());
     }
     write_power_mode(requested)
@@ -339,8 +363,44 @@ pub fn external_display() -> bool {
     })
 }
 
-/// 每个活动输出的接口类型和 GDI 设备名。
-fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
+/// `ScreenCCD.GetHDRStatus`：内屏是否开着 HDR 或自动色彩管理。查不到时都算没有。
+pub fn color_status() -> ColorStatus {
+    let paths: Vec<ColorPath> = active_paths()
+        .iter()
+        .map(|path| unsafe {
+            let mut color = DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO::default();
+            color.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+            color.header.size = size_of::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>() as u32;
+            color.header.adapterId = path.targetInfo.adapterId;
+            color.header.id = path.targetInfo.id;
+            ColorPath {
+                target: output_technology(path).map(|technology| Target {
+                    technology,
+                    friendly_name: None,
+                }),
+                color: (DisplayConfigGetDeviceInfo(&mut color.header) == 0).then_some(
+                    AdvancedColor {
+                        flags: color.Anonymous.value,
+                        bits_per_channel: color.bitsPerColorChannel as i32,
+                    },
+                ),
+            }
+        })
+        .collect();
+    get_hdr_status(ColorPaths::Active(&paths), Some("")).unwrap_or_default()
+}
+
+fn output_technology(path: &DISPLAYCONFIG_PATH_INFO) -> Option<i32> {
+    let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+    target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+    target.header.size = size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
+    target.header.adapterId = path.targetInfo.adapterId;
+    target.header.id = path.targetInfo.id;
+    let read = unsafe { DisplayConfigGetDeviceInfo(&mut target.header) } == 0;
+    read.then_some(target.outputTechnology)
+}
+
+fn active_paths() -> Vec<DISPLAYCONFIG_PATH_INFO> {
     let (mut path_count, mut mode_count) = (0u32, 0u32);
     let mut paths;
     unsafe {
@@ -364,15 +424,13 @@ fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
     }
     paths.truncate(path_count as usize);
     paths
+}
+
+/// 每个活动输出的接口类型和 GDI 设备名。
+fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
+    active_paths()
         .iter()
         .map(|path| unsafe {
-            let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
-            target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
-            target.header.size = size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
-            target.header.adapterId = path.targetInfo.adapterId;
-            target.header.id = path.targetInfo.id;
-            let technology = (DisplayConfigGetDeviceInfo(&mut target.header) == 0)
-                .then_some(target.outputTechnology);
             let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
             source.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
             source.header.size = size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
@@ -380,7 +438,7 @@ fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
             source.header.id = path.sourceInfo.id;
             let name = (DisplayConfigGetDeviceInfo(&mut source.header) == 0)
                 .then(|| utf16_text(&source.viewGdiDeviceName));
-            (technology, name)
+            (output_technology(path), name)
         })
         .collect()
 }
@@ -470,4 +528,17 @@ pub fn set_refresh_rate(requested: u32) -> Result<u32, SettingError> {
         },
         &mut pause,
     )
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::*;
+
+    #[test]
+    fn plans_are_written_as_guids() {
+        let id = plan_id("381b4222-f694-41f0-9685-ff5bb260df2e");
+        assert_eq!(id, Some(PLAN_BALANCED));
+        assert_eq!(plan_id("{381b4222-f694-41f0-9685-ff5bb260df2e}"), id);
+        assert_eq!(plan_id("balanced"), None);
+    }
 }

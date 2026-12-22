@@ -106,10 +106,19 @@ pub fn detect(
     })
 }
 
-/// `GetModes` 中已移植的模式，按界面次序。逐键自定义没有移植。
-pub fn modes(kind: Option<BacklightType>, white: bool, ally: bool) -> Vec<i32> {
+/// `GetModes`，按界面次序。`dynamic_only` 为 `IsDynamicLightingOnly`；`custom` 见 [`has_custom`]。
+pub fn modes(
+    kind: Option<BacklightType>,
+    white: bool,
+    ally: bool,
+    dynamic_only: bool,
+    custom: bool,
+) -> Vec<i32> {
     if white {
         return vec![0, 1, 10];
+    }
+    if dynamic_only {
+        return vec![0, 1, 3, 10];
     }
     let per_key = kind == Some(BacklightType::PerKey);
     let zones = per_key || kind == Some(BacklightType::MultiZone);
@@ -132,7 +141,59 @@ pub fn modes(kind: Option<BacklightType>, white: bool, ally: bool) -> Vec<i32> {
     if zones {
         modes.extend([24, 25]);
     }
+    if custom {
+        modes.push(CUSTOM);
+    }
     modes
+}
+
+/// `AuraMode.CUSTOM`：逐键颜色。
+pub const CUSTOM: i32 = 28;
+
+/// `GetModes` 列出 Custom 的条件：能直接写颜色的分区或逐键键盘，或者设了 `aura_layout`。
+pub fn has_custom(kind: Option<BacklightType>, no_direct_rgb: bool, layout: bool) -> bool {
+    let strix = matches!(kind, Some(BacklightType::MultiZone | BacklightType::PerKey));
+    (strix && !no_direct_rgb) || layout
+}
+
+/// `KeyTargets`：`aura_keys` 里有多少个颜色。`lamps` 是 Lamp Array 的灯数，没有时为 None。
+pub fn key_targets(lamps: Option<usize>, layout: bool, four_zone: bool) -> usize {
+    match lamps {
+        Some(count) if !layout => count,
+        _ if four_zone => 8,
+        _ => 178,
+    }
+}
+
+/// `AppConfig.GetColors`：逗号分隔的十六进制 ARGB；缺的和写错的用 `fill`。
+pub fn parse_colors(text: &str, count: usize, fill: Color) -> Vec<Color> {
+    let mut colors = vec![fill; count];
+    for (slot, value) in colors.iter_mut().zip(text.split(',')) {
+        if let Ok(argb) = u32::from_str_radix(value.trim(), 16) {
+            let [_, r, g, b] = argb.to_be_bytes();
+            *slot = [r, g, b];
+        }
+    }
+    colors
+}
+
+/// `AppConfig.Set(string, Color[])`。
+pub fn format_colors(colors: &[Color]) -> String {
+    let colors: Vec<String> = colors
+        .iter()
+        .map(|[r, g, b]| format!("ff{r:02x}{g:02x}{b:02x}"))
+        .collect();
+    colors.join(",")
+}
+
+/// `ApplyAura` 中只有 Windows 动态光效的机型：效果，带不带两种颜色，以及速度。
+pub fn dynamic_effect(mode: i32, speed: i32) -> (DynamicEffect, [bool; 2], Option<i32>) {
+    match mode {
+        1 => (DynamicEffect::Wave, [true, true], Some(speed * 5)),
+        2 | 3 => (DynamicEffect::Rainbow, [false, false], Some(speed * 5)),
+        10 => (DynamicEffect::Breathing, [true, false], Some(10)),
+        _ => (DynamicEffect::Solid, [true, false], None),
+    }
 }
 
 /// `HasSecondColor`。
@@ -175,12 +236,22 @@ fn scale(value: f32, stops: &[(f32, Color)]) -> Color {
     stops.last().map_or([0; 3], |stop| stop.1)
 }
 
+/// `ApplyHeatmap` 的默认温度和颜色。
+pub const HEAT_STOPS: [(f32, Color); 4] = [(20., BLUE), (40., GREEN), (65., YELLOW), (90., RED)];
+
 /// `ApplyHeatmap`：CPU 温度。
-pub fn heatmap_color(celsius: f32) -> Color {
-    scale(
-        celsius,
-        &[(20., BLUE), (40., GREEN), (65., YELLOW), (90., RED)],
-    )
+pub fn heatmap_color(celsius: f32, stops: &[(f32, Color); 4]) -> Color {
+    scale(celsius, stops)
+}
+
+/// `ColorTranslator.FromHtml` 中 `#RRGGBB` 的写法。
+pub fn html_color(text: &str) -> Option<Color> {
+    let digits = text.trim().strip_prefix('#')?;
+    if digits.len() != 6 {
+        return None;
+    }
+    let [_, r, g, b] = u32::from_str_radix(digits, 16).ok()?.to_be_bytes();
+    Some([r, g, b])
 }
 
 /// `ApplyBattery`：电量百分比。
@@ -411,12 +482,7 @@ pub fn aura_apply_plan(input: AuraApplyInput) -> Vec<AuraApplyStep> {
         28 => steps.push(AuraApplyStep::ApplyCustomKeys),
         21 => steps.push(AuraApplyStep::ApplyGpuColor),
         _ if input.dynamic_only => {
-            let effect = match input.mode {
-                1 => DynamicEffect::Wave,
-                2 | 3 => DynamicEffect::Rainbow,
-                10 => DynamicEffect::Breathing,
-                _ => DynamicEffect::Solid,
-            };
+            let (effect, ..) = dynamic_effect(input.mode, 0);
             steps.push(AuraApplyStep::SetDynamicEffect(effect));
         }
         _ => {
@@ -919,25 +985,69 @@ mod effect_tests {
 
     #[test]
     fn modes_follow_the_keyboard_type() {
-        assert_eq!(modes(None, true, false), [0, 1, 10]);
+        assert_eq!(modes(None, true, false, false, false), [0, 1, 10]);
         assert_eq!(
-            modes(None, false, false),
+            modes(None, false, false, false, false),
             [0, 1, 2, 10, 20, 21, 22, 23, 26, 27]
         );
-        assert_eq!(modes(None, false, true), [0, 1, 2, 10, 23]);
-        let zones = modes(Some(BacklightType::MultiZone), false, false);
+        assert_eq!(modes(None, false, true, false, false), [0, 1, 2, 10, 23]);
+        let zones = modes(Some(BacklightType::MultiZone), false, false, false, false);
         assert_eq!(zones, [0, 1, 2, 3, 10, 20, 21, 22, 23, 26, 27, 24, 25]);
-        let keys = modes(Some(BacklightType::PerKey), false, false);
+        let keys = modes(Some(BacklightType::PerKey), false, false, false, false);
         assert_eq!(keys[..10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
         assert!(has_second_color(1, false) && !has_second_color(1, true));
     }
 
     #[test]
+    fn custom_and_dynamic_modes_follow_the_source() {
+        let zones = Some(BacklightType::MultiZone);
+        assert!(has_custom(zones, false, false) && !has_custom(zones, true, false));
+        assert!(has_custom(None, true, true));
+        assert!(!has_custom(Some(BacklightType::SingleZone), false, false));
+        assert_eq!(modes(zones, false, false, false, true).last(), Some(&28));
+        // 白色背光和 ROG Ally 在此之前就返回了。
+        assert_eq!(modes(None, true, false, true, true), [0, 1, 10]);
+        assert_eq!(modes(None, false, true, false, true), [0, 1, 2, 10, 23]);
+        assert_eq!(modes(None, false, false, true, false), [0, 1, 3, 10]);
+    }
+
+    #[test]
+    fn key_colors_are_counted_and_stored_as_argb() {
+        assert_eq!(key_targets(Some(99), false, true), 99);
+        assert_eq!(key_targets(Some(99), true, false), 178);
+        assert_eq!(key_targets(None, false, true), 8);
+        assert_eq!(key_targets(None, false, false), 178);
+        assert_eq!(
+            parse_colors("ff010203,zz, 000a0b0c ", 4, [9; 3]),
+            [[1, 2, 3], [9; 3], [10, 11, 12], [9; 3]]
+        );
+        assert_eq!(parse_colors("ff010203,ff040506", 1, [9; 3]), [[1, 2, 3]]);
+        assert_eq!(parse_colors("", 1, [9; 3]), [[9; 3]]);
+        assert_eq!(
+            format_colors(&[[1, 2, 3], [255, 0, 171]]),
+            "ff010203,ffff00ab"
+        );
+    }
+
+    #[test]
+    fn dynamic_effects_carry_the_source_arguments() {
+        use DynamicEffect::{Breathing, Rainbow, Solid, Wave};
+        assert_eq!(dynamic_effect(1, 2), (Wave, [true, true], Some(10)));
+        assert_eq!(dynamic_effect(3, 1), (Rainbow, [false, false], Some(5)));
+        assert_eq!(dynamic_effect(10, 0), (Breathing, [true, false], Some(10)));
+        assert_eq!(dynamic_effect(0, 2), (Solid, [true, false], None));
+    }
+
+    #[test]
     fn software_colors_match_the_source_stops() {
-        assert_eq!(heatmap_color(10.), BLUE);
-        assert_eq!(heatmap_color(40.), GREEN);
-        assert_eq!(heatmap_color(65.), YELLOW);
-        assert_eq!(heatmap_color(95.), RED);
+        let heat = |celsius| heatmap_color(celsius, &HEAT_STOPS);
+        assert_eq!(heat(10.), BLUE);
+        assert_eq!(heat(40.), GREEN);
+        assert_eq!(heat(65.), YELLOW);
+        assert_eq!(heat(95.), RED);
+        assert_eq!(html_color("#0A80ff"), Some([10, 128, 255]));
+        assert_eq!(html_color("red"), None);
+        assert_eq!(html_color("#é1234"), None);
         assert_eq!(battery_color(5.), RED);
         assert_eq!(battery_color(60.), YELLOW);
         assert_eq!(battery_color(100.), LIME);

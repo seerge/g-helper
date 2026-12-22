@@ -561,7 +561,7 @@ component Gauge inherits Rectangle {
     background: Tone.ground;
     border-radius: 8px;
     accessible-role: button;
-    accessible-label: root.name + (root.temp < 0 ? "" : " " + root.temp + " °C") + (root.rpm < 0 ? "" : " " + root.rpm + " RPM") + ", " + @tr("Fan curve");
+    accessible-label: root.name + (root.temp < 0 ? "" : " " + Words.temp(root.temp)) + (root.rpm < 0 ? "" : " " + root.rpm + " RPM") + ", " + @tr("Fan curve");
     accessible-action-default => { root.clicked(); }
     Plot {
         x: 8px;
@@ -579,7 +579,7 @@ component Gauge inherits Rectangle {
         ground: Tone.ground;
     }
     T { x: 12px; y: 9px; text: root.name; font-size: 12px; color: Tone.quiet; }
-    T { x: 12px; y: 24px; text: root.temp < 0 ? "–" : root.temp + " °C"; font-size: 20px; font-weight: 600; color: root.tint; }
+    T { x: 12px; y: 24px; text: root.temp < 0 ? "–" : Words.temp(root.temp); font-size: 20px; font-weight: 600; color: root.tint; }
     T { x: 12px; y: 49px; text: root.rpm < 0 ? "" : root.rpm + " RPM"; font-size: 12px; }
     focus := FocusScope {
         key-pressed(event) => {
@@ -674,10 +674,10 @@ component AskSheet inherits Rectangle {
                 padding-top: 4px;
                 spacing: 8px;
                 alignment: end;
-                if App.dialog.kind != 1: Act { text: App.dialog.kind == 3 ? @tr("No") : @tr("Cancel"); clicked => { App.answer(false); } }
+                if App.dialog.kind != 1: Act { text: App.dialog.kind >= 3 ? @tr("No") : @tr("Cancel"); clicked => { App.answer(false); } }
                 Act {
                     primary: true;
-                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 3 ? @tr("Download") : @tr("Write and confirm");
+                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Write and confirm");
                     clicked => { App.answer(true); }
                 }
             }
@@ -800,6 +800,14 @@ export component ModernPanel inherits Window {
                 selected(i) => { if (gpu.modes[i] == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", gpu.modes[i], 0); } }
             }
         }
+        // 驱动错误、省电模式和 Armoury Crate：平时没有这一行。
+        if App.status.gpu-error != "" || App.status.energy-saver || App.status.armoury: HorizontalLayout {
+            height: 30px;
+            spacing: 6px;
+            if App.status.gpu-error != "": Act { horizontal-stretch: 1; text: "⚠ " + App.status.gpu-error; clicked => { App.act("gpu-error", 0, 0); } }
+            if App.status.energy-saver: Act { horizontal-stretch: 1; primary: true; text: "Energy Saver"; clicked => { App.act("energy-saver", 0, 0); } }
+            if App.status.armoury: Act { horizontal-stretch: 1; text: "Armoury Crate"; clicked => { App.act("armoury", 0, 0); } }
+        }
         // XG Mobile 外接显卡：接上才有。
         if App.status.xgm >= 0: Line {
             title: "XG Mobile";
@@ -827,13 +835,45 @@ export component ModernPanel inherits Window {
             Pick {
                 horizontal-stretch: 1;
                 label: @tr("Screen");
-                model: [@tr("Auto"), "60 Hz", App.status.max-hz + " Hz"];
-                index: App.status.screen-auto ? 0 : App.status.hz == 60 ? 1 : App.status.hz == App.status.max-hz ? 2 : -1;
-                enabled: root.on && App.status.max-hz > 60;
-                selected(i) => { if (i == 0) { App.act("screen-auto", 1, 0); } else { App.act("refresh", i == 1 ? 60 : App.status.max-hz, 0); } }
+                model: [@tr("Auto"), App.status.min-hz + " Hz", App.status.max-hz + " Hz"];
+                index: App.status.screen-auto ? 0 : App.status.hz == App.status.min-hz ? 1 : App.status.hz > App.status.min-hz ? 2 : -1;
+                enabled: root.on && App.status.screen-on && App.status.max-hz > App.status.min-hz;
+                selected(i) => { if (i == 0) { App.act("screen-auto", 1, 0); } else { App.act("refresh", i == 1 ? App.status.min-hz : App.status.max-hz, 0); } }
             }
         }
-        if App.status.visual-supported: Line {
+        // Mini LED、HDR 控制和双屏机型的分辨率，同一时间最多两项。
+        if App.status.miniled >= 0 || App.status.fhd >= 0 || (App.status.hdr && App.status.hdr-control >= 0): Line {
+            title: App.status.miniled >= 0 ? "Mini LED" : App.status.fhd >= 0 ? @tr("Resolution") : "HDR";
+            if App.status.hdr && App.status.hdr-control >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: "HDR Control"; primary: App.status.hdr-control > 0; enabled: root.on; clicked => { App.act("hdr-control", 0, 0); } } }
+            if App.status.miniled >= 0 && !(App.status.hdr && App.status.hdr-control >= 0): VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: Words.miniled(App.status.miniled); primary: App.status.miniled > 0; enabled: root.on && App.status.screen-on && !App.status.hdr; clicked => { App.act("miniled", 0, 0); } } }
+            if App.status.fhd >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.fhd > 0 ? "FHD" : "UHD"; enabled: root.on; clicked => { App.act("fhd", 0, 0); } } }
+        }
+        if App.status.dimming >= 0: Line {
+            title: @tr("Flicker-free Dimming");
+            value: App.status.dimming + "%";
+            Range {
+                horizontal-stretch: 1;
+                label: @tr("Flicker-free Dimming");
+                minimum: 0; maximum: 100; step: 5;
+                actual: App.status.dimming;
+                enabled: root.on;
+                committed(v) => { App.act("dimming", v, 0); }
+            }
+            if App.status.amd-oled: VerticalLayout { alignment: center; Act { height: 30px; text: "AMD OledSaver"; enabled: root.on; clicked => { App.act("amd-oled", 0, 0); } } }
+        }
+        if App.status.color-profiles && !App.status.visual-supported: Line {
+            title: @tr("Visual Mode");
+            VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: @tr("Download Color Profiles"); enabled: root.on; clicked => { App.act("color-profiles", 0, 0); } } }
+        }
+        if App.status.visual-supported && Words.visual-blocked(App.status) != "": Line {
+            title: @tr("Visual Mode");
+            Rectangle {
+                horizontal-stretch: 1;
+                T { width: 100%; height: 100%; vertical-alignment: center; wrap: word-wrap; font-size: 11.5px; color: Tone.quiet; text: Words.visual-blocked(App.status); }
+                TouchArea { enabled: App.status.screen-on; clicked => { App.act("force-visual", 0, 0); } }
+            }
+        }
+        if App.status.visual-supported && Words.visual-blocked(App.status) == "": Line {
             title: @tr("Visual Mode");
             // 选中后先退回现值，等写入确认后再跟着状态变。
             ComboBox {
@@ -845,7 +885,7 @@ export component ModernPanel inherits Window {
                 property <int> actual: App.status.visual;
                 current-index: App.status.visual;
                 changed actual => { self.current-index = self.actual; }
-                model: [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), "Vivid", @tr("Eyecare"), "E-Reading", @tr("Disabled")];
+                model: Words.visual-modes(App.status.vivo);
                 selected => {
                     App.act("visual", self.current-index, App.status.visual-temp);
                     self.current-index = App.status.visual;
@@ -856,7 +896,7 @@ export component ModernPanel inherits Window {
                 preferred-width: 0px;
                 min-width: 0px;
                 accessible-label: @tr("Color Temperature");
-                enabled: root.on;
+                enabled: root.on && (App.status.vivo || App.status.visual != 9);
                 property <int> actual: App.status.visual-temp;
                 current-index: App.status.visual-temp;
                 changed actual => { self.current-index = self.actual; }
@@ -921,11 +961,18 @@ export component ModernPanel inherits Window {
                 actual: App.status.key-mode;
                 chosen(i) => { App.act("key-mode", i, 0); }
             }
-            if App.status.key-color: Swatch { width: 30px; slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Tone.quiet; clicked => { root.picking = 0; } }
+            if App.status.key-color: Swatch { width: 30px; slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Tone.quiet; clicked => { if (App.status.key-custom) { App.open-window("laptop-keys"); } else { root.picking = 0; } } }
             if App.status.key-color2: Swatch { width: 30px; slot: 1; label: @tr("Color") + " 2"; enabled: root.on; line: Tone.quiet; clicked => { root.picking = 1; } }
             Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.fn-lock == 1; text: "FN-Lock"; enabled: root.on && App.status.fn-lock >= 0; clicked => { App.act("fn-lock", App.status.fn-lock == 1 ? 0 : 1, 0); } }
             Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.overlay; text: @tr("Overlay"); clicked => { App.act("overlay", App.status.overlay ? 0 : 1, 0); } }
         }
+        if App.status.dynamic-lighting: Act {
+            height: 24px;
+            plain: true;
+            text: @tr("Please disable Windows > Dynamic Lighting");
+            clicked => { App.act("dynamic-lighting", 0, 0); }
+        }
+        if App.status.ambient-light && !App.status.dynamic-lighting: T { text: @tr("Ambient mode may increase resource usage"); font-size: 12px; color: Tone.quiet; overflow: elide; }
         // 接上的外设，点一下打开设置。
         if App.gadgets.length > 0: HorizontalLayout {
             height: 52px;
@@ -1168,6 +1215,7 @@ export component ModernWindow inherits Window {
                             spacing: 5px;
                             if App.status.power-known: Group {
                                 title: @tr("CPU power limit");
+                                proof: !App.status.smu-power ? "" : !App.status.pawn ? @tr("Needs the PawnIO driver") : !App.status.admin ? @tr("Needs administrator") : "";
                                 // 两个滑杆互相推动：sPPT 不低于 SPL，CPU 上限不高于平台功耗。
                                 Dial {
                                     name: App.status.second-cpu ? "CPU + GPU" : App.status.amd ? "SPL" : "PL1";
@@ -1204,7 +1252,7 @@ export component ModernWindow inherits Window {
                                 Dial {
                                     name: @tr("Limit");
                                     unit: " °C";
-                                    minimum: 75;
+                                    minimum: App.status.temp-min;
                                     maximum: App.status.temp-max;
                                     accent: self.value < App.status.temp-max ? Tone.cpu : Tone.quiet;
                                     actual: App.status.temp-limit;
@@ -1213,14 +1261,24 @@ export component ModernWindow inherits Window {
                                 }
                                 if App.status.undervolts: Dial {
                                     name: @tr("Undervolt");
-                                    minimum: -40;
-                                    maximum: 0;
+                                    minimum: App.status.undervolt-min;
+                                    maximum: App.status.undervolt-max;
                                     accent: self.value < 0 ? Tone.cpu : Tone.quiet;
                                     actual: App.status.undervolt;
                                     enabled: root.on && App.status.admin;
                                     committed(v) => { App.act("undervolt", v, 0); }
                                 }
+                                if App.status.undervolts-igpu: Dial {
+                                    name: "iGPU";
+                                    minimum: App.status.igpu-min;
+                                    maximum: App.status.igpu-max;
+                                    accent: self.value < 0 ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.igpu-undervolt;
+                                    enabled: root.on && App.status.admin;
+                                    committed(v) => { App.act("igpu-undervolt", v, 0); }
+                                }
                                 HorizontalLayout {
+                                    spacing: 6px;
                                     Switch {
                                         horizontal-stretch: 1;
                                         text: @tr("Auto Apply");
@@ -1229,7 +1287,9 @@ export component ModernWindow inherits Window {
                                         toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
                                     }
                                     Act { height: 24px; text: @tr("Apply"); enabled: root.on && App.status.admin; clicked => { App.act("apply-tuning", 0, 0); } }
+                                    Act { height: 24px; text: @tr("Read Limits"); enabled: App.status.admin; clicked => { App.act("read-limits", 0, 0); } }
                                 }
+                                if App.status.tuning-note != "": T { text: App.status.tuning-note; font-size: 12px; color: Tone.quiet; wrap: word-wrap; }
                             }
                         }
                         VerticalLayout {
@@ -1242,9 +1302,9 @@ export component ModernWindow inherits Window {
                                 level: App.status.clocks-known ? 1 : 0;
                                 proof: !App.status.clocks-known ? @tr("The NVIDIA GPU is off.") : !App.status.admin ? @tr("Needs administrator") : @tr("Read from driver");
                                 for row in [
-                                    { id: 0, name: @tr("Core"), min: -250, max: 250, step: 5 },
-                                    { id: 1, name: @tr("clocks" => "Memory"), min: -500, max: 500, step: 5 },
-                                    { id: 2, name: @tr("Limit"), min: 400, max: 3000, step: 5 },
+                                    { id: 0, name: @tr("Core"), min: App.status.core-min, max: App.status.core-max, step: 5 },
+                                    { id: 1, name: @tr("clocks" => "Memory"), min: App.status.memory-min, max: App.status.memory-max, step: 5 },
+                                    { id: 2, name: @tr("Limit"), min: App.status.clock-min, max: 3000, step: 5 },
                                 ]: Dial {
                                     name: row.name;
                                     unit: " MHz";
@@ -1373,7 +1433,7 @@ export component ModernWindow inherits Window {
                     ComboBox {
                         width: key.action == 18 ? 104px : 226px;
                         accessible-label: key.label;
-                        model: Words.key-actions(App.status.ally);
+                        model: Words.key-actions(App.status.key-kind);
                         // 用户选过以后绑定就断了，所以另外跟随 key.action（例如“恢复默认”）。
                         property <int> action: key.action;
                         current-index: key.action;
@@ -1488,6 +1548,41 @@ export component ModernWindow inherits Window {
                     checked: App.status.standby-net == 0;
                     enabled: root.on;
                     toggled(v) => { App.act("standby-net", v ? 0 : 1, 0); }
+                }
+                for row in App.option-checks: Switch {
+                    text: Words.option(row.id);
+                    checked: row.value == 1;
+                    enabled: root.on;
+                    toggled(v) => { App.act(row.id, v ? 1 : 0, 0); }
+                }
+                if App.gamuts.length > 1 && App.status.visual-supported: Group {
+                    title: "Gamut";
+                    ModeBox {
+                        accessible-label: "Gamut";
+                        enabled: root.on && Words.visual-blocked(App.status) == "" && (App.status.vivo || App.status.visual != 9);
+                        model: App.gamuts;
+                        actual: App.status.gamut;
+                        chosen(i) => { App.act("gamut", i, 0); }
+                    }
+                }
+                for row in App.option-lists: Group {
+                    title: Words.option(row.id);
+                    ModeBox {
+                        accessible-label: Words.option(row.id);
+                        enabled: root.on && App.busy == "";
+                        model: Words.option-choices(row);
+                        actual: row.value;
+                        chosen(i) => { App.act(row.id, i, 0); }
+                    }
+                }
+                if App.e-cores.length > 0: Group {
+                    title: @tr("CPU Cores Configuration");
+                    HorizontalLayout {
+                        spacing: 6px;
+                        p-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Pcores"; enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        e-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Ecores"; enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        Act { text: @tr("Apply"); enabled: root.on && App.busy == ""; clicked => { App.act("cores", e-cores.picked, p-cores.picked); } }
+                    }
                 }
                 if App.status.xgm-light >= 0: Switch {
                     text: @tr("XG Mobile light");

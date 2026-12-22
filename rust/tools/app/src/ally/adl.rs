@@ -27,6 +27,24 @@ type Metrics = unsafe extern "system" fn(Context, i32, i32) -> i32;
 type Frames = unsafe extern "system" fn(Context, i32, i32, *mut f32) -> i32;
 type GetLimit = unsafe extern "system" fn(Context, i32, *mut LimitOutput) -> i32;
 type SetLimit = unsafe extern "system" fn(Context, i32, LimitInput) -> i32;
+type Displays = unsafe extern "system" fn(Context, i32, *mut i32, *mut *mut Display, i32) -> i32;
+type GetSce = unsafe extern "system" fn(Context, i32, i32, *mut i32, *mut i32) -> i32;
+type SetSce = unsafe extern "system" fn(Context, i32, i32, i32) -> i32;
+
+/// `ADLDisplayInfo`。
+#[repr(C)]
+struct Display {
+    /// 逻辑序号、物理序号，以及所属显卡的这两个序号。
+    id: [i32; 4],
+    controller: i32,
+    name: [u8; MAX_PATH],
+    manufacturer: [u8; MAX_PATH],
+    kind: i32,
+    output: i32,
+    connector: i32,
+    mask: i32,
+    value: i32,
+}
 
 /// `ADLAdapterInfo`。
 #[repr(C)]
@@ -86,7 +104,15 @@ unsafe extern "system" fn allocate(size: i32) -> *mut c_void {
     unsafe { windows_sys::Win32::System::Com::CoTaskMemAlloc(size.max(0) as usize) }
 }
 
+/// 显示器省电的读取、写入和所在的显示器；旧驱动没有。
+struct Sce {
+    get: GetSce,
+    set: SetSce,
+    displays: Displays,
+}
+
 pub struct Adl {
+    sce: Option<Sce>,
     context: Context,
     adapter: i32,
     query: Query,
@@ -132,6 +158,13 @@ impl Adl {
                     && kind & valid & INTEGRATED != 0
             })?;
             Some(Self {
+                sce: (|| {
+                    Some(Sce {
+                        get: proc_address(library, b"ADL2_Display_SCE_State_Get\0")?,
+                        set: proc_address(library, b"ADL2_Display_SCE_State_Set\0")?,
+                        displays: proc_address(library, b"ADL2_Display_DisplayInfo_Get\0")?,
+                    })
+                })(),
                 context,
                 adapter: found.index,
                 query: proc_address(library, b"ADL2_New_QueryPMLogData_Get\0")?,
@@ -142,6 +175,52 @@ impl Adl {
                 set_limit: proc_address(library, b"ADL2_FPS_Settings_Set\0")?,
             })
         }
+    }
+
+    /// `FindSceDisplay`。
+    fn sce_display(&self) -> Option<(&Sce, i32)> {
+        let sce = self.sce.as_ref()?;
+        let (mut count, mut buffer) = (0, null_mut());
+        let status =
+            unsafe { (sce.displays)(self.context, self.adapter, &mut count, &mut buffer, 0) };
+        if status != OK || buffer.is_null() {
+            return None;
+        }
+        let list = unsafe { std::slice::from_raw_parts(buffer, count.max(0) as usize) };
+        let found = list
+            .iter()
+            .filter(|display| display.value & 1 != 0)
+            .map(|display| display.id[0])
+            .find(|index| self.sce_state(sce, *index).is_some());
+        unsafe { windows_sys::Win32::System::Com::CoTaskMemFree(buffer.cast()) };
+        found.map(|index| (sce, index))
+    }
+
+    fn sce_state(&self, sce: &Sce, display: i32) -> Option<i32> {
+        let (mut state, mut default) = (0, 0);
+        let status = unsafe {
+            (sce.get)(
+                self.context,
+                self.adapter,
+                display,
+                &mut state,
+                &mut default,
+            )
+        };
+        (status == OK).then_some(state)
+    }
+
+    pub fn oled_optimization(&self) -> bool {
+        let state = self
+            .sce_display()
+            .and_then(|(sce, display)| self.sce_state(sce, display));
+        asus_planner::silicon::amd::oled_optimization_enabled(state)
+    }
+
+    pub fn disable_oled_optimization(&self) -> bool {
+        self.sce_display().is_some_and(|(sce, display)| unsafe {
+            (sce.set)(self.context, self.adapter, display, 1) == OK
+        })
     }
 
     pub fn start(&self) {

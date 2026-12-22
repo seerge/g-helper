@@ -22,6 +22,12 @@ msgstr "دائمًا"
 msgid "Ambient"
 msgstr "محيطي"
 
+msgid "Ambient light sensor"
+msgstr "مستشعر الإضاءة المحيطة"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "الوضع المحيط قد يزيد من استخدام الموارد"
+
 msgid "Angle Snapping / Tuning"
 msgstr "محاذاة الزاوية / ضبط"
 
@@ -106,6 +112,9 @@ msgstr "ربط"
 msgid "Bit Stream"
 msgstr "تدفق"
 
+msgid "Black and white tray icon"
+msgstr "أيقونة شريط المهام بالأبيض والأسود"
+
 msgid "Boom"
 msgstr "ذراع"
 
@@ -141,6 +150,9 @@ msgstr "إنذار"
 
 msgid "CPU Boost"
 msgstr "تعزيز وحدة المعالجة المركزية"
+
+msgid "CPU Cores Configuration"
+msgstr "إعداد أنوية المعالج"
 
 msgid "CPU Fan Profile"
 msgstr "ملف تعريف مروحة وحدة المعالجة المركزية"
@@ -214,6 +226,9 @@ msgstr "تعطيل على البطارية"
 msgid "Disable on lid close"
 msgstr "تعطيل عند إغلاق الغطاء"
 
+msgid "Disable screen overdrive"
+msgstr "تعطيل تسريع الشاشة"
+
 msgid "Dock"
 msgstr "القاعدة"
 
@@ -222,6 +237,9 @@ msgstr "تبرع"
 
 msgid "Download"
 msgstr "تحميل"
+
+msgid "Download Color Profiles"
+msgstr "تحميل ملفات تعريف الألوان"
 
 msgid "Drivers and Software"
 msgstr "التعريفات والبرامج"
@@ -264,6 +282,9 @@ msgstr "سريع"
 
 msgid "Fill All"
 msgstr "ملء الكل"
+
+msgid "Flicker-free Dimming"
+msgstr "تعتيم بدون وميض"
 
 msgid "Flow"
 msgstr "تدفق"
@@ -328,6 +349,12 @@ msgstr "لوحة المفاتيح"
 msgid "Keys"
 msgstr "المفاتيح"
 
+msgid "Keystone Sound"
+msgstr "صوت Keystone"
+
+msgid "LED Status Indicators"
+msgstr "مؤشرات حالة LED"
+
 msgid "Laptop Backlight"
 msgstr "إضاءة خلفية للحاسوب المحمول"
 
@@ -382,6 +409,9 @@ msgstr "متوسط"
 msgid "Memory Clock Offset"
 msgstr "إزاحة تردد الذاكرة"
 
+msgid "Memory assigned to iGPU"
+msgstr "الذاكرة المخصصة لوحدة معالجة الرسومات المدمجة"
+
 msgid "Microphone"
 msgstr "الميكروفون"
 
@@ -396,6 +426,12 @@ msgstr "دقائق"
 
 msgid "Mode"
 msgstr "وضع"
+
+msgid "Multi Zone"
+msgstr "عدة مناطق"
+
+msgid "Multi Zone Strong"
+msgstr "عدة مناطق قوية"
 
 msgid "Mute Mic"
 msgstr "كتم الميكروفون"
@@ -421,11 +457,26 @@ msgstr "إيقاف"
 msgid "On"
 msgstr "تشغيل"
 
+msgid "On Always"
+msgstr "تشغيل دائمًا"
+
+msgid "On Battery"
+msgstr "على البطارية"
+
+msgid "One Zone"
+msgstr "منطقة واحدة"
+
+msgid "Optimal Display Brightness"
+msgstr "السطوع الأمثل للشاشة"
+
 msgid "Optimized"
 msgstr "محسّن"
 
 msgid "Other"
 msgstr "أخرى"
+
+msgid "Overdrive"
+msgstr "تسريع"
 
 msgid "Performance"
 msgstr "أداء"
@@ -441,6 +492,9 @@ msgstr "صورة / Gif"
 
 msgid "Play / Pause"
 msgstr "تشغيل / إيقاف مؤقت"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "الرجاء تعطيل ويندوز > الإضاءة الديناميكية"
 
 msgid "Polling Rate"
 msgstr "معدل الاستطلاع"
@@ -478,6 +532,9 @@ msgstr "عشوائي"
 msgid "React"
 msgstr "تفاعل"
 
+msgid "Read Limits"
+msgstr "قراءة الحدود"
+
 msgid "Reset"
 msgstr "إعادة ضبط"
 
@@ -501,6 +558,12 @@ msgstr "جودة التحجيم"
 
 msgid "Screen"
 msgstr "الشاشة"
+
+msgid "Screenpad Brightness Down"
+msgstr "خفض سطوع ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "زيادة سطوع ScreenPad"
 
 msgid "Scrollwheel"
 msgstr "عجلة التمرير"
@@ -577,14 +640,23 @@ msgstr "تبديل Aura"
 msgid "Toggle Fn-Lock"
 msgstr "تبديل قفل Fn"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "تبديل Miniled (إذا كان مدعومًا)"
+
 msgid "Toggle Screen"
 msgstr "تبديل الشاشة"
+
+msgid "Toggle Touchscreen"
+msgstr "تبديل شاشة اللمس"
 
 msgid "Transmission"
 msgstr "إرسال"
 
 msgid "Turbo"
 msgstr "توربو"
+
+msgid "Turned off"
+msgstr "تم إيقافها"
 
 msgid "Ultimate"
 msgstr "مستوى عالي"
@@ -615,6 +687,12 @@ msgstr "قوة الاهتزاز"
 
 msgid "Visual Mode"
 msgstr "وضع العرض"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "أوضاع العرض غير متاحة عندما يكون HDR نشطًا"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "أوضاع العرض غير متاحة عندما تكون شاشة الحاسوب المحمول مطفأة"
 
 msgid "Voice Prompt Language"
 msgstr "لغة التنبيهات الصوتية"
@@ -651,6 +729,10 @@ msgstr "وضع"
 msgctxt "light"
 msgid "Ambient"
 msgstr "محيطي"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "مخصص"
 
 msgctxt "power mode"
 msgid "Balanced"

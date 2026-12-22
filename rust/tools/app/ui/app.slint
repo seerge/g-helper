@@ -1,5 +1,5 @@
 // 构建入口：Rust 使用的窗口、托盘和共用类型。
-import { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, Extra, Light, Words, Field, KeyCap, Gadget, Gear } from "state.slint";
+import { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, OptionRow, Extra, Light, Words, Field, KeyCap, Gadget, Gear } from "state.slint";
 import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay } from "classic.slint";
 import { ModernWindow, ModernPanel } from "modern.slint";
 import { DeviceWindow } from "device.slint";
@@ -7,7 +7,7 @@ import { Overlay, OverlayRow, OverlayBlocks } from "overlay.slint";
 
 export { Overlay, OverlayRow, OverlayBlocks }
 
-export { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, Extra, Light, Words, Field, KeyCap, Gadget, Gear }
+export { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, OptionRow, Extra, Light, Words, Field, KeyCap, Gadget, Gear }
 export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay, ModernWindow, ModernPanel, DeviceWindow }
 
 // 屏幕下方的短暂提示。
@@ -50,7 +50,15 @@ export component Tray inherits SystemTrayIcon {
     callback look(string);
     callback quit();
 
-    icon: root.classic ? (root.gpu == 2 ? @image-url("icons/tray-ultimate.png") : root.eco ? @image-url("icons/tray-eco.png") : @image-url("icons/tray-standard.png")) : root.eco ? @image-url("icons/app-eco.png") : @image-url("icons/app.png");
+    // `VisualiseIcon`：0 标准、1 节能、2 独显直连；icon-mode 时按性能模式。
+    in property <bool> icon-mode;
+    in property <bool> bw-icon;
+    in property <int> mode-base;
+    // 任务栏是深色的。
+    in property <bool> dark;
+    property <int> look-of: !root.icon-mode ? root.gpu : root.mode-base == 2 ? 1 : root.mode-base == 1 || root.mode-base == 3 ? 2 : 0;
+    icon: root.bw-icon ? (root.look-of == 1 ? (root.dark ? @image-url("icons/tray-light-eco.png") : @image-url("icons/tray-dark-eco.png")) : root.dark ? @image-url("icons/tray-light-standard.png") : @image-url("icons/tray-dark-standard.png"))
+        : root.classic || root.icon-mode ? (root.look-of == 2 ? @image-url("icons/tray-ultimate.png") : root.look-of == 1 ? @image-url("icons/tray-eco.png") : @image-url("icons/tray-standard.png")) : root.eco ? @image-url("icons/app-eco.png") : @image-url("icons/app.png");
     title: "GHelper_Rust";
     tooltip: root.summary;
     clicked => { root.open(); }
@@ -62,6 +70,9 @@ export component Tray inherits SystemTrayIcon {
         MenuItem { title: @tr("Standard"); checkable: true; checked: root.gpu == 0 && !(root.gpu-auto && root.gpu-supported); enabled: root.writable && (root.gpu-supported || root.mux-supported) && !root.switching; activated => { root.act("gpu", 0); } }
         if root.mux-supported: MenuItem { title: @tr("Ultimate"); checkable: true; checked: root.gpu == 2; enabled: root.writable && !root.switching; activated => { root.act("gpu", 2); } }
         MenuItem { title: @tr("Optimized"); checkable: true; checked: root.gpu-auto && root.gpu != 2; enabled: root.writable && root.gpu-supported && !root.switching; activated => { root.act("gpu-auto", 1); } }
+        MenuSeparator { }
+        MenuItem { title: @tr("Black and white tray icon"); checkable: true; checked: root.bw-icon; activated => { root.act("bw-icon", root.bw-icon ? 0 : 1); } }
+        MenuItem { title: @tr("Tray icon by performance mode"); checkable: true; checked: root.icon-mode; activated => { root.act("icon-mode", root.icon-mode ? 0 : 1); } }
         MenuSeparator { }
         MenuItem { title: @tr("Overlay"); checkable: true; checked: root.overlay; activated => { root.act("overlay", root.overlay ? 0 : 1); } }
         MenuItem { title: @tr("Only in games"); checkable: true; checked: root.overlay-games; enabled: root.overlay; activated => { root.act("overlay-games", root.overlay-games ? 0 : 1); } }

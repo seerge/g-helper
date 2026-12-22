@@ -26,7 +26,13 @@ export component ClassicWindow inherits Window {
     property <bool> dock: App.status.xgm >= 0 && !App.status.ally;
     property <bool> dock-fits: App.status.mux-supported && !App.status.gpu-supported;
     property <length> g: App.status.ally ? -21.5px : root.dock && !root.dock-fits ? 64px : 0px;
-    property <length> visual: root.g + (App.status.visual-supported ? 61.5px : 0px);
+    // `panelScreen`：最高刷新率不高于最低的机型没有刷新率按钮。
+    property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
+    property <bool> dims: App.status.dimming >= 0;
+    property <bool> modes: App.status.visual-supported || App.status.color-profiles;
+    property <length> dim: root.dims ? 20px : 0px;
+    property <string> blocked: Words.visual-blocked(App.status);
+    property <length> visual: root.g + (root.modes ? 61.5px + root.dim : root.dims ? 48px : 0px);
     // `panelMatrix`：有灯板或灯条的机型才有。
     property <length> matrix: App.status.matrix > 0 ? 91.5px : 0px;
     // `panelAlly` 有 70px 高；`panelKeyboardTitle` 随之隐藏。
@@ -42,14 +48,17 @@ export component ClassicWindow inherits Window {
     changed height => { App.resized(); }
     property <bool> on: App.status.writable;
 
-    function temp(value: int) -> string { value < 0 ? "" : value + "°C" }
+    function temp(value: int) -> string { value < 0 ? "" : Words.temp(value) }
+    function pick-color() {
+        if (App.status.key-custom) { App.open-window("laptop-keys"); } else { root.picking = 0; }
+    }
     function rpm(value: int) -> string { value < 0 ? "" : value + "RPM" }
 
     // 性能模式
     Title {
         x: 20.5px; y: 14.5px;
         icon: @image-url("icons/gauge.png");
-        text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.apply-fans ? "+" : "") + (App.status.apply-power ? " " + App.status.power-total + "W" : "");
+        text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.apply-fans ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
     }
     Reading {
         x: 200px; y: 14.5px; width: 179px;
@@ -86,6 +95,23 @@ export component ClassicWindow inherits Window {
         x: 20.5px; y: 118.5px;
         icon: @image-url("icons/gpu.png");
         text: App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.busy != "" ? App.busy-seconds + " s…" : App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
+    }
+    // 驱动有问题时图标变成警告，点一下打开设备管理器。
+    if App.status.gpu-error != "": Rectangle {
+        x: 20.5px; y: 118.5px; width: 16px; height: 18px;
+        accessible-role: button;
+        accessible-label: App.status.gpu-error;
+        accessible-action-default => { App.act("gpu-error", 0, 0); }
+        background: Classic.back;
+        Text { width: 100%; height: 100%; text: "⚠"; color: Classic.turbo; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+        warned := TouchArea { mouse-cursor: pointer; clicked => { App.act("gpu-error", 0, 0); } }
+        if warned.has-hover: Rectangle {
+            y: 20px; width: warning.preferred-width + 16px; height: warning.preferred-height + 10px;
+            background: Classic.button;
+            border-width: 0.5px;
+            border-color: Classic.gray;
+            warning := Text { text: App.status.gpu-error; color: Classic.fore; font-size: 12px; }
+        }
     }
     Reading {
         x: 200px; y: 118.5px; width: 179px;
@@ -169,7 +195,7 @@ export component ClassicWindow inherits Window {
     Title {
         x: 20.5px; y: root.g + 226px;
         icon: @image-url("icons/laptop.png");
-        text: @tr("Screen") + (App.status.hz > 0 ? ": " + App.status.hz + "Hz" : "");
+        text: @tr("Screen") + (!App.status.screen-on ? ": " + @tr("Turned off") : App.status.hz > 0 ? ": " + App.status.hz + "Hz" + (App.status.overdrive ? " + " + @tr("Overdrive") : "") : "");
     }
     if App.status.mid-fan >= 0: Reading {
         x: 200px; y: root.g + 226px; width: 179px;
@@ -185,42 +211,113 @@ export component ClassicWindow inherits Window {
     }
     RButton {
         x: 19px + 1 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
-        text: "60Hz";
+        text: App.status.min-hz + "Hz";
         accent: Classic.gray;
-        active: !App.status.screen-auto && App.status.hz == 60;
+        active: !App.status.screen-auto && App.status.hz == App.status.min-hz;
         enabled: root.on && App.status.hz > 0;
-        clicked => { App.act("refresh", 60, 0); }
+        clicked => { App.act("refresh", App.status.min-hz, 0); }
     }
     RButton {
         x: 19px + 2 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
-        text: (App.status.max-hz > 0 ? App.status.max-hz : 120) + "Hz";
+        text: (App.status.max-hz > 0 ? App.status.max-hz : 120) + "Hz" + (App.status.overdrive-setting ? " + OD" : "");
         accent: Classic.gray;
-        active: !App.status.screen-auto && App.status.hz > 60 && App.status.hz == App.status.max-hz;
-        enabled: root.on && App.status.max-hz > 60;
+        active: !App.status.screen-auto && App.status.hz > App.status.min-hz;
+        enabled: root.on && root.rates && App.status.screen-on;
         clicked => { App.act("refresh", App.status.max-hz, 0); }
     }
+    // `buttonHDRControl`、`buttonMiniled`、`buttonFHD` 用同一格。
+    if App.status.hdr && App.status.hdr-control >= 0: RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: "HDR Control";
+        accent: Classic.turbo;
+        active: App.status.hdr-control > 0;
+        enabled: root.on;
+        clicked => { App.act("hdr-control", 0, 0); }
+    }
+    if App.status.miniled >= 0 && !(App.status.hdr && App.status.hdr-control >= 0): RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: App.status.miniled-zones ? Words.miniled(App.status.miniled) : @tr("Multi Zone");
+        accent: App.status.miniled == 2 ? Classic.turbo : Classic.standard;
+        active: App.status.miniled > 0;
+        enabled: root.on && App.status.screen-on && !App.status.hdr;
+        clicked => { App.act("miniled", 0, 0); }
+    }
+    if App.status.fhd >= 0 && App.status.miniled < 0: RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: App.status.fhd > 0 ? "FHD" : "UHD";
+        accent: Classic.gray;
+        enabled: root.on;
+        clicked => { App.act("fhd", 0, 0); }
+    }
 
-    // 画面模式
-    if App.status.visual-supported: Title {
+    // 画面模式；OLED 机型上面多一条调光滑块。
+    if root.modes || root.dims: Title {
         x: 19px; y: root.g + 309.5px;
         icon: @image-url("icons/brightness.png");
-        text: @tr("Visual Mode");
+        text: root.dims ? @tr("Flicker-free Dimming") + " / " + @tr("Visual Mode") : @tr("Visual Mode");
     }
-    if App.status.visual-supported: Combo {
-        x: 20.5px; y: root.g + 334.5px; width: 114px;
+    if root.dims && !App.status.amd-oled: Reading {
+        x: 300px; y: root.g + 309.5px; width: 79px;
+        text: App.status.dimming + "%";
+    }
+    if root.dims && App.status.amd-oled: RButton {
+        x: 288px; y: root.g + 308px; width: 91px; height: 20px;
+        text: "AMD OledSaver";
+        small: true;
+        accent: Classic.turbo;
+        active: true;
+        enabled: root.on;
+        clicked => { App.act("amd-oled", 0, 0); }
+    }
+    if root.dims: Slider {
+        x: 19px; y: root.g + 332px; width: 360px;
+        label: @tr("Flicker-free Dimming");
+        step: 5;
+        enabled: root.on;
+        property <int> actual: App.status.dimming;
+        value: self.actual;
+        changed actual => { self.value = self.actual; }
+        committed(v) => { if (v != self.actual) { App.act("dimming", v, 0); } }
+    }
+    if App.status.color-profiles && !App.status.visual-supported: RButton {
+        x: 19px; y: root.g + root.dim + 334.5px; width: 237px; height: 24px;
+        text: @tr("Download Color Profiles");
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.act("color-profiles", 0, 0); }
+    }
+    if App.status.visual-supported && root.blocked != "": Rectangle {
+        x: 20.5px; y: root.g + root.dim + 332px; width: 358.5px; height: 28px;
+        Label { width: 100%; height: 100%; wrap: word-wrap; color: Classic.muted; text: root.blocked; }
+        TouchArea {
+            enabled: App.status.screen-on;
+            clicked => { App.act("force-visual", 0, 0); }
+        }
+    }
+    if App.status.visual-supported && root.blocked == "": Combo {
+        x: 20.5px; y: root.g + root.dim + 334.5px; width: 114px;
         label: @tr("Visual Mode");
-        model: [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), "Vivid", @tr("Eyecare"), "E-Reading", @tr("Disabled")];
+        model: Words.visual-modes(App.status.vivo);
         index: App.status.visual;
         enabled: root.on;
         selected(i) => { App.act("visual", i, App.status.visual-temp); }
     }
-    if App.status.visual-supported: Combo {
-        x: 141.5px; y: root.g + 334.5px; width: 114px;
+    if App.status.visual-supported && root.blocked == "": Combo {
+        x: 141.5px; y: root.g + root.dim + 334.5px; width: 114px;
         label: @tr("Color Temperature");
         model: [@tr("Warmest"), @tr("Warmer"), @tr("Warm"), @tr("Neutral"), @tr("Cold"), @tr("Colder"), @tr("Coldest")];
         index: App.status.visual-temp;
-        enabled: root.on;
+        // `VisualiseDisabled`：选了“停用”时不能改。
+        enabled: root.on && (App.status.vivo || App.status.visual != 9);
         selected(i) => { App.act("visual", App.status.visual, i); }
+    }
+    if App.status.visual-supported && root.blocked == "" && App.gamuts.length > 1: Combo {
+        x: 263.5px; y: root.g + root.dim + 334.5px; width: 115.5px;
+        label: "Gamut";
+        model: App.gamuts;
+        index: App.status.gamut;
+        enabled: root.on && (App.status.vivo || App.status.visual != 9);
+        selected(i) => { App.act("gamut", i, 0); }
     }
 
     // 灯板或灯条
@@ -320,18 +417,37 @@ export component ClassicWindow inherits Window {
         text: "";
         secondary: true;
         enabled: root.on;
-        clicked => { root.picking = 0; }
+        clicked => { root.pick-color(); }
         Label { x: 8px; width: 60px; height: 100%; overflow: elide; text: @tr("Color"); accessible-role: none; }
         Swatch {
             x: parent.width - (App.status.key-color2 ? 43px : 23px); width: 16px; height: 14px;
             slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Classic.gray;
-            clicked => { root.picking = 0; }
+            clicked => { root.pick-color(); }
         }
         if App.status.key-color2: Swatch {
             x: parent.width - 23px; width: 16px; height: 14px;
             slot: 1; label: @tr("Color") + " 2"; enabled: root.on; line: Classic.gray;
             clicked => { root.picking = 1; }
         }
+    }
+    // `labelBacklight`
+    if App.status.dynamic-lighting: Label {
+        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
+        text: @tr("Please disable Windows > Dynamic Lighting");
+        font-size: 11px;
+        color: Classic.muted;
+        overflow: elide;
+        accessible-role: button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("dynamic-lighting", 0, 0); }
+        TouchArea { mouse-cursor: pointer; clicked => { App.act("dynamic-lighting", 0, 0); } }
+    }
+    if App.status.ambient-light && !App.status.dynamic-lighting: Label {
+        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
+        text: @tr("Ambient mode may increase resource usage");
+        font-size: 11px;
+        color: Classic.muted;
+        overflow: elide;
     }
     if App.status.rear: Label { x: 19px; y: root.k + 425.5px; width: 115px; height: 21.5px; overflow: elide; text: @tr("Rear light"); }
     if App.status.rear: Combo {
@@ -407,7 +523,32 @@ export component ClassicWindow inherits Window {
         x: 200px; y: root.k3 + 492px; width: 179.5px; height: 20px;
         horizontal-alignment: right;
         color: Classic.muted;
-        text: @tr("Charge") + ": " + (App.status.charge * 10).round() / 10 + "%";
+        text: @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
+        accessible-role: AccessibleRole.button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("battery-report", 0, 0); }
+        TouchArea { mouse-cursor: pointer; clicked => { App.act("battery-report", 0, 0); } }
+    }
+    TouchArea {
+        x: 200px; y: root.k3 + 443.5px; width: 179px; height: 20px;
+        mouse-cursor: pointer;
+        clicked => { App.act("charge-watt", 0, 0); }
+    }
+    if App.status.energy-saver: RButton {
+        x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
+        text: "Energy Saver";
+        small: true;
+        accent: Classic.eco;
+        active: true;
+        clicked => { App.act("energy-saver", 0, 0); }
+    }
+    if App.status.armoury && !App.status.energy-saver: RButton {
+        x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
+        text: "Armoury Crate";
+        small: true;
+        accent: Classic.turbo;
+        active: true;
+        clicked => { App.act("armoury", 0, 0); }
     }
     RButton {
         x: 309px; y: root.k3 + 518px; width: 70px; height: 17.5px;
@@ -530,7 +671,7 @@ component FanPanel inherits Rectangle {
         background: Classic.button;
         tip-text := Label {
             font-size: 11px;
-            text: plot.points[root.tip].temp + "°C, " + plot.points[root.tip].percent + "%";
+            text: Words.temp(plot.points[root.tip].temp) + ", " + plot.points[root.tip].percent + "%";
         }
     }
 }
@@ -591,8 +732,8 @@ export component ClassicFans inherits Window {
             enabled: root.on;
             selected(i) => { App.act("boost", i, 0); }
         }
-        property <string> total-name: App.status.second-cpu ? @tr("Platform (CPU + GPU)") : App.status.amd ? "SPL (CPU)" : "PL1 (CPU)";
-        property <string> second-name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT (CPU)" : "PL2 (CPU)";
+        property <string> total-name: App.status.second-cpu ? @tr("Platform (CPU + GPU)") : App.status.amd ? "SPL (CPU sustained)" : "PL1 (CPU sustained)";
+        property <string> second-name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT (CPU long boost)" : "PL2 (CPU long boost)";
         if App.status.power-known: Rectangle {
         Title { x: 10px; y: 134px; icon: @image-url("icons/cpu.png"); text: @tr("Power Limits"); }
         // 两个滑杆互相推动：sPPT 不低于 SPL，CPU 上限不高于平台功耗。松开时一起保存。
@@ -658,8 +799,8 @@ export component ClassicFans inherits Window {
             x: 14.5px; y: 63px; width: 240px;
             label: @tr("Core Clock Offset");
             trackbar: true;
-            minimum: -250;
-            maximum: 250;
+            minimum: App.status.core-min;
+            maximum: App.status.core-max;
             step: 5;
             value: App.status.gpu-core;
             enabled: root.on && App.status.clocks-known;
@@ -673,8 +814,8 @@ export component ClassicFans inherits Window {
             x: 14.5px; y: 125px; width: 240px;
             label: @tr("Memory Clock Offset");
             trackbar: true;
-            minimum: -500;
-            maximum: 500;
+            minimum: App.status.memory-min;
+            maximum: App.status.memory-max;
             step: 5;
             value: App.status.gpu-memory;
             enabled: root.on && App.status.clocks-known;
@@ -688,7 +829,7 @@ export component ClassicFans inherits Window {
             x: 14.5px; y: 187px; width: 240px;
             label: @tr("Core Clock Limit");
             trackbar: true;
-            minimum: 400;
+            minimum: App.status.clock-min;
             maximum: 3000;
             step: 5;
             value: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
@@ -730,12 +871,14 @@ export component ClassicFans inherits Window {
             clicked => { App.open-link("pawnio"); }
         }
         if App.status.pawn: Rectangle {
+            // 核显降压占的高度。
+            property <length> igpu: App.status.undervolts-igpu ? 65px : 0px;
             Title { x: 10px; y: 11px; icon: @image-url("icons/gauge.png"); text: @tr("CPU Temperature Limit"); }
-            Label { x: 190px; y: 11px; width: 69px; height: 20px; horizontal-alignment: right; text: temp.value + "°C"; }
+            Label { x: 190px; y: 11px; width: 69px; height: 20px; horizontal-alignment: right; text: Words.temp(temp.value); }
             temp := Slider {
                 x: 8px; y: 34px; width: 255px;
                 label: @tr("CPU Temperature Limit");
-                minimum: 75;
+                minimum: App.status.temp-min;
                 maximum: App.status.temp-max;
                 value: App.status.temp-limit;
                 enabled: root.on && App.status.admin;
@@ -749,34 +892,55 @@ export component ClassicFans inherits Window {
                 visible: App.status.undervolts;
                 x: 8px; y: 99px; width: 255px;
                 label: @tr("CPU Undervolt");
-                minimum: -40;
-                maximum: 0;
+                minimum: App.status.undervolt-min;
+                maximum: App.status.undervolt-max;
                 value: App.status.undervolt;
                 enabled: root.on && App.status.admin;
                 property <int> actual: App.status.undervolt;
                 changed actual => { self.value = self.actual; }
                 committed(v) => { if (v != self.actual) { App.act("undervolt", v, 0); } }
             }
+            Title { visible: App.status.undervolts-igpu; x: 10px; y: 141px; icon: @image-url("icons/cpu.png"); text: @tr("iGPU Undervolt"); }
+            Label { visible: App.status.undervolts-igpu; x: 190px; y: 141px; width: 69px; height: 20px; horizontal-alignment: right; text: igpu-uv.value; }
+            igpu-uv := Slider {
+                visible: App.status.undervolts-igpu;
+                x: 8px; y: 164px; width: 255px;
+                label: @tr("iGPU Undervolt");
+                minimum: App.status.igpu-min;
+                maximum: App.status.igpu-max;
+                value: App.status.igpu-undervolt;
+                enabled: root.on && App.status.admin;
+                property <int> actual: App.status.igpu-undervolt;
+                changed actual => { self.value = self.actual; }
+                committed(v) => { if (v != self.actual) { App.act("igpu-undervolt", v, 0); } }
+            }
             Check {
-                x: 12px; y: 136px; width: 140px;
+                x: 12px; y: 136px + igpu; width: 140px;
                 text: @tr("Auto Apply");
                 checked: App.status.auto-tuning;
                 enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
                 toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
             }
             RButton {
-                x: 160px; y: 133px; width: 99px; height: 25px;
+                x: 160px; y: 133px + igpu; width: 99px; height: 25px;
                 text: @tr("Apply");
                 secondary: true;
                 active: !App.status.tuning-applied;
                 enabled: root.on && App.status.admin;
                 clicked => { App.act("apply-tuning", 0, 0); }
             }
+            RButton {
+                x: 160px; y: 165px + igpu; width: 99px; height: 25px;
+                text: @tr("Read Limits");
+                secondary: true;
+                enabled: App.status.admin;
+                clicked => { App.act("read-limits", 0, 0); }
+            }
             Label {
-                x: 12px; y: 170px; width: 247px;
+                x: 12px; y: 202px + igpu; width: 247px;
                 wrap: word-wrap;
                 color: Classic.muted;
-                text: App.status.admin ? @tr("Undervolting is experimental. Too much can freeze or restart the laptop. A restart clears it.") : @tr("Needs administrator");
+                text: App.status.tuning-note != "" ? App.status.tuning-note : App.status.admin ? @tr("Undervolting is experimental. Too much can freeze or restart the laptop. A restart clears it.") : @tr("Needs administrator");
             }
         }
     }
@@ -966,7 +1130,11 @@ export component ClassicExtra inherits Window {
             + (bit > 4 && Words.has(App.status.key-zones, 4) ? 1 : 0) + (bit > 8 && Words.has(App.status.key-zones, 8) ? 1 : 0)
     }
     property <length> shift: max(0, root.rank(16) - 1) * 22px;
-    height: 612px + root.shift;
+    // 只有部分机型有的开关和下拉框占的高度；原有的开关之间留有两行空位。
+    property <length> lists: 545px + root.shift + root.checks;
+    property <length> checks: max(0, App.option-checks.length + (App.status.xgm-light >= 0 ? 1 : 0) - 1) * 20.5px;
+    property <length> more: root.checks + (App.option-lists.length + (App.e-cores.length > 0 ? 1 : 0)) * 27px;
+    height: 612px + root.shift + root.more;
     property <bool> dark: Classic.dark;
     changed dark => {
         App.themed(self.dark);
@@ -989,7 +1157,7 @@ export component ClassicExtra inherits Window {
         Combo {
             x: 113px; width: 186px; height: 20px;
             label: key.label;
-            model: Words.key-actions(App.status.ally);
+            model: Words.key-actions(App.status.key-kind);
             index: key.action;
             selected(action) => { App.act("bind", key.slot, action); }
         }
@@ -1127,6 +1295,12 @@ export component ClassicExtra inherits Window {
             checked: App.status.topmost;
             toggled(v) => { App.act("topmost", v ? 1 : 0, 0); }
         }
+        for row in App.option-checks: Check {
+            text: Words.option(row.id);
+            checked: row.value == 1;
+            enabled: root.on;
+            toggled(v) => { App.act(row.id, v ? 1 : 0, 0); }
+        }
         if App.status.xgm-light >= 0: Check {
             text: "XG Mobile";
             checked: App.status.xgm-light == 1;
@@ -1140,19 +1314,61 @@ export component ClassicExtra inherits Window {
             toggled(v) => { App.act("clamshell", v ? 1 : 0, 0); }
         }
     }
-    if App.status.hibernate >= 0: Title { x: 20px; y: 551px + root.shift; icon: @image-url("icons/hibernate.png"); text: ""; }
-    if App.status.hibernate >= 0: Label { x: 39px; y: 551px + root.shift; height: 20px; text: @tr("Time to hibernate in sleep on battery"); }
+    // 只有部分机型有的下拉框和 CPU 核心数。
+    for row[i] in App.option-lists: Rectangle {
+        x: 0; y: root.lists + i * 27px; width: 100%; height: 22px;
+        Label { x: 20px; width: 340px; height: 20px; overflow: elide; text: Words.option(row.id); }
+        Combo {
+            x: 366px; width: 122px;
+            label: Words.option(row.id);
+            model: Words.option-choices(row);
+            index: row.value;
+            enabled: root.on && App.busy == "";
+            selected(v) => { App.act(row.id, v, 0); }
+        }
+    }
+    if App.e-cores.length > 0: Rectangle {
+        x: 0; y: root.lists + App.option-lists.length * 27px; width: 100%; height: 24px;
+        Label { x: 20px; width: 170px; height: 20px; overflow: elide; text: @tr("CPU Cores Configuration"); }
+        p-cores := Combo {
+            x: 192px; width: 90px;
+            label: "Pcores";
+            model: App.p-cores;
+            property <int> picked: App.status.p-core;
+            index: self.picked;
+            enabled: root.on;
+            selected(v) => { self.picked = v; }
+        }
+        e-cores := Combo {
+            x: 288px; width: 90px;
+            label: "Ecores";
+            model: App.e-cores;
+            property <int> picked: App.status.e-core;
+            index: self.picked;
+            enabled: root.on;
+            selected(v) => { self.picked = v; }
+        }
+        RButton {
+            x: 384px; width: 104px; height: 22px;
+            text: @tr("Apply");
+            secondary: true;
+            enabled: root.on && App.busy == "";
+            clicked => { App.act("cores", e-cores.picked, p-cores.picked); }
+        }
+    }
+    if App.status.hibernate >= 0: Title { x: 20px; y: 551px + root.shift + root.more; icon: @image-url("icons/hibernate.png"); text: ""; }
+    if App.status.hibernate >= 0: Label { x: 39px; y: 551px + root.shift + root.more; height: 20px; text: @tr("Time to hibernate in sleep on battery"); }
     if App.status.hibernate >= 0: Combo {
-        x: 400px; y: 550px + root.shift; width: 88px;
+        x: 400px; y: 550px + root.shift + root.more; width: 88px;
         label: @tr("Time to hibernate in sleep on battery");
         model: [@tr("Off"), "15 min", "30 min", "60 min", "120 min", "180 min"];
         index: App.status.hibernate == 0 ? 0 : App.status.hibernate <= 15 ? 1 : App.status.hibernate <= 30 ? 2 : App.status.hibernate <= 60 ? 3 : App.status.hibernate <= 120 ? 4 : 5;
         enabled: root.on;
         selected(i) => { App.act("hibernate", i == 0 ? 0 : i == 1 ? 15 : i == 2 ? 30 : i == 3 ? 60 : i == 4 ? 120 : 180, 0); }
     }
-    Title { x: 20px; y: 580px + root.shift; icon: @image-url("icons/services.png"); text: @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
+    Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
     RButton {
-        x: 366px; y: 577px + root.shift; width: 124px; height: 24px;
+        x: 366px; y: 577px + root.shift + root.more; width: 124px; height: 24px;
         text: App.status.asus-services > 0 ? @tr("Stop") : @tr("Start");
         secondary: true;
         enabled: root.on && App.status.asus-installed > 0 && App.busy == "";

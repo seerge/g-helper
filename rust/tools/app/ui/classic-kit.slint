@@ -447,13 +447,13 @@ export component DialogLayer inherits Rectangle {
                     if App.dialog.kind != 1: RButton {
                         width: 96px;
                         height: 26px;
-                        text: App.dialog.kind == 3 ? @tr("No") : @tr("Cancel");
+                        text: App.dialog.kind >= 3 ? @tr("No") : @tr("Cancel");
                         clicked => { App.answer(false); }
                     }
                     RButton {
                         width: 96px;
                         height: 26px;
-                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 3 ? @tr("Download") : @tr("Apply");
+                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind >= 3 ? @tr("Download") : @tr("Apply");
                         clicked => { App.answer(true); }
                     }
                 }

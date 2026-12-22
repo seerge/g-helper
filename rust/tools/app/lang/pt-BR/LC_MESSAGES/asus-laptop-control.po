@@ -22,6 +22,9 @@ msgstr "Sempre"
 msgid "Ambient"
 msgstr "Ambiente"
 
+msgid "Ambient light sensor"
+msgstr "Sensor de luz ambiente"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Alinhamento de ângulo / Ajuste"
 
@@ -100,6 +103,9 @@ msgstr "Bandeira Binária"
 msgid "Binding"
 msgstr "Vinculação"
 
+msgid "Black and white tray icon"
+msgstr "Ícone da bandeja preto e branco"
+
 msgid "Boom"
 msgstr "Haste"
 
@@ -126,6 +132,9 @@ msgstr "Aumentar Brilho"
 
 msgid "Button Response"
 msgstr "Resposta do Botão"
+
+msgid "CPU Cores Configuration"
+msgstr "Configuração de núcleos da CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Perfil de ventilador CPU"
@@ -196,11 +205,17 @@ msgstr "Desligar em bateria"
 msgid "Disable on lid close"
 msgstr "Desativar ao fechar a tampa"
 
+msgid "Disable screen overdrive"
+msgstr "Desativar o overdrive da tela"
+
 msgid "Donate"
 msgstr "Doar"
 
 msgid "Download"
 msgstr "Baixar"
+
+msgid "Download Color Profiles"
+msgstr "Baixar Perfis de Cor"
 
 msgid "Drivers and Software"
 msgstr "Drivers e Software"
@@ -243,6 +258,9 @@ msgstr "Rápido"
 
 msgid "Fill All"
 msgstr "Preencher tudo"
+
+msgid "Flicker-free Dimming"
+msgstr "Atenuação sem cintilação"
 
 msgid "GPU Fan Profile"
 msgstr "Perfil de ventilador GPU"
@@ -292,6 +310,12 @@ msgstr "Teclado"
 msgid "Keys"
 msgstr "Teclas"
 
+msgid "Keystone Sound"
+msgstr "Som do Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicadores de estado do LED"
+
 msgid "Laptop Backlight"
 msgstr "Configurações de iluminação"
 
@@ -340,6 +364,9 @@ msgstr "Médio"
 msgid "Memory Clock Offset"
 msgstr "Aumento da frequência da memória"
 
+msgid "Memory assigned to iGPU"
+msgstr "Memória Atribuída à iGPU"
+
 msgid "Microphone"
 msgstr "Microfone"
 
@@ -354,6 +381,12 @@ msgstr "Minutos"
 
 msgid "Mode"
 msgstr "Modo"
+
+msgid "Multi Zone"
+msgstr "Multi zona"
+
+msgid "Multi Zone Strong"
+msgstr "Multi Zona Forte"
 
 msgid "Mute Mic"
 msgstr "Desligar microfone"
@@ -375,6 +408,18 @@ msgstr "Desligado"
 
 msgid "On"
 msgstr "Ligado"
+
+msgid "On Always"
+msgstr "Sempre ativado"
+
+msgid "On Battery"
+msgstr "Na bateria"
+
+msgid "One Zone"
+msgstr "Uma Zona"
+
+msgid "Optimal Display Brightness"
+msgstr "Brilho ideal da tela"
 
 msgid "Optimized"
 msgstr "Otimizado"
@@ -427,6 +472,9 @@ msgstr "Aleatório"
 msgid "React"
 msgstr "Sensível"
 
+msgid "Read Limits"
+msgstr "Ler limites"
+
 msgid "Reset"
 msgstr "Redefinir"
 
@@ -450,6 +498,12 @@ msgstr "Qualidade de Escala"
 
 msgid "Screen"
 msgstr "Tela"
+
+msgid "Screenpad Brightness Down"
+msgstr "Redução do brilho da Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Aumento do brilho da Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Roda de Rolagem"
@@ -520,8 +574,17 @@ msgstr "Alternar Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Alternar bloqueio de Fn"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Alternar Miniled (se suportado) "
+
 msgid "Toggle Screen"
 msgstr "Alternar Tela"
+
+msgid "Toggle Touchscreen"
+msgstr "Alternar Touchscreen"
+
+msgid "Turned off"
+msgstr "Desligado"
 
 msgid "Update Available"
 msgstr "Atualização disponível"
@@ -546,6 +609,12 @@ msgstr "Intensidade da Vibração"
 
 msgid "Visual Mode"
 msgstr "Modo visual"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Modos visuais não estão disponíveis quando o HDR está ativo"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Modos Visuais não estão disponíveis quando a tela do portátil está desligada"
 
 msgid "Voice Prompt Language"
 msgstr "Idioma dos avisos de voz"
@@ -576,6 +645,10 @@ msgstr "Modo"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambiente"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personalizado"
 
 msgctxt "power mode"
 msgid "Balanced"

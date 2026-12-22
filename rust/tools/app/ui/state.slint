@@ -67,6 +67,9 @@ export struct Status {
     total-max: int,
     second-min: int,
     second-max: int,
+    // 标题上的瓦数；功耗上限经 PawnIO 写入。
+    power-watts: int,
+    smu-power: bool,
     apply-power: bool,
     apply-fans: bool,
     // 装有 PawnIO 驱动；降压级数为 0 或负数，温度上限为 °C。
@@ -75,13 +78,28 @@ export struct Status {
     side: int,
     amd: bool,
     undervolts: bool,
+    undervolts-igpu: bool,
+    temp-min: int,
     temp-max: int,
+    undervolt-min: int,
+    undervolt-max: int,
+    igpu-min: int,
+    igpu-max: int,
     undervolt: int,
+    igpu-undervolt: int,
+    // 从 CPU 读到的功耗上限，或读不到的原因。
+    tuning-note: string,
     temp-limit: int,
     // 随模式自动写入；选好的值已经生效。
     auto-tuning: bool,
     tuning-applied: bool,
     clocks-known: bool,
+    // 核心、显存偏移的上下限和频率上限的下限。
+    core-min: int,
+    core-max: int,
+    memory-min: int,
+    memory-max: int,
+    clock-min: int,
     gpu-core: int,
     gpu-memory: int,
     gpu-clock-limit: int,
@@ -92,6 +110,11 @@ export struct Status {
     key-color: bool,
     key-color2: bool,
     key-random: bool,
+    // 逐键颜色：颜色按钮改为打开编辑器。
+    key-custom: bool,
+    // Windows 动态光效开着，会抢走键盘灯。
+    dynamic-lighting: bool,
+    ambient-light: bool,
     // Z13 背面的灯。
     rear: bool,
     rear-mode: int,
@@ -134,6 +157,42 @@ export struct Status {
     visual: int,
     visual-supported: bool,
     visual-temp: int,
+    // Vivobook、Zenbook 和 ProArt 的画面模式是另一组。
+    vivo: bool,
+    gamut: int,
+    // 没有色彩配置，但可以下载。
+    color-profiles: bool,
+    visual-forced: bool,
+    // OLED 调光，百分比；不是 OLED 时为 -1。
+    dimming: int,
+    energy-saver: bool,
+    // Armoury Crate 正在运行。
+    armoury: bool,
+    // 独显驱动报告的问题；没有时为空。
+    gpu-error: string,
+    charge-watt: bool,
+    fahrenheit: bool,
+    charge-wh: float,
+    amd-oled: bool,
+    // 内屏开着。
+    screen-on: bool,
+    min-hz: int,
+    overdrive: bool,
+    // 最高刷新率会一起打开超速驱动。
+    overdrive-setting: bool,
+    // -1 没有、0 单区、1 多区、2 多区强；miniled-zones 为有两种多区的固件。
+    miniled: int,
+    miniled-zones: bool,
+    hdr: bool,
+    advanced-color: bool,
+    hdr-control: int,
+    // -1 没有、0 UHD、1 FHD。
+    fhd: int,
+    // 按键动作列表末尾是哪一组。
+    key-kind: int,
+    // 现在的核心数在列表中的位置。
+    e-core: int,
+    p-core: int,
     boot-sound: int,
     aspm: int,
     standby-net: int,
@@ -185,6 +244,9 @@ export struct UpdateRow {
 // action 是 keys.rs 中 ACTIONS 的序号。
 // slot 是 keys.rs 中 SLOTS 的位置。
 export struct Binding { slot: int, label: string, action: int, custom: string }
+
+// 只有部分机型有的开关（没有 options）或下拉框。
+export struct OptionRow { id: string, value: int, options: [string] }
 
 export struct Light {
     value: int,
@@ -241,25 +303,71 @@ export global Words {
             : mode == 8 ? @tr("light" => "Ripple") : mode == 10 ? @tr("Strobe") : mode == 11 ? @tr("Comet") : mode == 12 ? @tr("light" => "Flash")
             : mode == 20 ? @tr("light" => "Heatmap") : mode == 21 ? @tr("GPU Mode") : mode == 22 ? @tr("light" => "Ambient")
             : mode == 23 ? @tr("Battery") : mode == 24 ? @tr("light" => "Gradient") : mode == 25 ? @tr("light" => "Zone Test")
-            : mode == 26 ? @tr("light" => "Audio Spectrum") : mode == 27 ? @tr("light" => "Audio Pulse") : @tr("Static")
+            : mode == 26 ? @tr("light" => "Audio Spectrum") : mode == 27 ? @tr("light" => "Audio Pulse") : mode == 28 ? @tr("light" => "Custom") : @tr("Static")
     }
     pure public function zone(index: int) -> string {
         index == 0 ? @tr("Keyboard") : index == 1 ? @tr("Logo") : index == 2 ? @tr("Lightbar") : @tr("Lid")
     }
-    // 按键可选的动作，次序与 keys.rs 的 ACTIONS 相同；最后两个只有 ROG Ally 有。
-    pure public function key-actions(ally: bool) -> [string] {
-        ally ? [
+    // 按键可选的动作，次序与 keys.rs 的 ACTIONS 相同；kind 是 Extras 的编号，决定末尾几个。
+    pure public function key-actions(kind: int) -> [string] {
+        kind == 1 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
             @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             "Controller Mode", "--------------",
+        ] : kind == 2 ? [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+            @tr("Screenpad Brightness Down"), @tr("Screenpad Brightness Up"),
+        ] : kind == 3 ? [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+            @tr("Calculator"),
         ] : [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("key" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
             @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open app window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
         ]
+    }
+    // 次序与 `visual_modes` 相同。
+    pure public function visual-modes(vivo: bool) -> [string] {
+        vivo ? [@tr("Default"), "Vivid", @tr("Manual"), @tr("Eyecare"), "E-Reading"]
+            : [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), "Vivid", @tr("Eyecare"), "E-Reading", @tr("Disabled")]
+    }
+    pure public function miniled(level: int) -> string {
+        level == 0 ? @tr("One Zone") : level == 1 ? @tr("Multi Zone") : @tr("Multi Zone Strong")
+    }
+    // 画面设置不能用的原因；可以用时为空。
+    pure public function visual-blocked(status: Status) -> string {
+        !status.screen-on ? @tr("Visual Modes are not available when laptop screen is off")
+            : status.advanced-color && !status.visual-forced ? @tr("Visual Modes are not available when HDR or ACM is active") : ""
+    }
+    // 只有部分机型有的设置，id 见 app/options.rs。
+    pure public function option(id: string) -> string {
+        id == "no-overdrive" ? @tr("Disable screen overdrive")
+            : id == "elmb" ? @tr("Extreme Low Motion Blur")
+            : id == "status-led" ? @tr("LED Status Indicators")
+            : id == "number-pad" ? "Touchpad NumberPad"
+            : id == "keystone" ? @tr("Keystone Sound")
+            : id == "ambient" ? @tr("Ambient light sensor")
+            : id == "optimal-brightness" ? @tr("Optimal Display Brightness")
+            : @tr("Memory assigned to iGPU")
+    }
+    pure public function option-choices(row: OptionRow) -> [string] {
+        row.id == "optimal-brightness" ? [@tr("Off"), @tr("On Always"), @tr("On Battery")] : row.options
+    }
+    pure public function temp(celsius: int) -> string {
+        App.status.fahrenheit ? Math.round(celsius * 9 / 5 + 32) + "°F" : celsius + "°C"
     }
     // `bits` 中有没有 `bit`。
     pure public function has(bits: int, bit: int) -> bool { Math.mod(Math.floor(bits / bit), 2) == 1 }
@@ -269,12 +377,12 @@ export global Words {
     pure public function extra(id: int) -> string {
         id == 0 ? @tr("GPU Power") : id == 1 ? @tr("Dynamic Boost") : id == 2 ? @tr("Temperature Target")
             : id == 3 ? @tr("Cross Loading") : id == 4 ? @tr("GPU to CPU") : id == 5 ? @tr("CPU Temperature Limit")
-            : id == 6 ? "fPPT" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
+            : id == 6 ? "fPPT (CPU short boost)" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
     }
     // 新版介面的一栏较窄，上方已有分组标题。
     pure public function brief(id: int) -> string {
         id == 0 ? @tr("extras" => "Power") : id == 1 ? @tr("extras" => "Boost") : id == 2 ? @tr("extras" => "Target")
-            : id == 3 ? @tr("extras" => "Cross load") : id == 5 ? @tr("extras" => "CPU max") : id == 7 ? @tr("extras" => "Up")
+            : id == 3 ? @tr("extras" => "Cross load") : id == 5 ? @tr("extras" => "CPU max") : id == 6 ? "fPPT" : id == 7 ? @tr("extras" => "Up")
             : id == 8 ? @tr("extras" => "Down") : extra(id)
     }
     // 外设设置里的固定文字，原文与 G-Helper 相同。
@@ -345,6 +453,7 @@ export global Words {
             : name == "Key Bindings" ? @tr("Key Bindings")
             : name == "Keyboard" ? @tr("Keyboard")
             : name == "Keys" ? @tr("Keys")
+            : name == "Laptop Keyboard" ? @tr("Laptop Keyboard")
             : name == "Launch" ? @tr("Launch")
             : name == "Left Stick Deadzones" ? @tr("Left Stick Deadzones")
             : name == "Left Trigger Deadzones" ? @tr("Left Trigger Deadzones")
@@ -445,7 +554,7 @@ export global Gear {
 }
 
 export global App {
-    in property <Status> status: { cpu-temp: -1, gpu-temp: -1, cpu-fan: -1, gpu-fan: -1, mid-fan: -1, gpu: -1, mode: -1, xgm: -1, xgm-light: -1 };
+    in property <Status> status: { cpu-temp: -1, gpu-temp: -1, cpu-fan: -1, gpu-fan: -1, mid-fan: -1, gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
     in-out property <Dialog> dialog;
     // 要等几秒以上的写入；空字符串表示没有。
     in property <string> busy;
@@ -492,6 +601,12 @@ export global App {
     in property <[Change]> changes;
     in property <[Reading]> readings;
     in property <[Binding]> bindings;
+    in property <[OptionRow]> option-checks;
+    in property <[OptionRow]> option-lists;
+    // CPU 核心数的选项；机型不支持时为空。
+    in property <[string]> e-cores;
+    in property <[string]> p-cores;
+    in property <[string]> gamuts;
     in property <[UpdateRow]> bios-updates;
     in property <[UpdateRow]> driver-updates;
     in property <int> new-updates;

@@ -1,11 +1,35 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 pub fn percent(value: Option<i16>) -> String {
     value.map_or_else(|| String::from("—"), |value| format!("{}%", value / 100))
 }
 
 pub fn degrees(value: Option<i32>) -> String {
-    value.map_or_else(|| String::from("—"), |value| format!("{value} °C"))
+    let Some(value) = value else {
+        return String::from("—");
+    };
+    if fahrenheit() {
+        format!("{} °F", to_fahrenheit(value))
+    } else {
+        format!("{value} °C")
+    }
+}
+
+/// `TempHelper.IsFahrenheit`：启动时读一次。
+static FAHRENHEIT: AtomicBool = AtomicBool::new(false);
+
+pub fn set_fahrenheit(on: bool) {
+    FAHRENHEIT.store(on, Ordering::Relaxed);
+}
+
+pub fn fahrenheit() -> bool {
+    FAHRENHEIT.load(Ordering::Relaxed)
+}
+
+fn to_fahrenheit(celsius: i32) -> i32 {
+    (f64::from(celsius) * 9.0 / 5.0 + 32.0).round_ties_even() as i32
 }
 
 /// `FanSensorControl.FormatFan` in RPM mode: firmware reports hundreds of

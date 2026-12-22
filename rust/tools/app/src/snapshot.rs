@@ -4,6 +4,7 @@
 use crate::curve_edit::Curves;
 use crate::machine::Cpu;
 use crate::nvidia_reader::{NvidiaClocks, NvidiaReader, NvidiaReading};
+use crate::screen::ScreenState;
 use crate::status_format::{degrees, gpu_mode, percent, rpm};
 use crate::t;
 use crate::windows_sensors::{CpuClockReader, CpuPowerReader, read_design_capacity};
@@ -78,6 +79,7 @@ pub struct Settings {
     pub standby_network: Option<(u32, u32)>,
     pub hibernate_after: Option<(u32, u32)>,
     pub refresh: Option<(u32, u32)>,
+    pub screen: ScreenState,
     /// 核心偏移、显存偏移、上限；独显不在 Active 时为 None，避免唤醒它。
     pub clocks: Option<(i32, i32, i32)>,
     pub firmware_curves: [Option<Curves>; 3],
@@ -238,6 +240,7 @@ impl Reader {
             gpu_mux: self.device(mux),
             xgm: (self.device(DeviceId::GPU_XG_CONNECTED) == Some(1))
                 .then(|| self.device(DeviceId::GPU_XG) == Some(1)),
+            screen: ScreenState::read(|device| self.device(device)),
             boot_sound: self.device(DeviceId::BOOT_SOUND),
             power_mode: read_power_mode().ok(),
             boost: read_plan_setting(PlanSetting::Boost).ok(),

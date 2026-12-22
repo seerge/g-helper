@@ -19,6 +19,9 @@ msgstr "Întotdeauna"
 msgid "Ambient"
 msgstr "Ambiental"
 
+msgid "Ambient light sensor"
+msgstr "Senzor de lumină ambientală"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Aliniere unghi / Reglare"
 
@@ -121,6 +124,9 @@ msgstr "Răspuns buton"
 msgid "CPU Boost"
 msgstr "Accelerare CPU"
 
+msgid "CPU Cores Configuration"
+msgstr "Configurare nuclee CPU"
+
 msgid "CPU Fan Profile"
 msgstr "Profil ventilator CPU"
 
@@ -171,6 +177,9 @@ msgstr "Dezactivează rețeaua în Modern Standby"
 
 msgid "Disable on battery"
 msgstr "Dezactivează când bateria e folosită"
+
+msgid "Disable screen overdrive"
+msgstr "Dezactivează screen overdrive"
 
 msgid "Download"
 msgstr "Descarcă"
@@ -241,6 +250,9 @@ msgstr "Tastatură"
 msgid "Keys"
 msgstr "Taste"
 
+msgid "Keystone Sound"
+msgstr "Sunet Keystone"
+
 msgid "Laptop Backlight"
 msgstr "Lumina de fundal"
 
@@ -267,6 +279,9 @@ msgstr "Alertă baterie descărcată"
 
 msgid "Medium"
 msgstr "Mediu"
+
+msgid "Memory assigned to iGPU"
+msgstr "Memorie alocată iGPU-ului"
 
 msgid "Microphone"
 msgstr "Microfon"
@@ -300,6 +315,15 @@ msgstr "Reducerea zgomotului"
 
 msgid "On"
 msgstr "Pornit"
+
+msgid "On Always"
+msgstr "Mereu activat"
+
+msgid "On Battery"
+msgstr "Pe baterie"
+
+msgid "Optimal Display Brightness"
+msgstr "Luminozitate optimă a ecranului"
 
 msgid "Optimized"
 msgstr "Optimizat"
@@ -346,6 +370,9 @@ msgstr "Aleatoriu"
 msgid "React"
 msgstr "Reacție"
 
+msgid "Read Limits"
+msgstr "Citește limite"
+
 msgid "Rog Logo"
 msgstr "Logo-ul ROG"
 
@@ -357,6 +384,12 @@ msgstr "Rulează la pornirea sistemului"
 
 msgid "Screen"
 msgstr "Ecran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Scade luminozitate Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Mărește luminozitate Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Rotiță scroll"
@@ -406,8 +439,14 @@ msgstr "Temperatura țintă"
 msgid "Time to hibernate in sleep on battery"
 msgstr "Timp până la Hibernare în mod repaus pe baterie"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Toggle Miniled (dacă e suportat)"
+
 msgid "Toggle Screen"
 msgstr "Toggle Ecran"
+
+msgid "Turned off"
+msgstr "Dezactivat"
 
 msgid "Underglow"
 msgstr "Iluminare de jos"
@@ -453,6 +492,10 @@ msgstr "Mod"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambiental"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personalizat"
 
 msgctxt "power mode"
 msgid "Balanced"

@@ -2,6 +2,7 @@
 //!
 //! 读取键盘 0x5A 集合的输入报告。G-Helper 运行时由它处理按键，本应用忽略。
 
+use crate::registry;
 use asus_model::ModelIdentity;
 use asus_planner::input::hid::{INPUT_ID, keyboard_event};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,11 +28,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SC_MONITORPOWER,
 const READ_TIMEOUT_MS: u32 = 60_000;
 const RETRY: Duration = Duration::from_secs(5);
 
-/// 可以改绑的按键。
-/// 最后两个只有 ROG Ally 有。
-pub const SLOTS: [&str; 9] = ["m1", "m2", "m3", "m4", "fnf4", "fnc", "fnv", "cc", "paddle"];
-/// 各按键的默认动作，次序与 `SLOTS` 相同。
-const DEFAULTS: [&str; 9] = [
+/// 可以改绑的按键和默认动作。`cc`、`paddle` 只有 ROG Ally 有，`m5` 只有 Strix 有，
+/// `fne` 是 TUF 的 Fn + 数字键盘。
+pub const SLOTS: [&str; 11] = [
+    "m1", "m2", "m3", "m4", "fnf4", "fnc", "fnv", "cc", "paddle", "m5", "fne",
+];
+const DEFAULTS: [&str; 11] = [
     "volume_down",
     "volume_up",
     "micmute",
@@ -41,10 +43,11 @@ const DEFAULTS: [&str; 9] = [
     "visual",
     "none",
     "none",
+    "performance",
+    "calculator",
 ];
-/// 可选动作，次序与界面上的列表相同。
-/// 最后两个只有 ROG Ally 有。
-pub const ACTIONS: [&str; 22] = [
+/// 各机型都有的动作，次序与界面上的列表相同。
+const ACTIONS: [&str; 22] = [
     "volume_down",
     "volume_up",
     "backlight_down",
@@ -65,25 +68,109 @@ pub const ACTIONS: [&str; 22] = [
     "ghelper",
     "custom",
     "overlay",
-    "controller",
-    "none",
+    "miniled",
+    "touchscreen",
 ];
 
-/// 按键当前动作在 `ACTIONS` 中的序号。
-pub fn action_index(slot: usize, saved: Option<&str>) -> usize {
-    let action = saved.unwrap_or(DEFAULTS[slot]);
-    ACTIONS
-        .iter()
-        .position(|item| *item == action)
-        .unwrap_or_default()
+/// 动作列表末尾因机型而异的部分，编号与界面上的 `Words.key-actions` 相同。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Extras {
+    None = 0,
+    Ally = 1,
+    Duo = 2,
+    Numpad = 3,
 }
 
-/// 要保存的动作；选回默认动作时不保存。
-pub fn chosen(slot: usize, index: usize) -> Option<&'static str> {
-    ACTIONS
-        .get(index)
-        .copied()
-        .filter(|action| *action != DEFAULTS[slot])
+impl Extras {
+    pub fn of(model: &ModelIdentity) -> Self {
+        if model.is_ally() {
+            Self::Ally
+        } else if model.is_duo() {
+            Self::Duo
+        } else if model.is_fn_numpad() {
+            Self::Numpad
+        } else {
+            Self::None
+        }
+    }
+
+    fn actions(self) -> impl Iterator<Item = &'static str> {
+        let own: &[&str] = match self {
+            Self::None => &[],
+            Self::Ally => &["controller", "none"],
+            Self::Duo => &["screenpad_down", "screenpad_up"],
+            Self::Numpad => &["calculator"],
+        };
+        ACTIONS.iter().chain(own).copied()
+    }
+
+    /// 按键当前动作在列表中的序号。
+    pub fn index(self, slot: usize, saved: Option<&str>) -> usize {
+        let find = |action: &str| self.actions().position(|item| item == action);
+        saved
+            .and_then(find)
+            .or_else(|| find(DEFAULTS[slot]))
+            .unwrap_or_default()
+    }
+
+    /// 要保存的动作；选回默认动作时不保存。
+    pub fn chosen(self, slot: usize, index: usize) -> Option<&'static str> {
+        self.actions()
+            .nth(index)
+            .filter(|action| *action != DEFAULTS[slot])
+    }
+}
+
+/// `Extra` 窗口按机型显示的按键。
+pub fn rows(model: &ModelIdentity) -> Vec<(&'static str, &'static str)> {
+    if model.is_ally() {
+        return vec![
+            ("cc", "Cmd Center"),
+            ("m4", "ROG"),
+            ("paddle", "Back Paddles"),
+        ];
+    }
+    let vivo = model.is_vivo_zen_pro();
+    let mut rows = Vec::new();
+    if !model.is_arcnm() && !vivo {
+        let keys = if model.no_m_keys() {
+            ["FN+F2", "FN+F3"]
+        } else {
+            ["M1", "M2"]
+        };
+        rows.extend([("m1", keys[0]), ("m2", keys[1])]);
+    }
+    if !vivo {
+        let label = if model.no_m_keys() {
+            "FN+F4"
+        } else if model.is_arcnm() {
+            "FN+F6"
+        } else {
+            "M3"
+        };
+        rows.push(("m3", label));
+    }
+    if model.is_strix() {
+        rows.push(("m5", "M4"));
+    }
+    if vivo {
+        rows.push(("m4", "FN+F12"));
+    } else if !model.is_arcnm() && (!model.no_m_keys() || model.is_m4_button()) {
+        rows.push(("m4", if model.is_strix() { "M5/ROG" } else { "M4/ROG" }));
+    }
+    if !model.is_arcnm() && !model.no_m_keys() && !vivo && !model.media_keys() {
+        rows.push(("fnf4", "FN+F4"));
+    }
+    if !model.is_proart() {
+        rows.push(("fnc", "FN+C"));
+    }
+    if !model.is_no_fnv() {
+        rows.push(("fnv", if model.is_proart() { "FN+C" } else { "FN+V" }));
+    }
+    if model.is_fn_numpad() {
+        rows.push(("fne", "FN+Numpad"));
+    }
+    rows
 }
 
 /// 持续读取按键事件；键盘断开后重新打开。每次打开后先调用 `opened`。
@@ -121,6 +208,12 @@ pub fn shift_only() -> bool {
     down(VK_SHIFT) && !down(VK_CONTROL) && !down(VK_MENU)
 }
 
+/// 只按着 Ctrl。
+pub fn control_only() -> bool {
+    let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
+    down(VK_CONTROL) && !down(VK_SHIFT) && !down(VK_MENU)
+}
+
 pub fn lock_screen() {
     unsafe { LockWorkStation() };
 }
@@ -132,24 +225,8 @@ pub fn screen_off() {
 
 /// Windows 记录的触控板状态。
 pub fn touchpad_enabled() -> bool {
-    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
-    let key = crate::snapshot::wide(
-        r"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad\Status",
-    );
-    let name = crate::snapshot::wide("Enabled");
-    let (mut value, mut size) = (0u32, 4u32);
-    unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            key.as_ptr(),
-            name.as_ptr(),
-            RRF_RT_REG_DWORD,
-            std::ptr::null_mut(),
-            (&raw mut value).cast(),
-            &mut size,
-        ) == 0
-            && value == 1
-    }
+    let key = r"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad\Status";
+    registry::dword(registry::HKEY_CURRENT_USER, key, "Enabled") == Some(1)
 }
 
 /// 距离上次键盘或鼠标操作的秒数。
@@ -263,15 +340,54 @@ pub fn watch_mute(changed: impl Fn(bool) + Send + Sync + 'static) {
 mod tests {
     use super::*;
 
+    fn model(name: &str) -> ModelIdentity {
+        ModelIdentity::new(name, "")
+    }
+
     #[test]
     fn defaults_are_shown_but_not_saved() {
-        for (slot, name) in SLOTS.iter().enumerate() {
-            let default = action_index(slot, None);
-            assert_eq!(ACTIONS[default], DEFAULTS[slot], "{name}");
-            assert_eq!(chosen(slot, default), None);
+        for (name, kind) in [
+            ("GA401QM", Extras::None),
+            ("G614JV", Extras::None),
+            ("ASUS TUF Gaming F15 FX507ZV", Extras::Numpad),
+            ("RC71L", Extras::Ally),
+        ] {
+            let model = model(name);
+            assert_eq!(Extras::of(&model), kind, "{name}");
+            for (key, _) in rows(&model) {
+                let slot = SLOTS.iter().position(|slot| *slot == key).unwrap();
+                let default = kind.index(slot, None);
+                assert_eq!(
+                    kind.actions().nth(default),
+                    Some(DEFAULTS[slot]),
+                    "{name} {key}"
+                );
+                assert_eq!(kind.chosen(slot, default), None);
+            }
         }
-        assert_eq!(chosen(3, 8), Some("performance"));
-        assert_eq!(action_index(3, Some("performance")), 8);
-        assert_eq!(chosen(3, 99), None);
+        let kind = Extras::None;
+        assert_eq!(kind.chosen(3, 8), Some("performance"));
+        assert_eq!(kind.index(3, Some("performance")), 8);
+        assert_eq!(kind.chosen(3, 99), None);
+        // 界面用这个序号判断是否显示命令栏。
+        assert_eq!(kind.chosen(0, 18), Some("custom"));
+    }
+
+    #[test]
+    fn rows_depend_on_the_model() {
+        let labels = |name: &str| -> Vec<&str> {
+            rows(&model(name))
+                .into_iter()
+                .map(|(_, label)| label)
+                .collect()
+        };
+        assert_eq!(
+            labels("GA401QM"),
+            ["M1", "M2", "M3", "M4/ROG", "FN+F4", "FN+C", "FN+V"]
+        );
+        assert_eq!(labels("RC71L"), ["Cmd Center", "ROG", "Back Paddles"]);
+        assert!(!labels("FX507ZV").contains(&"FN+V"));
+        assert!(labels("ProArt P16").contains(&"FN+F12"));
+        assert!(!labels("ProArt P16").contains(&"M1"));
     }
 }

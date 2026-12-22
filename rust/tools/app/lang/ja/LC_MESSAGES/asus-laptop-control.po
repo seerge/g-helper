@@ -19,6 +19,12 @@ msgstr "常時"
 msgid "Ambient"
 msgstr "外音取り込み"
 
+msgid "Ambient light sensor"
+msgstr "環境光センサー"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "アンビエントモードはリソース使用量を増加させる可能性があります"
+
 msgid "Angle Snapping / Tuning"
 msgstr "アングルスナップ / 調整"
 
@@ -94,6 +100,9 @@ msgstr "バッテリーの状態"
 msgid "Battery level indicator"
 msgstr "バッテリー残量インジケーター"
 
+msgid "Black and white tray icon"
+msgstr "白黒トレイアイコン"
+
 msgid "Boom"
 msgstr "ブーム"
 
@@ -123,6 +132,9 @@ msgstr "ボタンの応答"
 
 msgid "CPU Boost"
 msgstr "CPUブースト"
+
+msgid "CPU Cores Configuration"
+msgstr "CPUコア構成"
 
 msgid "CPU Fan Profile"
 msgstr "CPUファンプロファイル"
@@ -190,6 +202,9 @@ msgstr "バッテリーを無効にする"
 msgid "Disable on lid close"
 msgstr "フタを閉じた時に無効化"
 
+msgid "Disable screen overdrive"
+msgstr "スクリーンオーバードライブを無効にする"
+
 msgid "Dock"
 msgstr "ドック"
 
@@ -198,6 +213,9 @@ msgstr "寄付"
 
 msgid "Download"
 msgstr "ダウンロード"
+
+msgid "Download Color Profiles"
+msgstr "カラープロファイルをダウンロード"
 
 msgid "Drivers and Software"
 msgstr "ドライバとソフトウェア"
@@ -237,6 +255,9 @@ msgstr "高速"
 
 msgid "Fill All"
 msgstr "すべて塗りつぶし"
+
+msgid "Flicker-free Dimming"
+msgstr "フリッカーフリー調光"
 
 msgid "GPU Fan Profile"
 msgstr "GPU ファンプロファイル"
@@ -283,6 +304,12 @@ msgstr "キーボード"
 msgid "Keys"
 msgstr "キー"
 
+msgid "Keystone Sound"
+msgstr "Keystoneサウンド"
+
+msgid "LED Status Indicators"
+msgstr "LEDステータス表示"
+
 msgid "Laptop Backlight"
 msgstr "ラップトップのバックライト"
 
@@ -328,6 +355,9 @@ msgstr "バッテリー低下の警告"
 msgid "Memory Clock Offset"
 msgstr "メモリクロックオフセット"
 
+msgid "Memory assigned to iGPU"
+msgstr "iGPUに割り当てられたメモリ"
+
 msgid "Microphone"
 msgstr "マイク"
 
@@ -370,11 +400,26 @@ msgstr "オフ"
 msgid "On"
 msgstr "オン"
 
+msgid "On Always"
+msgstr "常にオン"
+
+msgid "On Battery"
+msgstr "バッテリー駆動時"
+
+msgid "One Zone"
+msgstr "1つのゾーン"
+
+msgid "Optimal Display Brightness"
+msgstr "最適な画面の明るさ"
+
 msgid "Optimized"
 msgstr "最適化"
 
 msgid "Other"
 msgstr "その他"
+
+msgid "Overdrive"
+msgstr "オーバードライブ"
 
 msgid "Performance"
 msgstr "パフォーマンス"
@@ -387,6 +432,9 @@ msgstr "画像 / Gif"
 
 msgid "Play / Pause"
 msgstr "再生 / 一時停止"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Windows > 動的ライティングを無効にしてください"
 
 msgid "Polling Rate"
 msgstr "ポーリング レート"
@@ -415,6 +463,9 @@ msgstr "ランダム"
 msgid "React"
 msgstr "リアクト"
 
+msgid "Read Limits"
+msgstr "制限を読み取る"
+
 msgid "Reset"
 msgstr "リセット"
 
@@ -438,6 +489,12 @@ msgstr "スケーリング品質"
 
 msgid "Screen"
 msgstr "画面"
+
+msgid "Screenpad Brightness Down"
+msgstr "画面の明るさダウン"
+
+msgid "Screenpad Brightness Up"
+msgstr "画面の明るさを上げる"
 
 msgid "Shutdown"
 msgstr "シャットダウン"
@@ -505,8 +562,14 @@ msgstr "Fn-Lockを切り替える"
 msgid "Toggle Screen"
 msgstr "画面を切り替える"
 
+msgid "Toggle Touchscreen"
+msgstr "タッチスクリーンの切り替え"
+
 msgid "Turbo"
 msgstr "ターボ"
+
+msgid "Turned off"
+msgstr "無効"
 
 msgid "Underglow"
 msgstr "アンダーグロー"
@@ -534,6 +597,12 @@ msgstr "振動の強さ"
 
 msgid "Visual Mode"
 msgstr "ビジュアルモード"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDRがアクティブな場合、ビジュアルモードは利用できません"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "ラップトップ画面がオフの場合、ビジュアルモードは使用できません"
 
 msgid "Voice Prompt Language"
 msgstr "音声ガイドの言語"
@@ -570,6 +639,10 @@ msgstr "モード"
 msgctxt "light"
 msgid "Ambient"
 msgstr "外音取り込み"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "カスタム"
 
 msgctxt "power mode"
 msgid "Balanced"

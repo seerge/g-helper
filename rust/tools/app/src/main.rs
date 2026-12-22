@@ -17,15 +17,23 @@ mod text;
 mod tuning;
 
 #[cfg(windows)]
+mod ambient;
+#[cfg(windows)]
 mod app;
 #[cfg(windows)]
 mod buttons;
+#[cfg(windows)]
+mod care;
 #[cfg(windows)]
 mod control;
 #[cfg(windows)]
 mod dialogs;
 #[cfg(windows)]
+mod dynamic_lighting;
+#[cfg(windows)]
 mod events;
+#[cfg(windows)]
+mod extra;
 #[cfg(windows)]
 mod fps;
 #[cfg(windows)]
@@ -37,9 +45,19 @@ mod keys;
 #[cfg(windows)]
 mod nvidia_reader;
 #[cfg(windows)]
+mod oled_power;
+#[cfg(windows)]
+mod options;
+#[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
 mod performance;
+#[cfg(windows)]
+mod registry;
+#[cfg(windows)]
+mod ryzen;
+#[cfg(windows)]
+mod screen;
 #[cfg(windows)]
 mod screen_colors;
 #[cfg(windows)]

@@ -16,6 +16,12 @@ msgstr "Tutte"
 msgid "Always"
 msgstr "Sempre"
 
+msgid "Ambient light sensor"
+msgstr "Sensore di luce ambientale"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "La modalità Ambient può aumentare l'utilizzo delle risorse"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Aggancio angolo / Regolazione"
 
@@ -88,6 +94,9 @@ msgstr "Indicatore livello batteria"
 msgid "Binary Banner"
 msgstr "Banner Binario"
 
+msgid "Black and white tray icon"
+msgstr "Icona della barra delle applicazioni in bianco e nero"
+
 msgid "Boom"
 msgstr "Asta"
 
@@ -120,6 +129,9 @@ msgstr "Risposta Tasto Mouse"
 
 msgid "CPU Boost"
 msgstr "Boost CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Configurazione core CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Profilo Ventola CPU"
@@ -187,11 +199,17 @@ msgstr "Disattiva quando alimentato a batteria"
 msgid "Disable on lid close"
 msgstr "Disattiva a schermo chiuso"
 
+msgid "Disable screen overdrive"
+msgstr "Disabilita Overdrive Schermo"
+
 msgid "Donate"
 msgstr "Dona"
 
 msgid "Download"
 msgstr "Scarica"
+
+msgid "Download Color Profiles"
+msgstr "Scarica Profili Colore"
 
 msgid "Drivers and Software"
 msgstr "Driver e Software"
@@ -228,6 +246,9 @@ msgstr "Veloce"
 
 msgid "Fill All"
 msgstr "Riempi tutto"
+
+msgid "Flicker-free Dimming"
+msgstr "Luminosità senza sfarfallio"
 
 msgid "GPU Fan Profile"
 msgstr "Profilo Ventola GPU"
@@ -277,6 +298,12 @@ msgstr "Tastiera"
 msgid "Keys"
 msgstr "Tasti"
 
+msgid "Keystone Sound"
+msgstr "Suono Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicatori Di Stato LED"
+
 msgid "Laptop Backlight"
 msgstr "Retroilluminazione Laptop"
 
@@ -325,6 +352,9 @@ msgstr "Medio"
 msgid "Memory Clock Offset"
 msgstr "Offset Clock Memoria"
 
+msgid "Memory assigned to iGPU"
+msgstr "Memoria assegnata all'iGPU"
+
 msgid "Microphone"
 msgstr "Microfono"
 
@@ -339,6 +369,9 @@ msgstr "Minuti"
 
 msgid "Mode"
 msgstr "Profilo"
+
+msgid "Multi Zone"
+msgstr "Multi Zona"
 
 msgid "Mute Mic"
 msgstr "Silenzia microfono"
@@ -364,6 +397,15 @@ msgstr "Spento"
 msgid "On"
 msgstr "Acceso"
 
+msgid "On Always"
+msgstr "Sempre attivo"
+
+msgid "On Battery"
+msgstr "A batteria"
+
+msgid "Optimal Display Brightness"
+msgstr "Luminosità display ottimale"
+
 msgid "Optimized"
 msgstr "Ottimizzata"
 
@@ -381,6 +423,9 @@ msgstr "Immagine / Gif"
 
 msgid "Play / Pause"
 msgstr "Riproduci / Pausa"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Per favore disattiva Personalizzazione > Illuminazione Dinamica"
 
 msgid "Polling Rate"
 msgstr "Frequenza di aggiornamento"
@@ -415,6 +460,9 @@ msgstr "Casuale"
 msgid "React"
 msgstr "Reazione"
 
+msgid "Read Limits"
+msgstr "Leggi limiti"
+
 msgid "Reset"
 msgstr "Reimposta"
 
@@ -438,6 +486,12 @@ msgstr "Qualità di Ridimensionamento"
 
 msgid "Screen"
 msgstr "Schermo"
+
+msgid "Screenpad Brightness Down"
+msgstr "Riduci luminosità Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Aumenta luminosità Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Rotellina"
@@ -502,11 +556,20 @@ msgstr "Alterna Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Alterna Blocco-Fn"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Alterna Miniled (se supportato)"
+
 msgid "Toggle Screen"
 msgstr "Alterna Schermo"
 
+msgid "Toggle Touchscreen"
+msgstr "Attiva/Disattiva Touchscreen"
+
 msgid "Transmission"
 msgstr "Trasmissione"
+
+msgid "Turned off"
+msgstr "Spento"
 
 msgid "Ultimate"
 msgstr "Estrema"
@@ -535,6 +598,12 @@ msgstr "Intensità vibrazione"
 msgid "Visual Mode"
 msgstr "Modalità Visiva"
 
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Le Modalità Visive non sono disponibili quando l'HDR è attivo"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Le Modalità Visive non sono disponibili quando lo schermo del portatile è spento"
+
 msgid "Voice Prompt Language"
 msgstr "Lingua dei messaggi vocali"
 
@@ -560,6 +629,10 @@ msgstr "Alimentazione"
 msgctxt "key"
 msgid "Mode"
 msgstr "Profilo"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personalizzato"
 
 msgctxt "power mode"
 msgid "Balanced"

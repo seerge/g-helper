@@ -24,6 +24,7 @@ pub struct ModeSettings {
     pub power_mode: Option<i32>,
     /// CPU 降压级数和温度上限，以及是否随模式自动写入。
     pub undervolt: i32,
+    pub igpu_undervolt: i32,
     pub temperature_limit: Option<i32>,
     pub apply_tuning: bool,
     /// 独显核心、显存偏移和频率上限（MHz，0 为不限制）。
@@ -71,6 +72,9 @@ pub struct Memory {
     pub xgm_light: Option<bool>,
     /// 显示模式和色温的序号。
     pub visual: Option<(usize, usize)>,
+    /// 其余设置，键名与 G-Helper 的 config.json 相同。
+    pub options: BTreeMap<String, i32>,
+    pub texts: BTreeMap<String, String>,
 }
 
 /// 游戏浮层。

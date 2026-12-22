@@ -7,7 +7,7 @@ use asus_acpi::{DeviceId, Firmware, is_all_amd_ppt};
 use asus_model::ModelIdentity;
 use asus_planner::battery::uses_6080;
 use asus_planner::ppt::ppt_limits;
-use asus_planner::silicon::pawn::{CpuTuningLimits, supports_cpu_uv};
+use asus_planner::silicon::pawn::{CpuTuningLimits, supports_cpu_uv, supports_igpu_uv};
 
 /// 独显的总功耗不会超过它（`GetMaxGPUPower` 接受的最大值，瓦）。
 const GPU_TOTAL: i32 = 175;
@@ -89,7 +89,11 @@ pub fn default_power(model: &ModelIdentity, firmware: &Firmware) -> (i32, i32) {
     } else {
         limits.default_total
     };
-    (limits.default_total, second)
+    let within = |watts: i32, (low, high): (i32, i32)| watts.min(high).max(low);
+    (
+        within(limits.default_total, firmware.total_range),
+        within(second, firmware.second_range()),
+    )
 }
 
 /// `CpuInfo`：处理器名称和是否为 AMD。
@@ -103,6 +107,11 @@ impl Cpu {
     /// `IsSupportedUV`。
     pub fn undervolts(&self) -> bool {
         self.amd && supports_cpu_uv(&self.name)
+    }
+
+    /// `IsSupportedUViGPU`。
+    pub fn undervolts_igpu(&self) -> bool {
+        self.amd && supports_igpu_uv(&self.name)
     }
 
     /// 温度上限的默认值，也是最高值。源码对全部 CPU 假定 96；5900HS 由功耗表读出是 93。
@@ -210,5 +219,20 @@ mod tests {
             (false, 96)
         );
         assert!(!cpu("13th Gen Intel(R) Core(TM) i9-13980HX", false).undervolts());
+        assert!(cpu("AMD Ryzen 9 6900HX with Radeon Graphics", true).undervolts_igpu());
+        assert!(!tested.undervolts_igpu());
+    }
+
+    #[test]
+    fn default_power_stays_within_the_model_range() {
+        use DeviceId as Id;
+        let model = ModelIdentity::new("ROG Zephyrus G14 GA402XV", "1");
+        let mut found = firmware(&model, true, false, |device| {
+            [Id::PPT_APU_SLOW].contains(&device).then_some(1)
+        });
+        assert_eq!(default_power(&model, &found), (80, 80));
+        // `InitPower`：默认值高于上限时用上限。
+        found.total_range = (5, 60);
+        assert_eq!(default_power(&model, &found), (60, 60));
     }
 }

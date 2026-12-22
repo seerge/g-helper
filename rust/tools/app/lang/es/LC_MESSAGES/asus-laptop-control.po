@@ -22,6 +22,12 @@ msgstr "Siempre"
 msgid "Ambient"
 msgstr "Ambiente"
 
+msgid "Ambient light sensor"
+msgstr "Sensor de luz ambiental"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "El modo ambiente puede aumentar el uso de recursos"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Corrección de Ángulo / Ajuste"
 
@@ -112,6 +118,9 @@ msgstr "Emparejado"
 msgid "Bit Stream"
 msgstr "Flujo de bits"
 
+msgid "Black and white tray icon"
+msgstr "Icono de bandeja blanco y negro"
+
 msgid "Boom"
 msgstr "Brazo"
 
@@ -144,6 +153,9 @@ msgstr "Respuesta del botón"
 
 msgid "Buzzer"
 msgstr "Zumbador"
+
+msgid "CPU Cores Configuration"
+msgstr "Configuración de núcleos de CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Perfil ventilador CPU"
@@ -214,11 +226,17 @@ msgstr "Apagar con batería"
 msgid "Disable on lid close"
 msgstr "Desactivar al cerrar la tapa"
 
+msgid "Disable screen overdrive"
+msgstr "Desactivar Overdrive"
+
 msgid "Donate"
 msgstr "Donar"
 
 msgid "Download"
 msgstr "Descargar"
+
+msgid "Download Color Profiles"
+msgstr "Descargar perfiles de color"
 
 msgid "Drivers and Software"
 msgstr "Drivers y Software"
@@ -244,6 +262,9 @@ msgstr "Adicional"
 msgid "Extra Settings"
 msgstr "Opciones adicionales"
 
+msgid "Extreme Low Motion Blur"
+msgstr "Desenfoque de movimiento bajo"
+
 msgid "Factory Defaults"
 msgstr "Valores de fábrica"
 
@@ -258,6 +279,9 @@ msgstr "Rápido"
 
 msgid "Fill All"
 msgstr "Rellenar todo"
+
+msgid "Flicker-free Dimming"
+msgstr "Atenuación sin parpadeo"
 
 msgid "Flow"
 msgstr "Fluir"
@@ -322,6 +346,12 @@ msgstr "Teclado"
 msgid "Keys"
 msgstr "Teclas"
 
+msgid "Keystone Sound"
+msgstr "Sonido de Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicadores de estado LED"
+
 msgid "Laptop Backlight"
 msgstr "Retroiluminación"
 
@@ -373,6 +403,9 @@ msgstr "Alerta de batería baja"
 msgid "Medium"
 msgstr "Medio"
 
+msgid "Memory assigned to iGPU"
+msgstr "Memoria asignada a iGPU"
+
 msgid "Microphone"
 msgstr "Micrófono"
 
@@ -390,6 +423,12 @@ msgstr "Modo"
 
 msgid "Motion Sync"
 msgstr "Sincronización de movimiento"
+
+msgid "Multi Zone"
+msgstr "Multizona"
+
+msgid "Multi Zone Strong"
+msgstr "Multizona fuerte"
 
 msgid "Mute Mic"
 msgstr "Silenciar micrófono"
@@ -411,6 +450,18 @@ msgstr "Apagado"
 
 msgid "On"
 msgstr "Encendido"
+
+msgid "On Always"
+msgstr "Siempre activado"
+
+msgid "On Battery"
+msgstr "En batería"
+
+msgid "One Zone"
+msgstr "Una zona"
+
+msgid "Optimal Display Brightness"
+msgstr "Brillo óptimo de pantalla"
 
 msgid "Optimized"
 msgstr "Optimizado"
@@ -435,6 +486,9 @@ msgstr "Imagen / Gif"
 
 msgid "Play / Pause"
 msgstr "Reproducir / Pausar"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Por favor, desactive Windows > Iluminación dinámica"
 
 msgid "Polling Rate"
 msgstr "Velocidad de respuesta"
@@ -472,6 +526,9 @@ msgstr "Aleatorio"
 msgid "React"
 msgstr "Sensible"
 
+msgid "Read Limits"
+msgstr "Leer límites"
+
 msgid "Reset"
 msgstr "Reiniciar"
 
@@ -498,6 +555,12 @@ msgstr "Calidad del escalado"
 
 msgid "Screen"
 msgstr "Pantalla"
+
+msgid "Screenpad Brightness Down"
+msgstr "Bajar brillo ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Subir brillo ScreenPad"
 
 msgid "Scrollwheel"
 msgstr "Rueda de desplazamiento"
@@ -586,14 +649,23 @@ msgstr "Alternar Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Alternar bloqueo Fn"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Alternar Miniled (si compatible)"
+
 msgid "Toggle Screen"
 msgstr "Alternar pantalla"
 
 msgid "Toggle Touchpad"
 msgstr "Alternar Touchpad"
 
+msgid "Toggle Touchscreen"
+msgstr "Alternar pantalla táctil"
+
 msgid "Transmission"
 msgstr "Transmisión"
+
+msgid "Turned off"
+msgstr "Apagado"
 
 msgid "Update Available"
 msgstr "Actualización disponible"
@@ -618,6 +690,12 @@ msgstr "Intensidad de vibración"
 
 msgid "Visual Mode"
 msgstr "Modo visual"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Los modos visuales no están disponibles cuando el HDR está activo"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Los modos visuales no están disponibles cuando la pantalla portátil está apagada"
 
 msgid "Visualizer Mode"
 msgstr "Modo visual"
@@ -654,6 +732,10 @@ msgstr "Modo"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambiente"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personalizado"
 
 msgctxt "overlay"
 msgid "Complete"

@@ -5,10 +5,10 @@ use crate::control::{Control, ghelper_fan_curves, ghelper_int, ghelper_text};
 use crate::curve_edit::{self, Curves};
 use crate::journal;
 use crate::prefs::{CustomMode, Memory, ModeSettings};
-use crate::smu::Smu;
-use crate::tuning::{Past, TEMPERATURE_MIN, UNDERVOLT_MIN};
+use crate::services;
 use crate::windows_settings::{
-    PlanSetting, PowerMode, on_ac_power, read_plan_setting, set_plan_setting, switch_power_mode,
+    PlanSetting, PowerMode, on_ac_power, plan_id, read_plan_setting, set_plan_setting,
+    switch_power_mode,
 };
 use asus_acpi::write::{
     BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, Extra, Extras, MODE_FULL_SPEED, MODE_MANUAL,
@@ -16,7 +16,8 @@ use asus_acpi::write::{
 };
 use asus_acpi::{DeviceId, Firmware, gpu_eco_device};
 use asus_planner::fan::default_curve;
-use asus_planner::mode::Profiles;
+use asus_planner::mode::{Line, Profiles, performance_slot, reset_request};
+use asus_planner::silicon::pawn::CpuTuningLimits;
 use std::collections::BTreeMap;
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
@@ -29,15 +30,15 @@ const BEFORE_TUNING: Duration = Duration::from_millis(500);
 /// 部分机型写完曲线后要等一下再写功耗，或换一次模式让固件清除旧的功耗。
 const AFTER_FANS: Duration = Duration::from_millis(500);
 const AFTER_RESET: Duration = Duration::from_millis(1500);
-/// `PowerLimit Fix`（瓦）。
-const POWER_FIX: (i32, i32) = (80, 80);
 /// 固件在切换模式约 1.5 秒后会重设温度上限（GA401QM 实测），过后再核对一次。
 const TUNING_CHECK: Duration = Duration::from_millis(1500);
+/// `PerformanceSilent`。
+const SILENT: i32 = 2;
 const CANCEL_POLL: Duration = Duration::from_millis(20);
 /// `Modes.maxModes`：自定义模式的编号从 3 开始，小于这个数。
 const MAX_MODES: i32 = 20;
 
-/// `PerformanceKey`：0 电池，1 接电源。
+/// 0 电池，1 接电源。
 pub fn power_source() -> usize {
     usize::from(on_ac_power() != Some(false))
 }
@@ -115,6 +116,7 @@ impl Control {
     pub fn add_mode(&self) -> Option<i32> {
         let settings = ModeSettings {
             undervolt: 0,
+            igpu_undervolt: 0,
             temperature_limit: None,
             apply_tuning: false,
             ..self.settings()
@@ -138,6 +140,7 @@ impl Control {
     /// `Modes.Remove`。
     pub fn remove_mode(&self, mode: i32) {
         self.edit_customs(|customs| customs.remove(&mode));
+        self.clear_core_undervolts(mode);
     }
 
     /// `ComboModes_TextChanged`：照输入的原样保存。
@@ -161,22 +164,45 @@ impl Control {
         }
     }
 
+    /// `PerformanceKey`：0 电池，1 接电源；打开了 `usbc_profile` 时 2 为 USB-C 充电器。
+    fn mode_source(&self) -> usize {
+        let line = match on_ac_power() {
+            Some(true) => Line::Online,
+            Some(false) => Line::Offline,
+            None => Line::Unknown,
+        };
+        let usbc = self.is("usbc_profile");
+        let charger = (usbc && line == Line::Online)
+            .then(|| self.read_scalar(DeviceId::CHARGER_MODE))
+            .flatten();
+        performance_slot(line, charger, usbc)
+    }
+
     /// `Modes.SetCurrent`：同时记作当前电源的模式。已经删除的模式换成 Balanced。
     pub fn select_mode(&self, mode: i32) {
         let mode = if self.has_mode(mode) { mode } else { 0 };
+        let source = self.mode_source();
         self.remember(|memory| {
             memory.mode = Some(mode);
-            memory.performance[power_source()] = Some(mode);
+            match memory.performance.get_mut(source) {
+                Some(saved) => *saved = Some(mode),
+                None => {
+                    memory.options.insert(source_key(source), mode);
+                }
+            }
         });
     }
 
     /// `AutoPerformance`：当前电源上次用的模式；没有就保持现在的，并记作这个电源的模式。
-    pub fn select_mode_for_source(&self) {
-        let key = format!("performance_{}", power_source());
-        let mode = self.memory().performance[power_source()]
-            .or_else(|| ghelper_int(&key))
+    /// 返回有没有上次用的模式。
+    pub fn select_mode_for_source(&self) -> bool {
+        let source = self.mode_source();
+        let saved = self.memory().performance.get(source).copied().flatten();
+        let mode = saved
+            .or_else(|| self.option(&source_key(source)))
             .filter(|mode| *mode >= 0);
         self.select_mode(mode.unwrap_or_else(|| self.mode()));
+        mode.is_some()
     }
 
     pub fn settings(&self) -> ModeSettings {
@@ -193,7 +219,7 @@ impl Control {
 
     fn imported(&self, mode: i32) -> ModeSettings {
         let firmware = self.firmware().unwrap_or_default();
-        imported(mode, &firmware, self.cpu.default_temperature())
+        imported(mode, &firmware, self.cpu.amd, self.tuning_limits())
     }
 
     /// `AppConfig.SetMode`：改当前模式的设置。
@@ -224,13 +250,16 @@ impl Control {
     pub fn firmware_settings(&self, settings: &ModeSettings) -> SavedSettings {
         let firmware = self.firmware().unwrap_or_default();
         // 与源码一样，超出机型范围的功耗不写。
-        let power = settings
-            .power
-            .filter(|power| settings.apply_power && accepts(&firmware, *power));
-        let manual = self.model.needs_manual_mode() || ghelper_int("manual_mode") == Some(1);
+        let power = settings.power.filter(|power| {
+            settings.apply_power
+                && (firmware.has_power() || firmware.fast_power)
+                && accepts(&firmware, self.cpu.amd, *power)
+        });
+        // `IsManualModeRequired`。
+        let manual = self.model.needs_manual_mode() || self.is("manual_mode");
         SavedSettings {
             charge_limit: self.charge_limit(),
-            mode: if manual && power.is_some() {
+            mode: if manual && settings.apply_power {
                 MODE_MANUAL
             } else {
                 self.base()
@@ -242,25 +271,30 @@ impl Control {
         }
     }
 
-    /// `AutoFans` 和 `AutoPower` 的机型特例：有的机型写功耗之前必须先写曲线，有的写了
-    /// 曲线就要补写功耗。
-    fn complete(&self, wanted: SavedSettings) -> SavedSettings {
+    /// `IsFanRequired`：有的机型写功耗之前必须先写曲线；`power` 为要不要写功耗。
+    fn complete(&self, wanted: SavedSettings, power: bool) -> SavedSettings {
         let mut complete = wanted;
-        if wanted.power_limit.is_some() && self.model.needs_fans_for_power() {
+        if power && self.model.needs_fans_for_power() {
             complete.curves = wanted.curves.or(self.settings().fans).or_else(|| {
                 let base = self.base();
                 Some([default_curve(base, false), default_curve(base, true)])
             });
             complete.mid_curve = wanted.mid_curve.or(self.settings().mid_fan);
         }
-        if wanted.curves.is_some()
-            && !self.settings().apply_power
-            && (self.model.needs_power_for_fans() || self.xgm_fan_active())
-            && self.firmware().is_some_and(|found| found.apu_power)
-        {
-            complete.power_limit = Some(POWER_FIX);
-        }
         complete
+    }
+
+    /// `PowerLimit Fix`：有的机型写了曲线、但没有套用功耗时，要隔一秒补写功耗。
+    fn needs_power_fix(&self, wanted: &SavedSettings, settings: &ModeSettings) -> bool {
+        wanted.curves.is_some()
+            && !settings.apply_power
+            && (self.model.needs_power_for_fans() || self.xgm_fan_active())
+    }
+
+    fn write_power_fix(&self) -> Result<(), String> {
+        Self::coordinator(self.accepted_authority()?)?
+            .write_power_fix()
+            .map_err(|error| self.write_error(&error))
     }
 
     /// `AutoBattery`：一次充满期间保持 100%，否则写用户的上限。
@@ -288,7 +322,7 @@ impl Control {
     }
 
     /// 等待期间有新的写入就返回 false。
-    fn wait(&self, ticket: u64, time: Duration) -> bool {
+    pub(crate) fn wait(&self, ticket: u64, time: Duration) -> bool {
         let end = Instant::now() + time;
         while Instant::now() < end {
             if self.superseded(ticket) {
@@ -312,7 +346,7 @@ impl Control {
             return Ok(false);
         }
         self.gate()?;
-        let (base, settings) = (self.base(), self.settings());
+        let (mode, base, settings) = (self.mode(), self.base(), self.settings());
         let mut wanted = self.firmware_settings(&settings);
         let bare = SavedSettings {
             curves: None,
@@ -336,12 +370,18 @@ impl Control {
                 return Ok(false);
             }
         }
+        if self.is("status_mode") {
+            log(
+                "status mode",
+                checked(open()?.write_status_mode(base == SILENT)),
+            );
+        }
         checked(open()?.write_mode(&bare))?;
         {
             let mut known = self.known();
             (known.written_mode, known.custom_power) = (Some(base), false);
         }
-        apply_windows(base, &settings);
+        self.apply_windows(base, &settings);
         if settings.clocks.is_some() || settings.clock_limit.is_some() {
             log("GPU clocks", self.write_clocks(&settings));
         }
@@ -351,6 +391,7 @@ impl Control {
         // 与源码一样，曲线被拒绝后仍然接着写功耗。
         let mut refused = None;
         log("XG Mobile fan", self.write_xgm_fan());
+        let power_fix = self.needs_power_fix(&wanted, &settings);
         if wanted.curves.is_some() {
             let curves = SavedSettings {
                 power_limit: None,
@@ -374,8 +415,12 @@ impl Control {
         if !self.wait(ticket, BEFORE_POWER) {
             return Ok(false);
         }
-        let complete = self.complete(wanted);
-        if complete.power_limit.is_some() {
+        if power_fix {
+            log("power limit fix", self.write_power_fix());
+        }
+        let smu_power = self.has_smu_limits(&settings);
+        let complete = self.complete(wanted, wanted.power_limit.is_some() || smu_power);
+        if complete.power_limit.is_some() || smu_power {
             if complete.curves.is_some() && wanted.curves.is_none() {
                 checked(open()?.write_custom(&SavedSettings {
                     power_limit: None,
@@ -385,9 +430,17 @@ impl Control {
                     return Ok(false);
                 }
             }
+            match self.write_smu_power(&settings) {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => refused = refused.or(Some(error)),
+                // 没有驱动或不是管理员：源码也不提示，只有用户自己改数值时才说明。
+                Err(error) => log("CPU power limit", Err(error)),
+            }
+        }
+        if complete.power_limit.is_some() {
             // 功耗上限被拒绝时会退回模式默认值，所以曲线要一起重写。
             checked(open()?.write_custom(&complete))?;
-            self.known().custom_power = wanted.power_limit.is_some();
+            self.known().custom_power = self.reports_custom_power();
         }
         if !self.wait(ticket, BEFORE_TUNING) {
             return Ok(false);
@@ -397,6 +450,12 @@ impl Control {
             log("cross power", self.write_extras(&Extra::CROSS));
         }
         log("CPU tuning", self.auto_tuning());
+        if let Some(command) = self.text(&format!("mode_command_{mode}")) {
+            journal::write(&format!("mode command: {command}"));
+            if !services::run_in_shell(&command, self.administrator) {
+                journal::write("mode command: could not be started");
+            }
+        }
         if settings.apply_tuning && settings.temperature_limit.is_some() {
             if !self.wait(ticket, TUNING_CHECK) {
                 return Ok(false);
@@ -409,12 +468,85 @@ impl Control {
     /// `AutoFans`：只写曲线，不重写模式。
     pub fn write_fans(&self) -> Result<(), String> {
         log("XG Mobile fan", self.write_xgm_fan());
-        self.write_custom(|wanted| wanted.power_limit = None)
+        self.gate()?;
+        let settings = self.settings();
+        let curves = SavedSettings {
+            power_limit: None,
+            ..self.firmware_settings(&settings)
+        };
+        if curves.curves.is_none() {
+            return Ok(());
+        }
+        self.write_custom(&curves)?;
+        if self.needs_power_fix(&curves, &settings) {
+            std::thread::sleep(BEFORE_POWER);
+            log("power limit fix", self.write_power_fix());
+        }
+        Ok(())
     }
 
     /// `SetPower`：只写功耗上限。
     pub fn write_power(&self) -> Result<(), String> {
-        self.write_custom(|wanted| wanted.curves = None)
+        self.gate()?;
+        let settings = self.settings();
+        let wanted = SavedSettings {
+            curves: None,
+            ..self.firmware_settings(&settings)
+        };
+        if wanted.power_limit.is_none() && !self.has_smu_limits(&settings) {
+            return Ok(());
+        }
+        let complete = self.complete(wanted, true);
+        if complete.curves.is_some() {
+            self.write_custom(&SavedSettings {
+                power_limit: None,
+                ..complete
+            })?;
+            std::thread::sleep(AFTER_FANS);
+        }
+        let smu = self.write_smu_power(&settings).and_then(|written| written);
+        if wanted.power_limit.is_some() {
+            self.write_custom(&complete)?;
+            self.known().custom_power = self.reports_custom_power();
+        }
+        smu
+    }
+
+    fn write_custom(&self, settings: &SavedSettings) -> Result<(), String> {
+        Self::coordinator(self.accepted_authority()?)?
+            .write_custom(settings)
+            .map_err(|error| self.write_error(&error))
+    }
+
+    /// `customPower`：只有 A0 和 B0 算，经 SMU 写的不算。
+    fn reports_custom_power(&self) -> bool {
+        self.firmware().is_some_and(|found| found.has_power())
+    }
+
+    /// 标题上的瓦数（`SetModeLabel`）；没有写过时为 0。
+    pub fn custom_watts(&self, settings: &ModeSettings) -> i32 {
+        let firmware = self.firmware().unwrap_or_default();
+        match settings.power.filter(|_| settings.apply_power) {
+            Some((_, cpu)) if firmware.cpu_power => cpu,
+            Some((total, _)) if firmware.apu_power => total,
+            _ => 0,
+        }
+    }
+
+    /// `ShutdownReset`、`SleepReset`：有的机型关机或睡眠前要写回模式。
+    pub fn reset_mode(&self, sleep: bool) -> Result<(), String> {
+        let key = if sleep {
+            "sleep_reset"
+        } else {
+            "shutdown_reset"
+        };
+        if reset_request(&self.model, sleep, self.is(key), self.base()).is_none() {
+            return Ok(());
+        }
+        self.gate()?;
+        Self::coordinator(self.accepted_authority()?)?
+            .write_mode_reset(if sleep { self.base() } else { 0 })
+            .map_err(|error| self.write_error(&error))
     }
 
     /// `SetGPUPower` 和 `SetCrossPower`：没有设过的不写。
@@ -440,38 +572,6 @@ impl Control {
             .map_err(|error| self.write_error(&error))
     }
 
-    fn write_custom(&self, keep: impl FnOnce(&mut SavedSettings)) -> Result<(), String> {
-        self.gate()?;
-        let mut wanted = self.firmware_settings(&self.settings());
-        keep(&mut wanted);
-        if wanted.curves.is_none() && wanted.power_limit.is_none() {
-            return Ok(());
-        }
-        let complete = self.complete(wanted);
-        let write = |settings: &SavedSettings| {
-            Self::coordinator(self.accepted_authority()?)?
-                .write_custom(settings)
-                .map_err(|error| self.write_error(&error))
-        };
-        if complete != wanted {
-            // 机型特例：先写曲线，隔一会儿再写功耗。
-            write(&SavedSettings {
-                power_limit: None,
-                ..complete
-            })?;
-            std::thread::sleep(if wanted.power_limit.is_some() {
-                AFTER_FANS
-            } else {
-                BEFORE_POWER
-            });
-        }
-        write(&complete)?;
-        if wanted.power_limit.is_some() {
-            self.known().custom_power = true;
-        }
-        Ok(())
-    }
-
     /// `SetGPUClocks`：节能模式下没有独显，跳过。
     pub fn write_clocks(&self, settings: &ModeSettings) -> Result<(), String> {
         if self.read_scalar(gpu_eco_device(self.model.is_vivo_zen_pro())) == Some(1) {
@@ -484,98 +584,6 @@ impl Control {
         }
         if let Some(limit) = settings.clock_limit {
             clocks.set_limit(limit)?;
-        }
-        Ok(())
-    }
-
-    /// `AutoRyzen`：打开了自动套用就写入，否则把改过的恢复默认。
-    pub fn auto_tuning(&self) -> Result<(), String> {
-        if !self.cpu.amd {
-            return Ok(());
-        }
-        if !self.settings().apply_tuning {
-            return self.reset_tuning();
-        }
-        if self.undervolt_past() == Some(Past::Stopped) && self.settings().undervolt != 0 {
-            self.edit_mode(|settings| settings.undervolt = 0);
-            return Err(crate::t!(
-                "The CPU undervolt was skipped, because the laptop stopped unexpectedly after it was last applied. Set it again to use it.",
-                "已略過 CPU 降壓，因為上次套用後筆電曾意外停止。要使用請重新設定。",
-                "已跳过 CPU 降压，因为上次套用后笔记本曾意外停止。要使用请重新设置。"
-            ));
-        }
-        self.write_tuning()
-    }
-
-    /// `SetRyzen`：先降压，再温度上限。
-    pub fn write_tuning(&self) -> Result<(), String> {
-        let settings = self.settings();
-        let smu = Smu::open()?;
-        if self.cpu.undervolts() {
-            self.write_undervolt(&smu, settings.undervolt.clamp(UNDERVOLT_MIN, 0))?;
-        }
-        self.write_temperature(&smu, settings.temperature_limit)
-    }
-
-    /// `ResetRyzen`：只恢复本程序改过的。
-    pub fn reset_tuning(&self) -> Result<(), String> {
-        let known = *self.known();
-        if known.undervolt == 0 && known.temperature_limit == self.cpu.default_temperature() {
-            return Ok(());
-        }
-        let smu = Smu::open()?;
-        if known.undervolt != 0 {
-            self.write_undervolt(&smu, 0)?;
-        }
-        self.write_temperature(&smu, None)
-    }
-
-    fn write_undervolt(&self, smu: &Smu, steps: i32) -> Result<(), String> {
-        let failed = |error: std::io::Error| error.to_string();
-        if steps != 0 {
-            journal::set_undervolt_record(steps).map_err(failed)?;
-        }
-        smu.set_undervolt(steps)?;
-        if steps == 0 {
-            journal::set_undervolt_record(0).map_err(failed)?;
-        }
-        self.known().undervolt = steps;
-        Ok(())
-    }
-
-    /// `SetCPUTemp`：默认值只在改过之后才需要写。
-    fn write_temperature(&self, smu: &Smu, limit: Option<i32>) -> Result<(), String> {
-        let default = self.cpu.default_temperature();
-        let limit = limit
-            .filter(|limit| (TEMPERATURE_MIN..=default).contains(limit))
-            .unwrap_or(default);
-        if limit == default && self.known().temperature_limit == default {
-            return Ok(());
-        }
-        smu.set_temperature_limit(limit)?;
-        // 只有实测过的功耗表才拿来核对；其他 CPU 同源码一样看 SMU 是否接受。
-        let found = smu.temperature_limit()?.unwrap_or(limit);
-        if found != limit {
-            return Err(crate::t!(
-                "The CPU reports {found} °C instead of {limit} °C.",
-                "CPU 回報的是 {found} °C，不是 {limit} °C。",
-                "CPU 报告的是 {found} °C，不是 {limit} °C。"
-            ));
-        }
-        self.known().temperature_limit = limit;
-        Ok(())
-    }
-
-    /// `reapplyTimer`、`AutoCPUTemp`：Cezanne 固件在负载下会重设温度上限。
-    pub fn repeat_temperature_limit(&self) -> Result<(), String> {
-        let settings = self.settings();
-        let Some(limit) = settings.temperature_limit.filter(|_| settings.apply_tuning) else {
-            return Ok(());
-        };
-        self.gate()?;
-        let smu = Smu::open()?;
-        if smu.temperature_limit()? != Some(limit) {
-            self.write_temperature(&smu, Some(limit))?;
         }
         Ok(())
     }
@@ -596,6 +604,9 @@ impl Control {
                 xgm_fan: settings.xgm_fan.and(firmware.map(|curves| curves.main[0])),
                 boost: settings.boost,
                 power: settings.power,
+                extras: Extra::ALL.map(|extra| {
+                    settings.extras[extra as usize].filter(|_| extra == Extra::FastPower)
+                }),
                 ..ModeSettings::default()
             };
         });
@@ -608,7 +619,7 @@ impl Control {
         self.known().mode = true;
         log(
             "power mode",
-            switch_power_mode(PowerMode::default_for(self.base())),
+            switch_power_mode(PowerMode::default_for(self.base()), self.power_plan()),
         );
         if clocks {
             let reset = ModeSettings {
@@ -620,6 +631,46 @@ impl Control {
         }
         Ok(())
     }
+
+    /// `scheme_N`、`scheme_usbc_N`：这个模式用的电源计划。没有界面，只能写在配置里。
+    pub(crate) fn power_plan(&self) -> Option<u128> {
+        let mode = self.mode();
+        let plan = |key| plan_id(&self.text(&format!("{key}_{mode}"))?);
+        let usbc =
+            plan("scheme_usbc").filter(|_| on_ac_power() == Some(true) && self.on_usbc_charger());
+        usbc.or_else(|| plan("scheme"))
+    }
+
+    /// 模式带来的 Windows 设置：电源模式、PCIe 省电、待机联网和睿频。
+    /// `skip_powermode` 只保留睿频。
+    fn apply_windows(&self, base: i32, settings: &ModeSettings) {
+        let managed = !self.is("skip_powermode");
+        if managed {
+            let power = settings
+                .power_mode
+                .map_or(PowerMode::default_for(base), PowerMode::from_index);
+            log("power mode", switch_power_mode(power, self.power_plan()));
+        }
+        let wanted = |key| (managed && self.option(key) != Some(0)).then_some(0);
+        let plans = [
+            (PlanSetting::PcieLinkState, wanted("aspm")),
+            (PlanSetting::StandbyNetwork, wanted("standby_networking")),
+            (PlanSetting::Boost, settings.boost),
+        ];
+        for (plan, value) in plans {
+            let Some(value) = value else { continue };
+            let result = read_plan_setting(plan).and_then(|now| {
+                let target = plan.target(value, now);
+                if now == target {
+                    return Ok(());
+                }
+                set_plan_setting(plan, target)
+                    .map(drop)
+                    .map_err(|error| format!("{error:?}"))
+            });
+            log(&format!("{plan:?}"), result);
+        }
+    }
 }
 
 fn log(what: &str, result: Result<(), String>) {
@@ -628,40 +679,15 @@ fn log(what: &str, result: Result<(), String>) {
     }
 }
 
-/// 模式带来的 Windows 设置：电源模式、PCIe 省电、待机联网和睿频。
-fn apply_windows(base: i32, settings: &ModeSettings) {
-    let power = settings
-        .power_mode
-        .map_or(PowerMode::default_for(base), PowerMode::from_index);
-    log("power mode", switch_power_mode(power));
-    let not_false = |key| ghelper_int(key) != Some(0);
-    let plans = [
-        (PlanSetting::PcieLinkState, not_false("aspm").then_some(0)),
-        (
-            PlanSetting::StandbyNetwork,
-            not_false("standby_networking").then_some(0),
-        ),
-        (PlanSetting::Boost, settings.boost),
-    ];
-    for (plan, value) in plans {
-        let Some(value) = value else { continue };
-        let result = read_plan_setting(plan).and_then(|now| {
-            let target = plan.target(value, now);
-            if now == target {
-                return Ok(());
-            }
-            set_plan_setting(plan, target)
-                .map(drop)
-                .map_err(|error| format!("{error:?}"))
-        });
-        log(&format!("{plan:?}"), result);
-    }
+/// `performance_N`；0 和 1 另有字段，只有 2 存在其余设置里。
+fn source_key(source: usize) -> String {
+    format!("performance_{source}")
 }
 
-/// 两个值都在机型范围内，而且固件有功耗端点。
-fn accepts(firmware: &Firmware, (total, second): (i32, i32)) -> bool {
+/// 两个值都在机型范围内，而且固件有功耗端点，或者能经 SMU 写。
+fn accepts(firmware: &Firmware, amd: bool, (total, second): (i32, i32)) -> bool {
     let within = |(low, high): (i32, i32), watts| (low..=high).contains(&watts);
-    firmware.has_power()
+    (firmware.has_power() || amd)
         && within(firmware.total_range, total)
         && within(firmware.second_range(), second)
 }
@@ -698,7 +724,7 @@ fn imported_customs() -> BTreeMap<i32, CustomMode> {
 }
 
 /// G-Helper 配置中该模式的设置，用作第一次运行时的初值。
-fn imported(mode: i32, firmware: &Firmware, default_temperature: i32) -> ModeSettings {
+fn imported(mode: i32, firmware: &Firmware, amd: bool, limits: CpuTuningLimits) -> ModeSettings {
     let int = |key: &str| ghelper_int(&format!("{key}_{mode}"));
     let on = |key| int(key) == Some(1);
     let curves = ghelper_fan_curves(mode).filter(|curves| {
@@ -715,7 +741,8 @@ fn imported(mode: i32, firmware: &Firmware, default_temperature: i32) -> ModeSet
     };
     let power = int("limit_total")
         .map(|total| (total, int(second).unwrap_or(total)))
-        .filter(|power| accepts(firmware, *power));
+        .filter(|power| accepts(firmware, amd, *power));
+    let step = |key, low: i32, high| int(key).unwrap_or(0).min(high).max(low);
     ModeSettings {
         fans,
         mid_fan: curves
@@ -731,9 +758,10 @@ fn imported(mode: i32, firmware: &Firmware, default_temperature: i32) -> ModeSet
         power_mode: ghelper_text(&format!("powermode_{mode}"))
             .and_then(|guid| PowerMode::parse(&guid))
             .map(PowerMode::index),
-        undervolt: int("cpu_uv").unwrap_or(0).clamp(UNDERVOLT_MIN, 0),
+        undervolt: step("cpu_uv", limits.min_cpu_uv, limits.max_cpu_uv),
+        igpu_undervolt: step("igpu_uv", limits.min_igpu_uv, limits.max_igpu_uv),
         temperature_limit: int("cpu_temp")
-            .filter(|limit| (TEMPERATURE_MIN..default_temperature).contains(limit)),
+            .filter(|limit| (limits.min_temp..limits.default_temp).contains(limit)),
         apply_tuning: on("auto_uv"),
         clocks: int("gpu_core").zip(int("gpu_memory")),
         clock_limit: int("gpu_clock_limit").map(|limit| {
@@ -744,7 +772,11 @@ fn imported(mode: i32, firmware: &Firmware, default_temperature: i32) -> ModeSet
             }
         }),
         extras: Extra::ALL.map(|extra| {
-            let (low, high) = firmware.extra(extra)?;
+            // 没有 C1 时 fPPT 仍经 SMU 写。
+            let hidden = extra == Extra::FastPower && amd && !firmware.apu_power;
+            let (low, high) = firmware
+                .extra(extra)
+                .or(hidden.then_some(firmware.total_range))?;
             int(extra_key(extra)).filter(|value| (low..=high).contains(value))
         }),
     }

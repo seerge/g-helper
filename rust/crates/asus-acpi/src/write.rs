@@ -718,6 +718,29 @@ pub enum Button {
     Camera(i32),
     /// XG Mobile：0 断开，1 或 0x101（`xgm_special`）接通。
     XgMobile(i32),
+    /// 屏幕、第二屏、指示灯、核心数和显存这类单一数值的设置；
+    /// 能写哪些端点、哪些值见 `setting_allowed`。
+    Setting(DeviceId, i32),
+}
+
+/// `DeviceSet` 里没有其他检查的单值设置：只放行源码会写的端点和值。
+const fn setting_allowed(device: DeviceId, value: i32) -> bool {
+    match device {
+        DeviceId::SCREENPAD_TOGGLE
+        | DeviceId::SCREEN_OVERDRIVE
+        | DeviceId::SCREEN_MINILED_1
+        | DeviceId::SCREEN_HDR_CONTROL
+        | DeviceId::SCREEN_OPTIMAL_BRIGHTNESS
+        | DeviceId::SCREEN_FHD => matches!(value, 0 | 1),
+        DeviceId::SCREENPAD_BRIGHTNESS => matches!(value, 0..=255),
+        DeviceId::SCREEN_MINILED_2 => matches!(value, 0..=2),
+        DeviceId::STATUS_LED => matches!(value, 0 | 7),
+        // 高字节是能效核，低字节是性能核；至少留一个性能核。
+        DeviceId::CORES_CPU => value >= 0 && value >> 8 <= 16 && matches!(value & 0xff, 1..=16),
+        DeviceId::APU_MEM => value == 0 || matches!(value, 0x102..=0x109),
+        DeviceId::VRAM_MEM => matches!(value, 0..=0xffff),
+        _ => false,
+    }
 }
 
 /// `PerformanceFullSpeed`：部分 Vivobook 才有。
@@ -1619,6 +1642,33 @@ where
         })
     }
 
+    /// `PowerLimit Fix`：写过曲线而没有套用功耗时，把 A0 和 A3 定为 80 W。
+    pub fn write_power_fix(&self) -> Result<(), WriteError> {
+        const WATTS: i32 = 80;
+        if !self.authority.firmware.apu_power {
+            return Ok(());
+        }
+        let requests = [DeviceId::PPT_APU_SLOW, DeviceId::PPT_APU_SUSTAINED]
+            .map(|device| devs_scalar_request(device, WATTS));
+        self.accepted(|_, io| execute_each(io, &requests))
+    }
+
+    /// `ShutdownReset`、`SleepReset`：关机和睡眠前只写性能模式这一个端点。
+    pub fn write_mode_reset(&self, mode: i32) -> Result<(), WriteError> {
+        if !(0..=MODE_FULL_SPEED).contains(&mode) {
+            return Err(WriteError::UnsupportedRequestedValue(mode));
+        }
+        let request = devs_scalar_request(DeviceId::PERFORMANCE_MODE, mode);
+        self.accepted(|_, io| execute_all(io, &[request]))
+    }
+
+    /// `StatusMode`：写性能模式之前告诉固件是不是静音。
+    pub fn write_status_mode(&self, silent: bool) -> Result<(), WriteError> {
+        let value = [0, if silent { 2 } else { 3 }];
+        let request = crate::devs_buffer_request(DeviceId::STATUS_MODE, &value);
+        self.accepted(|_, io| execute_all(io, &[request]))
+    }
+
     /// `TrackHysteresis_MouseUp`：松开滑杆就写。
     pub fn write_hysteresis(&self, extras: &Extras) -> Result<(), WriteError> {
         let request = hysteresis_request(extras, &self.authority.firmware)
@@ -1666,6 +1716,22 @@ where
         Ok(response)
     }
 
+    /// 半开半关时把固件已经报告的值再写一次；与现在的读数不同就不写，
+    /// 所以不能用来切换显卡。
+    pub fn repeat_gpu_eco(&self, vivo: bool, value: i32) -> Result<(), WriteError> {
+        let device = crate::gpu_eco_device(vivo);
+        self.accepted(|_, io| {
+            let observed = read_value(io, device)?;
+            if !matches!(value, 0 | 1) || observed != value {
+                return Err(WriteError::ReadEvidenceChanged {
+                    expected: value,
+                    observed,
+                });
+            }
+            execute_any(io, &[devs_scalar_request(device, value)])
+        })
+    }
+
     /// 按下功能键后的一次写入。
     pub fn press_button(&self, button: Button) -> Result<(), WriteError> {
         const AIRPLANE: i32 = 0x88;
@@ -1679,6 +1745,12 @@ where
                 devs_scalar_request(DeviceId::GPU_XG, value)
             }
             Button::FnLock(value) | Button::Camera(value) | Button::XgMobile(value) => {
+                return Err(WriteError::UnsupportedRequestedValue(value));
+            }
+            Button::Setting(device, value) if setting_allowed(device, value) => {
+                devs_scalar_request(device, value)
+            }
+            Button::Setting(_, value) => {
                 return Err(WriteError::UnsupportedRequestedValue(value));
             }
             Button::MicMuteLed(muted) => crate::mic_mute_led_request(muted),
@@ -2410,6 +2482,15 @@ mod performance_mode_indirect_tests {
             (Button::Camera(5), (Id::CAMERA_SHUTTER, 5)),
             (Button::MicMuteLed(true), (Id::MIC_MUTE_LED, 1)),
             (Button::SoundMuteLed(false), (Id::SOUND_MUTE_LED, 0)),
+            (
+                Button::Setting(Id::SCREEN_OVERDRIVE, 1),
+                (Id::SCREEN_OVERDRIVE, 1),
+            ),
+            (
+                Button::Setting(Id::CORES_CPU, 0x806),
+                (Id::CORES_CPU, 0x806),
+            ),
+            (Button::Setting(Id::APU_MEM, 0), (Id::APU_MEM, 0)),
         ] {
             assert_eq!(press(button, vec![]), (Ok(()), vec![request]));
         }
@@ -2417,8 +2498,61 @@ mod performance_mode_indirect_tests {
             let refused = Err(WriteError::UnsupportedRequestedValue(value));
             assert_eq!(press(Button::Camera(value), vec![]), (refused, vec![]));
         }
+        // 没有性能核、不认识的指示灯值，以及不属于这一类的端点。
+        for (device, value) in [
+            (Id::CORES_CPU, 0x800),
+            (Id::CORES_CPU, -1),
+            (Id::STATUS_LED, 1),
+            (Id::SCREEN_MINILED_2, 3),
+            (Id::APU_MEM, 0x101),
+            (Id::PPT_TOTAL, 50),
+            (Id::PERFORMANCE_MODE, 0),
+        ] {
+            let refused = Err(WriteError::UnsupportedRequestedValue(value));
+            assert_eq!(
+                press(Button::Setting(device, value), vec![]),
+                (refused, vec![])
+            );
+        }
         let (result, writes) = press(Button::FnLock(0), vec![0]);
         assert!(result.is_err() && writes == [(Id::FN_LOCK, 0)]);
+    }
+
+    #[test]
+    fn mode_details_write_only_their_own_endpoints() {
+        use DeviceId as Id;
+        let coordinator = |firmware| {
+            WriteCoordinator::new(
+                WriteAuthority::authorize_saved_settings("GU605MV", "GU605MV.300", firmware, true)
+                    .unwrap(),
+                RecordIo {
+                    statuses: vec![],
+                    writes: vec![],
+                },
+            )
+        };
+        let c = coordinator(GA401QM);
+        c.write_power_fix().unwrap();
+        c.write_mode_reset(2).unwrap();
+        c.write_status_mode(true).unwrap();
+        let refused = Err(WriteError::UnsupportedRequestedValue(4));
+        assert_eq!(c.write_mode_reset(MODE_MANUAL), refused);
+        let writes = c.io.lock().unwrap().writes.clone();
+        assert_eq!(
+            writes[..3],
+            [
+                (Id::PPT_APU_SLOW, 80),
+                (Id::PPT_APU_SUSTAINED, 80),
+                (Id::PERFORMANCE_MODE, 2)
+            ]
+        );
+        assert_eq!(writes[3..], [(Id::STATUS_MODE, 0x200)]);
+        let c = coordinator(Firmware {
+            apu_power: false,
+            ..GA401QM
+        });
+        c.write_power_fix().unwrap();
+        assert!(c.io.lock().unwrap().writes.is_empty());
     }
 
     #[test]
@@ -2523,7 +2657,10 @@ mod performance_mode_indirect_tests {
         }
 
         fn execute(&mut self, request: &AcpiWriteRequest) -> Result<Vec<u8>, AcpiError> {
-            let word = |at: usize| request.args[at..at + 4].try_into().unwrap();
+            // 状态模式只有两个字节的数据。
+            let mut args = request.args.clone();
+            args.resize(args.len().max(8), 0);
+            let word = |at: usize| args[at..at + 4].try_into().unwrap();
             self.writes.push((
                 DeviceId::new(u32::from_le_bytes(word(0))),
                 i32::from_le_bytes(word(4)),

@@ -13,6 +13,15 @@ use std::time::Duration;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+/// 显示的版本号，与移植的 G-Helper 版本相同（0.295）；只改 Rust 版时才有第三位。
+pub const VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
+    b"0" => concat!(
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        ".",
+        env!("CARGO_PKG_VERSION_MINOR")
+    ),
+    _ => env!("CARGO_PKG_VERSION"),
+};
 pub const RELEASES: &str = "https://github.com/medking82/g-helper/releases";
 pub const INTERVAL: Duration = Duration::from_secs(12 * 60 * 60);
 /// 以管理员身份重新启动后直接更新，不再询问。与源码的参数相同。

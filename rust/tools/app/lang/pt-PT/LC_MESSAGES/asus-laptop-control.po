@@ -22,6 +22,12 @@ msgstr "Sempre"
 msgid "Ambient"
 msgstr "Ambiente"
 
+msgid "Ambient light sensor"
+msgstr "Sensor de luz ambiente"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "O modo ambiente pode aumentar o uso de recursos"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Alinhamento de ângulo / Ajuste"
 
@@ -106,6 +112,9 @@ msgstr "Vinculação"
 msgid "Bit Stream"
 msgstr "Fluxo de Bits"
 
+msgid "Black and white tray icon"
+msgstr "Ícone da bandeja a preto e branco"
+
 msgid "Boom"
 msgstr "Haste"
 
@@ -141,6 +150,9 @@ msgstr "Campainha"
 
 msgid "CPU Boost"
 msgstr "Turbo do CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Configuração de núcleos do CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Perfil da Ventoinha do CPU"
@@ -214,11 +226,17 @@ msgstr "Desligar em bateria"
 msgid "Disable on lid close"
 msgstr "Desativar ao fechar a tampa"
 
+msgid "Disable screen overdrive"
+msgstr "Desativar o overdrive do ecrã"
+
 msgid "Donate"
 msgstr "Doar"
 
 msgid "Download"
 msgstr "Transferir"
+
+msgid "Download Color Profiles"
+msgstr "Descarregar Perfis de Cor"
 
 msgid "Drivers and Software"
 msgstr "Drivers e Software"
@@ -261,6 +279,9 @@ msgstr "Rápido"
 
 msgid "Fill All"
 msgstr "Preencher tudo"
+
+msgid "Flicker-free Dimming"
+msgstr "Atenuação sem cintilação"
 
 msgid "Flow"
 msgstr "Fluxo"
@@ -325,6 +346,12 @@ msgstr "Teclado"
 msgid "Keys"
 msgstr "Teclas"
 
+msgid "Keystone Sound"
+msgstr "Som do Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicadores de Estado LED"
+
 msgid "Laptop Backlight"
 msgstr "Configurações de iluminação"
 
@@ -376,6 +403,9 @@ msgstr "Médio"
 msgid "Memory Clock Offset"
 msgstr "Frequência da Memória"
 
+msgid "Memory assigned to iGPU"
+msgstr "Memória Alocada à iGPU"
+
 msgid "Microphone"
 msgstr "Microfone"
 
@@ -390,6 +420,12 @@ msgstr "Minutos"
 
 msgid "Mode"
 msgstr "Modo"
+
+msgid "Multi Zone"
+msgstr "Múltipla Zona"
+
+msgid "Multi Zone Strong"
+msgstr "Múltipla Zona Forte"
 
 msgid "Mute Mic"
 msgstr "Desligar microfone"
@@ -412,6 +448,18 @@ msgstr "Desligado"
 msgid "On"
 msgstr "Ligado"
 
+msgid "On Always"
+msgstr "Sempre ativado"
+
+msgid "On Battery"
+msgstr "Em bateria"
+
+msgid "One Zone"
+msgstr "Uma Zona"
+
+msgid "Optimal Display Brightness"
+msgstr "Brilho ideal do ecrã"
+
 msgid "Optimized"
 msgstr "Otimizado"
 
@@ -432,6 +480,9 @@ msgstr "Imagem / Gif"
 
 msgid "Play / Pause"
 msgstr "Reproduzir / Pausar"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Por favor, desative o Windows > Iluminação Dinâmica"
 
 msgid "Polling Rate"
 msgstr "Taxa de Amostragem"
@@ -469,6 +520,9 @@ msgstr "Aleatório"
 msgid "React"
 msgstr "Reagir"
 
+msgid "Read Limits"
+msgstr "Ler limites"
+
 msgid "Reset"
 msgstr "Redefinir"
 
@@ -492,6 +546,12 @@ msgstr "Qualidade de Escala"
 
 msgid "Screen"
 msgstr "Ecrã"
+
+msgid "Screenpad Brightness Down"
+msgstr "Diminuir o brilho do ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Aumentar o brilho do ScreenPad"
 
 msgid "Scrollwheel"
 msgstr "Roda de Deslocamento"
@@ -568,11 +628,20 @@ msgstr "Alternar Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Alternar Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Alternar MiniLED (se suportado)"
+
 msgid "Toggle Screen"
 msgstr "Alternar Ecrã"
 
+msgid "Toggle Touchscreen"
+msgstr "Alternar Ecrã Tátil"
+
 msgid "Transmission"
 msgstr "Transmissão"
+
+msgid "Turned off"
+msgstr "Desligado"
 
 msgid "Update Available"
 msgstr "Atualização disponível"
@@ -597,6 +666,12 @@ msgstr "Intensidade da Vibração"
 
 msgid "Visual Mode"
 msgstr "Modo Visual"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Os Modos Visuais não estão disponíveis quando o HDR está ativo"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Os Modos Visuais não estão disponíveis quando o ecrã do portátil está desligado"
 
 msgid "Voice Prompt Language"
 msgstr "Idioma dos avisos de voz"
@@ -630,6 +705,10 @@ msgstr "Modo"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambiente"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personalizado"
 
 msgctxt "power mode"
 msgid "Balanced"

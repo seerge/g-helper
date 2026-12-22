@@ -43,6 +43,12 @@ msgstr "始终"
 msgid "Ambient"
 msgstr "环境音"
 
+msgid "Ambient light sensor"
+msgstr "环境光传感器"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "环境模式可能会增加资源使用"
+
 msgid "Angle Snapping / Tuning"
 msgstr "直线修正 / 微调"
 
@@ -166,6 +172,9 @@ msgstr "绑定"
 msgid "Bit Stream"
 msgstr "数据流"
 
+msgid "Black and white tray icon"
+msgstr "黑白托盘图标"
+
 msgid "Boom"
 msgstr "悬臂"
 
@@ -208,6 +217,9 @@ msgstr "蜂鸣器"
 msgid "CPU Boost"
 msgstr "CPU 睿频"
 
+msgid "CPU Cores Configuration"
+msgstr "CPU 核心配置"
+
 msgid "CPU Fan Profile"
 msgstr "CPU 风扇配置文件"
 
@@ -234,6 +246,9 @@ msgstr "CPU 降压和温度上限需要 PawnIO 内核驱动。"
 
 msgid "CPU: {0}  Fan: {1}"
 msgstr "CPU：{0}  风扇：{1}"
+
+msgid "Calculator"
+msgstr "计算器"
 
 msgid "Calibrate"
 msgstr "校准"
@@ -367,6 +382,9 @@ msgstr "使用电池时关闭"
 msgid "Disable on lid close"
 msgstr "合盖时禁用"
 
+msgid "Disable screen overdrive"
+msgstr "禁用屏幕快速显示(OD)"
+
 msgid "Disabled"
 msgstr "停用"
 
@@ -381,6 +399,9 @@ msgstr "完成"
 
 msgid "Download"
 msgstr "下载"
+
+msgid "Download Color Profiles"
+msgstr "下载颜色配置文件"
 
 msgid "Download: {0}"
 msgstr "可下载：{0}"
@@ -436,6 +457,9 @@ msgstr "更多"
 msgid "Extra Settings"
 msgstr "更多设置"
 
+msgid "Extreme Low Motion Blur"
+msgstr "极端低速运动模糊"
+
 msgid "Eyecare"
 msgstr "护眼"
 
@@ -471,6 +495,9 @@ msgstr "固件默认"
 
 msgid "Firmware minimum speed"
 msgstr "固件最低转速"
+
+msgid "Flicker-free Dimming"
+msgstr "低亮度防闪烁功能"
 
 msgid "Flow"
 msgstr "流动"
@@ -571,6 +598,12 @@ msgstr "键盘灯"
 msgid "Keys"
 msgstr "按键"
 
+msgid "Keystone Sound"
+msgstr "Keystone 声音"
+
+msgid "LED Status Indicators"
+msgstr "LED 状态指示器"
+
 msgid "Laptop Backlight"
 msgstr "背光"
 
@@ -628,6 +661,9 @@ msgstr "低于该电量时警告"
 msgid "Low battery alert"
 msgstr "低电量提醒"
 
+msgid "Manual"
+msgstr "手动"
+
 msgid "Maximum"
 msgstr "上限"
 
@@ -639,6 +675,9 @@ msgstr "中"
 
 msgid "Memory Clock Offset"
 msgstr "显存频率偏移量"
+
+msgid "Memory assigned to iGPU"
+msgstr "分配给 iGPU 的内存"
 
 msgid "Microphone"
 msgstr "麦克风"
@@ -667,6 +706,12 @@ msgstr "动态同步"
 msgid "Mouse"
 msgstr "鼠标"
 
+msgid "Multi Zone"
+msgstr "多区"
+
+msgid "Multi Zone Strong"
+msgstr "多区强化"
+
 msgid "Multimedia"
 msgstr "多媒体"
 
@@ -681,6 +726,9 @@ msgstr "名称"
 
 msgid "Needs administrator"
 msgstr "需要管理员"
+
+msgid "Needs the PawnIO driver"
+msgstr "需要 PawnIO 驱动"
 
 msgid "Neutral"
 msgstr "中性"
@@ -721,8 +769,17 @@ msgstr "背光关闭"
 msgid "On"
 msgstr "开"
 
+msgid "On Always"
+msgstr "始终开启"
+
+msgid "On Battery"
+msgstr "使用电池时"
+
 msgid "On only when plugged in"
 msgstr "接电源时才开启"
+
+msgid "One Zone"
+msgstr "单区"
 
 msgid "One line"
 msgstr "单行"
@@ -745,11 +802,17 @@ msgstr "打开程序窗口"
 msgid "Open log"
 msgstr "打开日志"
 
+msgid "Optimal Display Brightness"
+msgstr "最佳显示亮度"
+
 msgid "Optimized"
 msgstr "自动切换"
 
 msgid "Other"
 msgstr "其他"
+
+msgid "Overdrive"
+msgstr "超频"
 
 msgid "Overlay"
 msgstr "屏幕叠加"
@@ -774,6 +837,9 @@ msgstr "平台（CPU + GPU）"
 
 msgid "Play / Pause"
 msgstr "播放/暂停"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "请关闭个性化 > 动态光效"
 
 msgid "Polling Rate"
 msgstr "回报率"
@@ -823,6 +889,9 @@ msgstr "随机"
 msgid "React"
 msgstr "触发"
 
+msgid "Read Limits"
+msgstr "读取上限"
+
 msgid "Read from Windows"
 msgstr "由 Windows 读取"
 
@@ -852,6 +921,9 @@ msgstr "连发（毫秒）"
 
 msgid "Reset"
 msgstr "重置"
+
+msgid "Resolution"
+msgstr "分辨率"
 
 msgid "Restart"
 msgstr "重启"
@@ -891,6 +963,12 @@ msgstr "风景"
 
 msgid "Screen"
 msgstr "屏幕"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad亮度降低"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad亮度增加"
 
 msgid "Scrollwheel"
 msgstr "滚轮"
@@ -1018,17 +1096,26 @@ msgstr "切换 Aura 模式"
 msgid "Toggle Fn-Lock"
 msgstr "切换 Fn 锁定"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "切换 MiniLED (如果支持)"
+
 msgid "Toggle Screen"
 msgstr "关闭屏幕"
 
 msgid "Toggle Touchpad"
 msgstr "开关触摸板"
 
+msgid "Toggle Touchscreen"
+msgstr "切换触摸屏"
+
 msgid "Toggle overlay"
 msgstr "切换浮层"
 
 msgid "Transmission"
 msgstr "传动器"
+
+msgid "Tray icon by performance mode"
+msgstr "托盘图标随性能模式变色"
 
 msgid "Treat a USB-C charger as battery"
 msgstr "把 USB-C 充电器当作电池供电"
@@ -1041,6 +1128,9 @@ msgstr "闲置后关闭（使用电池）"
 
 msgid "Turn off when idle, plugged in"
 msgstr "闲置后关闭（接通电源）"
+
+msgid "Turned off"
+msgstr "已关闭"
 
 msgid "Ultimate"
 msgstr "独显直连"
@@ -1086,6 +1176,12 @@ msgstr "震动强度"
 
 msgid "Visual Mode"
 msgstr "色域模式"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR 开启时不支持色域模式"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "笔记本自带屏幕关闭时不支持色域模式"
 
 msgid "Visualizer Mode"
 msgstr "可视化模式"
@@ -1147,6 +1243,9 @@ msgstr "独显直连"
 msgid "iGPU + dGPU"
 msgstr "核显 + 独显"
 
+msgid "iGPU Undervolt"
+msgstr "核显降压"
+
 msgid "iGPU only"
 msgstr "仅限核显"
 
@@ -1202,6 +1301,10 @@ msgstr "音乐律动"
 msgctxt "light"
 msgid "Audio Spectrum"
 msgstr "音乐频谱"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "自定义"
 
 msgctxt "light"
 msgid "Flash"

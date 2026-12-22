@@ -22,6 +22,12 @@ msgstr "Toujours"
 msgid "Ambient"
 msgstr "Ambiant"
 
+msgid "Ambient light sensor"
+msgstr "Capteur de luminosité ambiante"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Le mode Ambiant peut augmenter l'utilisation des ressources"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Alignement angulaire / Ajustage"
 
@@ -97,6 +103,9 @@ msgstr "Liaison"
 msgid "Bit Stream"
 msgstr "Flux de bits"
 
+msgid "Black and white tray icon"
+msgstr "Icône de la zone de notification en noir et blanc"
+
 msgid "Boom"
 msgstr "Perche"
 
@@ -123,6 +132,9 @@ msgstr "Augmenter la luminosité"
 
 msgid "Button Response"
 msgstr "Réponse du bouton"
+
+msgid "CPU Cores Configuration"
+msgstr "Configuration des cœurs CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Profil du ventilateur CPU"
@@ -196,6 +208,9 @@ msgstr "Éteindre sur batterie"
 msgid "Disable on lid close"
 msgstr "Désactiver à la fermeture du capot"
 
+msgid "Disable screen overdrive"
+msgstr "Désactiver l'overdrive de l'écran"
+
 msgid "Dock"
 msgstr "Station d'accueil"
 
@@ -204,6 +219,9 @@ msgstr "Faire un don"
 
 msgid "Download"
 msgstr "Télécharger"
+
+msgid "Download Color Profiles"
+msgstr "Télécharger les profils de couleurs"
 
 msgid "Drivers and Software"
 msgstr "Pilotes et logiciels"
@@ -243,6 +261,9 @@ msgstr "Rapide"
 
 msgid "Fill All"
 msgstr "Tout remplir"
+
+msgid "Flicker-free Dimming"
+msgstr "Gradation OLED sans scintillement"
 
 msgid "GPU Fan Profile"
 msgstr "Profil du ventilateur GPU"
@@ -291,6 +312,12 @@ msgstr "Clavier"
 
 msgid "Keys"
 msgstr "Touches"
+
+msgid "Keystone Sound"
+msgstr "Son Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicateurs d'état LED"
 
 msgid "Laptop Backlight"
 msgstr "Rétroéclairage du clavier"
@@ -343,11 +370,20 @@ msgstr "Moyen"
 msgid "Memory Clock Offset"
 msgstr "Ajustement fréq. mémoire"
 
+msgid "Memory assigned to iGPU"
+msgstr "Mémoire attribuée à l'iGPU"
+
 msgid "Mid Fan Profile"
 msgstr "Profil du ventilateur central"
 
 msgid "Mode"
 msgstr "Mode "
+
+msgid "Multi Zone"
+msgstr "Multi-zones"
+
+msgid "Multi Zone Strong"
+msgstr "Forte zone multiple"
 
 msgid "Mute Mic"
 msgstr "Désactiver le micro"
@@ -370,6 +406,18 @@ msgstr "Désactivé"
 msgid "On"
 msgstr "Activé"
 
+msgid "On Always"
+msgstr "Toujours activé"
+
+msgid "On Battery"
+msgstr "Sur batterie"
+
+msgid "One Zone"
+msgstr "Une zone"
+
+msgid "Optimal Display Brightness"
+msgstr "Luminosité optimale de l'écran"
+
 msgid "Optimized"
 msgstr "Optimisé"
 
@@ -384,6 +432,9 @@ msgstr "Image / Gif"
 
 msgid "Play / Pause"
 msgstr "Lecture / Pause"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Désactivez l'Éclairage dynamique Windows >"
 
 msgid "Polling Rate"
 msgstr "Fréquence d'interrogation"
@@ -421,6 +472,9 @@ msgstr "Aléatoire"
 msgid "React"
 msgstr "Réagir"
 
+msgid "Read Limits"
+msgstr "Lire les limites"
+
 msgid "Reset"
 msgstr "Réinitialiser"
 
@@ -444,6 +498,12 @@ msgstr "Qualité de Mise à l'échelle (Scaling)"
 
 msgid "Screen"
 msgstr "Écran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Baisser la luminosité du Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Augmenter la luminosité du Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Molette"
@@ -508,8 +568,17 @@ msgstr "Activer Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Activer/désactiver Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Activer Miniled (si supporté)"
+
 msgid "Toggle Screen"
 msgstr "Allumer l'écran"
+
+msgid "Toggle Touchscreen"
+msgstr "Activer/désactiver l'écran tactile"
+
+msgid "Turned off"
+msgstr "Éteint"
 
 msgid "Ultimate"
 msgstr "Ultime"
@@ -541,6 +610,12 @@ msgstr "Intensité de la vibration"
 msgid "Visual Mode"
 msgstr "Mode d'affichage"
 
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Les modes visuels ne sont pas disponibles lorsque le HDR est actif"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Les modes visuels ne sont pas disponibles lorsque l'écran de l'ordinateur portable est éteint"
+
 msgid "Voice Prompt Language"
 msgstr "Langue des invites vocales"
 
@@ -570,6 +645,10 @@ msgstr "Mode "
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambiant"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Personnalisé"
 
 msgctxt "power mode"
 msgid "Balanced"

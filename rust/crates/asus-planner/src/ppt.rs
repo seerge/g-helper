@@ -313,6 +313,44 @@ pub fn plan_set_power(
     plan
 }
 
+/// 没有 A0 的 AMD 机型经 SMU 写的上限，次序为 STAPM、fast、slow（瓦）。
+/// 任何一个值超出范围都不写。
+pub fn smu_power_limits(
+    config: CpuPowerConfig,
+    all_amd: bool,
+    limits: PptLimits,
+) -> Option<[i32; 3]> {
+    let set = |value: i32| (value >= 0).then_some(value);
+    let slow = set(config.limit_slow).unwrap_or(config.limit_total);
+    let config = CpuPowerConfig {
+        limit_fast: set(config.limit_fast).unwrap_or(slow),
+        ..config
+    };
+    let context = CpuPowerContext {
+        all_amd,
+        is_amd: true,
+        is_admin: true,
+        launch_as_admin: false,
+    };
+    let ryzen = ryzen_power_step(
+        config.limit_total,
+        Some(slow),
+        set(config.limit_fast),
+        limits,
+    );
+    let steps = plan_set_power(config, context, limits, ryzen, |_| false).steps;
+    steps.into_iter().find_map(|step| match step {
+        PptStep::RyzenAllLimits { total, fast, slow } => Some([total, fast, slow]),
+        _ => None,
+    })
+}
+
+/// 固件没有 C1 时 `trackFast` 不显示，但仍被另外两个滑杆往上推，并一起保存。
+/// 没有保存过时从原来的 SPL 开始。
+pub fn pushed_fast(saved: Option<i32>, previous_total: i32, total: i32, slow: i32) -> i32 {
+    saved.unwrap_or(previous_total).max(total).max(slow)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CrossPowerConfig {
     pub limit_gpucpu: i32,

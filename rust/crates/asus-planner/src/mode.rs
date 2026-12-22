@@ -45,6 +45,16 @@ pub fn performance_key(line: Line, charger: Option<i32>, usbc_profile: bool) -> 
     }
 }
 
+/// Index of the saved mode: 0 battery, 1 barrel charger, 2 USB-C charger, which only counts with
+/// `usbc_profile`. An unknown line shares slot 1, where the source uses a key of its own.
+pub fn performance_slot(line: Line, charger: Option<i32>, usbc_profile: bool) -> usize {
+    match performance_key(line, charger, usbc_profile) {
+        "performance_0" => 0,
+        "performance_2" => 2,
+        _ => 1,
+    }
+}
+
 /// Program.SchedulePowerCheck and SetAutoModes use different timers.
 pub fn settle_ms(disabled: bool, charger_delay: i32) -> Option<u32> {
     (!disabled).then_some(charger_delay.max(2000) as u32)

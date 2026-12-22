@@ -22,6 +22,9 @@ msgstr "항상"
 msgid "Ambient"
 msgstr "주변음"
 
+msgid "Ambient light sensor"
+msgstr "주변광 센서"
+
 msgid "Angle Snapping / Tuning"
 msgstr "앵글 스내핑 / 조정"
 
@@ -94,6 +97,9 @@ msgstr "배터리 잔량 표시"
 msgid "Binding"
 msgstr "바인딩"
 
+msgid "Black and white tray icon"
+msgstr "흑백 트레이 아이콘"
+
 msgid "Boom"
 msgstr "붐"
 
@@ -123,6 +129,9 @@ msgstr "버튼 응답"
 
 msgid "CPU Boost"
 msgstr "CPU 부스트"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU 코어 구성"
 
 msgid "CPU Fan Profile"
 msgstr "CPU 팬 프로필"
@@ -196,6 +205,9 @@ msgstr "배터리 사용 중에는 끄기"
 msgid "Disable on lid close"
 msgstr "덮개를 닫을 시 비활성화"
 
+msgid "Disable screen overdrive"
+msgstr "화면 OD 끄기"
+
 msgid "Dock"
 msgstr "독"
 
@@ -204,6 +216,9 @@ msgstr "후원"
 
 msgid "Download"
 msgstr "다운로드"
+
+msgid "Download Color Profiles"
+msgstr "색상 프로필 다운로드"
 
 msgid "Drivers and Software"
 msgstr "드라이버와 소프트웨어"
@@ -243,6 +258,9 @@ msgstr "빠르게"
 
 msgid "Fill All"
 msgstr "모두 채우기"
+
+msgid "Flicker-free Dimming"
+msgstr "플리커 프리 디밍"
 
 msgid "GPU Fan Profile"
 msgstr "GPU 팬 프로필"
@@ -288,6 +306,12 @@ msgstr "키보드"
 
 msgid "Keys"
 msgstr "키"
+
+msgid "Keystone Sound"
+msgstr "Keystone 사운드"
+
+msgid "LED Status Indicators"
+msgstr "LED 상태 표시등"
 
 msgid "Laptop Backlight"
 msgstr "백라이트"
@@ -340,6 +364,9 @@ msgstr "중간"
 msgid "Memory Clock Offset"
 msgstr "메모리 클럭 오프셋"
 
+msgid "Memory assigned to iGPU"
+msgstr "iGPU에 할당된 메모리"
+
 msgid "Microphone"
 msgstr "마이크"
 
@@ -354,6 +381,12 @@ msgstr "분 후"
 
 msgid "Mode"
 msgstr "성능 모드"
+
+msgid "Multi Zone"
+msgstr "다중 영역"
+
+msgid "Multi Zone Strong"
+msgstr "다중 영역 강도"
 
 msgid "Mute Mic"
 msgstr "마이크 음소거"
@@ -379,11 +412,26 @@ msgstr "꺼짐"
 msgid "On"
 msgstr "켜짐"
 
+msgid "On Always"
+msgstr "항상 켜기"
+
+msgid "On Battery"
+msgstr "배터리 사용 시"
+
+msgid "One Zone"
+msgstr "단일 영역"
+
+msgid "Optimal Display Brightness"
+msgstr "최적 디스플레이 밝기"
+
 msgid "Optimized"
 msgstr "최적화"
 
 msgid "Other"
 msgstr "기타 설정"
+
+msgid "Overdrive"
+msgstr "오버드라이브"
 
 msgid "Performance"
 msgstr "성능"
@@ -424,6 +472,9 @@ msgstr "랜덤"
 msgid "React"
 msgstr "반응"
 
+msgid "Read Limits"
+msgstr "한계 읽기"
+
 msgid "Reset"
 msgstr "초기화"
 
@@ -447,6 +498,12 @@ msgstr "스케일링 품질"
 
 msgid "Screen"
 msgstr "화면"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad 밝기 감소"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad 밝기 증가"
 
 msgid "Scrollwheel"
 msgstr "스크롤 휠"
@@ -514,11 +571,20 @@ msgstr "Aura 전환"
 msgid "Toggle Fn-Lock"
 msgstr "Fn-Lock 전환"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Miniled 전환 (지원하는 기기만)"
+
 msgid "Toggle Screen"
 msgstr "화면 전환"
 
+msgid "Toggle Touchscreen"
+msgstr "터치스크린 전환"
+
 msgid "Turbo"
 msgstr "터보"
+
+msgid "Turned off"
+msgstr "꺼짐"
 
 msgid "Underglow"
 msgstr "하단 조명"
@@ -546,6 +612,12 @@ msgstr "진동 세기"
 
 msgid "Visual Mode"
 msgstr "비주얼 모드"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR이 켜져 있을 때에는 비주얼 모드를 사용할 수 없습니다."
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "노트북 화면이 꺼져 있을 때는 비주얼 모드 사용 불가"
 
 msgid "Voice Prompt Language"
 msgstr "음성 안내 언어"
@@ -579,6 +651,10 @@ msgstr "성능 모드"
 msgctxt "light"
 msgid "Ambient"
 msgstr "주변음"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "사용자 설정"
 
 msgctxt "power mode"
 msgid "Balanced"

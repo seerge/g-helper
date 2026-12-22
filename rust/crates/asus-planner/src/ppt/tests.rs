@@ -331,3 +331,34 @@ fn auto_power_orders_fans_power_gpu_cross_and_ryzen() {
     );
     assert_eq!(gpu_only.custom_power, 0);
 }
+
+#[test]
+fn smu_limits_default_and_reject_like_set_power() {
+    let limits = DEFAULT_PPT_LIMITS;
+    let config = |total, slow, fast| CpuPowerConfig {
+        limit_total: total,
+        limit_cpu: limits.default_cpu,
+        limit_slow: slow,
+        limit_fast: fast,
+    };
+    let write = |config| smu_power_limits(config, false, limits);
+    // 次序是 STAPM、fast、slow；slow 默认等于 total，fast 默认等于 slow。
+    assert_eq!(write(config(30, 40, 60)), Some([30, 60, 40]));
+    assert_eq!(write(config(30, 40, -1)), Some([30, 40, 40]));
+    assert_eq!(write(config(30, -1, -1)), Some([30, 30, 30]));
+    for refused in [(151, 40, 40), (4, 40, 40), (30, 151, 60), (30, 40, 151)] {
+        assert_eq!(write(config(refused.0, refused.1, refused.2)), None);
+    }
+    let cpu = CpuPowerConfig {
+        limit_cpu: 101,
+        ..config(30, 30, 30)
+    };
+    assert_eq!(smu_power_limits(cpu, true, limits), None);
+}
+
+#[test]
+fn the_hidden_fast_slider_is_only_pushed_up() {
+    assert_eq!(pushed_fast(None, 80, 30, 40), 80);
+    assert_eq!(pushed_fast(Some(40), 80, 30, 35), 40);
+    assert_eq!(pushed_fast(Some(40), 80, 30, 55), 55);
+}

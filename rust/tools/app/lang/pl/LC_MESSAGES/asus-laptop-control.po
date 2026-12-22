@@ -22,6 +22,12 @@ msgstr "Zawsze"
 msgid "Ambient"
 msgstr "Otoczenie"
 
+msgid "Ambient light sensor"
+msgstr "Czujnik światła otoczenia"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Tryb ambient może zwiększyć zużycie zasobów"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Wyrównanie kąta / Strojenie"
 
@@ -106,6 +112,9 @@ msgstr "Przypisanie klawiszy"
 msgid "Bit Stream"
 msgstr "Strumień danych"
 
+msgid "Black and white tray icon"
+msgstr "Czarnobiała ikona obszaru powiadomień"
+
 msgid "Boom"
 msgstr "Na pałąku"
 
@@ -138,6 +147,9 @@ msgstr "Reakcja przycisków"
 
 msgid "CPU Boost"
 msgstr "Zwiększenie taktowania CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Konfiguracja rdzeni CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Krzywa wentylatora CPU"
@@ -214,11 +226,17 @@ msgstr "Wyłączony na baterii"
 msgid "Disable on lid close"
 msgstr "Wyłącz po zamknięciu pokrywy"
 
+msgid "Disable screen overdrive"
+msgstr "Wyłącz funkcję Overdrive monitora"
+
 msgid "Donate"
 msgstr "Wesprzyj"
 
 msgid "Download"
 msgstr "Pobierz"
+
+msgid "Download Color Profiles"
+msgstr "Pobieranie profili kolorów"
 
 msgid "Drivers and Software"
 msgstr "Sterowniki i oprogramowanie"
@@ -244,6 +262,9 @@ msgstr "Ustawienia"
 msgid "Extra Settings"
 msgstr "Dodatkowe ustawienia"
 
+msgid "Extreme Low Motion Blur"
+msgstr "ELMB (redukcja rozmycia ruchu)"
+
 msgid "Factory Defaults"
 msgstr "Ustawienia fabryczne"
 
@@ -258,6 +279,9 @@ msgstr "Szybka"
 
 msgid "Fill All"
 msgstr "Wypełnij wszystkie"
+
+msgid "Flicker-free Dimming"
+msgstr "Przyciemnianie bez migotania"
 
 msgid "Flow"
 msgstr "Przepływ"
@@ -322,6 +346,12 @@ msgstr "Klawiatura"
 msgid "Keys"
 msgstr "Klawisze"
 
+msgid "Keystone Sound"
+msgstr "Dźwięk Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Wskaźniki stanu"
+
 msgid "Laptop Backlight"
 msgstr "Podświetlenie"
 
@@ -373,6 +403,9 @@ msgstr "Średni"
 msgid "Memory Clock Offset"
 msgstr "Przesunięcie zegara pamięci"
 
+msgid "Memory assigned to iGPU"
+msgstr "Pamięć przypisana do iGPU"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -390,6 +423,12 @@ msgstr "Tryb zasilania"
 
 msgid "Motion Sync"
 msgstr "Synchronizacja ruchu"
+
+msgid "Multi Zone"
+msgstr "Wiele stref"
+
+msgid "Multi Zone Strong"
+msgstr "Wiele stref (mocniejsze)"
 
 msgid "Mute Mic"
 msgstr "Wyciszenie mikrofonu"
@@ -415,6 +454,18 @@ msgstr "Wyłączone"
 msgid "On"
 msgstr "Włączony"
 
+msgid "On Always"
+msgstr "Zawsze włączone"
+
+msgid "On Battery"
+msgstr "Na baterii"
+
+msgid "One Zone"
+msgstr "Jedna strefa"
+
+msgid "Optimal Display Brightness"
+msgstr "Optymalna jasność ekranu"
+
 msgid "Optimized"
 msgstr "Optymalny"
 
@@ -438,6 +489,9 @@ msgstr "Obraz / GIF"
 
 msgid "Play / Pause"
 msgstr "Odtwórz / Pauza"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Wyłącz Windows > Oświetlenie dynamiczne"
 
 msgid "Polling Rate"
 msgstr "Częstotliwość raportowania"
@@ -475,6 +529,9 @@ msgstr "Losowo"
 msgid "React"
 msgstr "Tryb reaktywny"
 
+msgid "Read Limits"
+msgstr "Odczytaj limity"
+
 msgid "Right Stick Deadzones"
 msgstr "Martwe strefy prawego joysticka"
 
@@ -498,6 +555,12 @@ msgstr "Jakość skalowania"
 
 msgid "Screen"
 msgstr "Ekran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Zmniejsz jasność ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Zwiększ jasność ScreenPad"
 
 msgid "Scrollwheel"
 msgstr "Rolka"
@@ -574,11 +637,20 @@ msgstr "Przełącz Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Przełącz Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Przełącz MiniLED"
+
 msgid "Toggle Screen"
 msgstr "Przełącz ekran"
 
+msgid "Toggle Touchscreen"
+msgstr "Włącz/wyłącz ekran dotykowy"
+
 msgid "Transmission"
 msgstr "Transmisja"
+
+msgid "Turned off"
+msgstr "Wyłączony"
 
 msgid "Underglow"
 msgstr "Dolna poświata"
@@ -606,6 +678,12 @@ msgstr "Siła wibracji"
 
 msgid "Visual Mode"
 msgstr "Tryb wyświetlania"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Tryby wyświetlania nie są dostępne, kiedy HDR jest włączone"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Tryby wyświetlania nie są dostępne, kiedy ekran laptopa jest wyłączony"
 
 msgid "Visualizer Mode"
 msgstr "Tryb wizualizera"
@@ -645,6 +723,10 @@ msgstr "Tryb zasilania"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Otoczenie"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Niestandardowy"
 
 msgctxt "overlay"
 msgid "Complete"

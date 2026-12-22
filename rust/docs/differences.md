@@ -4,11 +4,11 @@ Compared with G-Helper commit `ddece35f5cb3`.
 
 ## Missing
 
-- Per-key custom keyboard effects
-- Laptops whose lighting only works through Windows Dynamic Lighting (S560, M540, UX760)
-- ScreenPad, arrow lock, OLED dimming and the touchscreen switch
-- Touchpad handling in tablet mode
-- CPU power limits on AMD models whose firmware offers no power endpoint
+Every feature that G-Helper shows in its windows has been ported. These settings, which exist only
+in its configuration file, are still ignored: `backlight_type`, `clamshell_delay`,
+`debug` (the ACPI test panel), `fan_scale`, `keyboard_timeout_refresh`,
+`no_gpu`, `no_rgb`, `overlay_exclude`, `refresh_delay`, `ui_mode` and
+`usb_packet_logger`.
 
 ## Different on purpose
 
@@ -16,6 +16,9 @@ Compared with G-Helper commit `ddece35f5cb3`.
   until the program restarts.
 - Fan curves end at 100 °C at most, with points at least 1 °C apart and the last one at 60 % or more.
 - After an unexpected shutdown, a saved undervolt is not applied automatically.
+- On AMD models whose firmware offers no power endpoint, CPU power limits are written through PawnIO,
+  as in G-Helper. This needs administrator rights; the program says so and does not restart itself.
+- Color profiles are downloaded from ASUS only when you ask for them.
 - If the firmware refuses a MUX change, the laptop is not restarted.
 - Updates come from the releases of this fork. The program replaces its own file and keeps running if
   administrator rights are refused.
@@ -31,11 +34,13 @@ report its state, so its effects were only sent.
 | Feature | Result |
 | --- | --- |
 | Silent, Balanced, Turbo | Accepted by the firmware |
-| Fan curves and CPU power limits | Accepted by the firmware |
+| Fan curves | Accepted by the firmware |
+| CPU power limits | Read back through PawnIO |
 | Charge limit | Accepted by the firmware |
 | Eco and Standard | Read back from the firmware, and the GPU was usable again |
 | GPU clocks | Read back from the driver |
 | CPU temperature limit | Read back through PawnIO |
+| Battery report and tray icon options | Worked |
 | Unplugging and plugging in the charger | Mode and refresh rate followed |
 | Waking from Modern Standby | Mode applied again |
 | Start at sign-in after a reboot | Worked |
@@ -47,7 +52,9 @@ cause is not known, so wait a while between changes.
 ## Not tested
 
 - Every other laptop model, and Windows 10
+- The additions in 0.295, apart from the rows above. Most need hardware that the GA401QM lacks.
 - Ultimate mode (MUX), RGB lighting, a middle fan, GPU power limits and fan hysteresis
+- CPU power limits, iGPU undervolting and per-core undervolting through PawnIO
 - ASUS mice, keyboards and headsets, AniMe Matrix, Slash, ROG Ally and XG Mobile. Their windows
   were opened with simulated devices, and unit tests cover the packets.
 - USB-C charging, closing the lid, hibernation and long-term undervolting

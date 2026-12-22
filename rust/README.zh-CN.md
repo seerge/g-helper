@@ -37,6 +37,7 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 - 性能模式和自定义模式；风扇曲线、功耗上限、CPU 睿频、Windows 电源模式、显卡频率和功耗按模式分别保存
 - 显卡模式：Eco、Standard、Optimized、Ultimate
 - 刷新率、画面模式、充电上限、键盘灯、按键绑定、游戏浮层
+- 未实测：单个按键的颜色、ScreenPad、OLED 调光、方向键锁定、触摸屏、数字键盘，以及其他只有部分机型才有的设置
 - 装有 [PawnIO](https://pawnio.eu/) 驱动时，可设置 CPU 温度上限和降压
 - 未实测：ASUS 鼠标、键盘、耳机，AniMe Matrix、Slash、ROG Ally、XG Mobile
 

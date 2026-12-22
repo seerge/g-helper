@@ -3,6 +3,7 @@
 //! 只生成规划。SMU 写入结果由调用方回填到 `RyzenState`，规划器不访问 PawnIO 或 SMU。
 
 use crate::silicon::pawn::CpuTuningLimits;
+use crate::silicon::smu::{CpuFamily, PowerLimits};
 
 /// `ModeControl` 记住的上一次成功值：`_cpuUV`、`_igpuUV`、`_cpuTemp`。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -205,6 +206,32 @@ pub fn plan_auto_ryzen(
     }
 }
 
+/// 定时重新套用是否打开：`reapply_time`（秒）没有设过时，只有会在负载下重设温度上限的
+/// Renoir 和 Mobile 系列才用默认的 30 秒。
+pub fn reapplies(family: CpuFamily, reapply_time: Option<i32>) -> bool {
+    match reapply_time {
+        Some(seconds) => seconds > 0,
+        None => matches!(family, CpuFamily::Renoir | CpuFamily::Mobile),
+    }
+}
+
+/// `IsReapplyRyzenRequired`：写完功耗 5 秒后要再写一次调参。
+pub fn retunes_after_power(family: CpuFamily) -> bool {
+    family == CpuFamily::Raphael
+}
+
+/// `ReadRyzenLimits` 显示的一行。
+pub fn limits_text(limits: &PowerLimits) -> String {
+    let mut line = format!(
+        "SPL: {:.1}W | sPPT {:.1}W | fPPT {:.1}W",
+        limits.stapm_w, limits.slow_w, limits.fast_w
+    );
+    if let Some(apu) = limits.apu_slow_w {
+        line += &format!(" | APU {apu:.1}W");
+    }
+    line + &format!(", Temp: {:.0}°C", limits.tctl_c.round())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +256,38 @@ mod tests {
             cpu_temp: 90,
             cpu_uv_cores: cores.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn only_some_families_reapply_by_default() {
+        use CpuFamily::*;
+        for family in [Renoir, Mobile] {
+            assert!(reapplies(family, None) && !reapplies(family, Some(0)));
+        }
+        for family in [Raphael, StrixPoint, Raven, Unknown] {
+            assert!(!reapplies(family, None) && reapplies(family, Some(10)));
+        }
+        assert!(retunes_after_power(Raphael) && !retunes_after_power(Renoir));
+    }
+
+    #[test]
+    fn limits_are_shown_like_the_source() {
+        let mut limits = PowerLimits {
+            stapm_w: 35.0,
+            fast_w: 65.04,
+            slow_w: 54.0,
+            tctl_c: 94.6,
+            apu_slow_w: None,
+        };
+        assert_eq!(
+            limits_text(&limits),
+            "SPL: 35.0W | sPPT 54.0W | fPPT 65.0W, Temp: 95°C"
+        );
+        limits.apu_slow_w = Some(45.0);
+        assert_eq!(
+            limits_text(&limits),
+            "SPL: 35.0W | sPPT 54.0W | fPPT 65.0W | APU 45.0W, Temp: 95°C"
+        );
     }
 
     #[test]

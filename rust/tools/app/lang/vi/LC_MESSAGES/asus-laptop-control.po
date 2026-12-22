@@ -22,6 +22,9 @@ msgstr "Luôn luôn"
 msgid "Ambient"
 msgstr "Âm thanh ngoài"
 
+msgid "Ambient light sensor"
+msgstr "Cảm biến ánh sáng môi trường"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Khóa góc / Tinh chỉnh"
 
@@ -91,6 +94,9 @@ msgstr "Chỉ báo mức pin"
 msgid "Binary Banner"
 msgstr "Nhị phân"
 
+msgid "Black and white tray icon"
+msgstr "Logo đen trắng ở thanh tác vụ"
+
 msgid "Boom"
 msgstr "Cần"
 
@@ -117,6 +123,9 @@ msgstr "Tăng độ sáng"
 
 msgid "CPU Boost"
 msgstr "Tăng tốc CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Cấu hình lõi CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Cấu hình Quạt CPU"
@@ -186,6 +195,9 @@ msgstr "Tắt khi không cắm sạc"
 
 msgid "Disable on lid close"
 msgstr "Tắt khi gập máy xuống"
+
+msgid "Disable screen overdrive"
+msgstr "Tắt Overdrive"
 
 msgid "Dock"
 msgstr "Dock kết nối"
@@ -283,6 +295,12 @@ msgstr "Bàn phím"
 msgid "Keys"
 msgstr "Phím"
 
+msgid "Keystone Sound"
+msgstr "Âm thanh Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Đèn báo LED"
+
 msgid "Laptop Backlight"
 msgstr "Độ sáng đèn nền"
 
@@ -328,6 +346,9 @@ msgstr "Vừa phải"
 msgid "Memory Clock Offset"
 msgstr "Bù trừ Tốc độ RAM GPU"
 
+msgid "Memory assigned to iGPU"
+msgstr "Bộ nhớ chuyển cho iGPU"
+
 msgid "Microphone"
 msgstr "Micro"
 
@@ -360,6 +381,15 @@ msgstr "Tắt"
 
 msgid "On"
 msgstr "Bật"
+
+msgid "On Always"
+msgstr "Luôn bật"
+
+msgid "On Battery"
+msgstr "Khi dùng pin"
+
+msgid "Optimal Display Brightness"
+msgstr "Độ sáng màn hình tối ưu"
 
 msgid "Optimized"
 msgstr "Tối ưu"
@@ -405,6 +435,9 @@ msgstr "Ngẫu nhiên"
 
 msgid "React"
 msgstr "Phản ứng"
+
+msgid "Read Limits"
+msgstr "Đọc giới hạn"
 
 msgid "Reset"
 msgstr "Đặt lại"
@@ -475,8 +508,14 @@ msgstr "Nhiệt độ đích"
 msgid "Toggle Aura"
 msgstr "Bật tắt Aura"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Bật tắt Miniled(Nếu có hỗ trợ)"
+
 msgid "Toggle Screen"
 msgstr "Bật tắt màn hình"
+
+msgid "Turned off"
+msgstr "Đã tắt"
 
 msgid "Ultimate"
 msgstr "Tối thượng"
@@ -522,6 +561,10 @@ msgstr "Chế độ Hiệu suất"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Âm thanh ngoài"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Tuỳ chỉnh"
 
 msgctxt "power mode"
 msgid "Balanced"

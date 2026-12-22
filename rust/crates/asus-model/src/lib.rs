@@ -217,6 +217,91 @@ impl ModelIdentity {
             .any(|name| self.contains_model(name))
     }
 
+    /// `IsARCNM`。
+    pub fn is_arcnm(&self) -> bool {
+        self.contains_model("GZ301VIC")
+    }
+
+    pub fn is_fn_numpad(&self) -> bool {
+        self.is_tuf() && !self.contains_model("FA401W")
+    }
+
+    pub fn is_number_pad(&self) -> bool {
+        self.is_strix() || self.is_vivo_zen_pro() || self.is_duo()
+    }
+
+    pub fn is_m4_button(&self) -> bool {
+        self.is_duo() || self.contains_model("GZ302EA")
+    }
+
+    /// `SwappedBrightness`：固件的亮度加减键是反的。
+    pub fn swapped_brightness(&self) -> bool {
+        self.contains_any(&[
+            "FA506IEB", "FA506IH", "FA506IC", "FA506II", "FX506LU", "FX506IC", "FX506LH",
+            "FA506IV", "FA706IC", "FA706IH",
+        ])
+    }
+
+    pub fn is_eco_boot_fix(&self) -> bool {
+        self.contains_any(&["G635L", "G615L", "G835L", "G815L", "FA506", "FX608"])
+    }
+
+    /// `IsStandardForceFix` 的机型部分。
+    pub fn is_standard_force_fix(&self) -> bool {
+        self.contains_any(&["GU605", "H7606"])
+    }
+
+    pub fn has_tablet_mode(&self) -> bool {
+        self.contains_any(&["X16", "X13", "Z13"])
+    }
+
+    /// `IsStandardModeFix` 的机型部分。
+    pub fn is_standard_mode_fix(&self) -> bool {
+        self.contains_any(&["FX506HC", "FA808U"])
+    }
+
+    /// `IsShutdownReset` 的机型部分。
+    pub fn is_shutdown_reset(&self) -> bool {
+        self.contains_model("FX507Z")
+    }
+
+    /// `IsForceSetGPUMode` 的机型部分。
+    pub fn is_force_set_gpu_mode(&self) -> bool {
+        self.contains_model("503")
+    }
+
+    pub fn is_intel_hx(&self) -> bool {
+        self.contains_any(&[
+            "G814", "G614", "G834", "G634", "G835", "G635", "G815", "G615",
+        ])
+    }
+
+    pub fn has_8_e_cores(&self) -> bool {
+        self.contains_any(&["FX507Z", "GU603ZV"])
+    }
+
+    pub fn is_no_fnv(&self) -> bool {
+        self.contains_any(&["FX507", "FX707"])
+    }
+
+    pub fn is_dynamic_lighting(&self) -> bool {
+        self.is_slash() || self.is_intel_hx() || self.is_tuf() || self.is_z13()
+    }
+
+    /// `IsDynamicLightingInit` 的机型部分。
+    pub fn is_dynamic_lighting_init(&self) -> bool {
+        self.contains_model("FA608")
+    }
+
+    pub fn is_keystone(&self) -> bool {
+        self.contains_any(&["G531", "G731", "G532", "G732", "G533", "G733"])
+    }
+
+    /// `IsSleepReset` 的机型部分。
+    pub fn is_sleep_reset(&self) -> bool {
+        self.contains_any(&["GU605MI", "GU605MV", "GU605CR"])
+    }
+
     pub fn media_keys(&self) -> bool {
         (self.contains_model("GA401I") && !self.contains_model("GA401IHR"))
             || self.contains_model("G712L")

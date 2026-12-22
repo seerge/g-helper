@@ -22,6 +22,12 @@ msgstr "Mindig"
 msgid "Ambient"
 msgstr "Környezeti"
 
+msgid "Ambient light sensor"
+msgstr "Környezeti fényérzékelő"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Az Ambient (környezeti) mód növelheti az erőforrás-használatot"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Szögbeállítás / hangolás"
 
@@ -112,6 +118,9 @@ msgstr "Hozzárendelés"
 msgid "Bit Stream"
 msgstr "Bitfolyam"
 
+msgid "Black and white tray icon"
+msgstr "Fekete-fehér tálca ikon"
+
 msgid "Boom"
 msgstr "Karos"
 
@@ -147,6 +156,9 @@ msgstr "Vibrálás "
 
 msgid "CPU Boost"
 msgstr "CPU gyorsítás"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU magok konfigurálása"
 
 msgid "CPU Fan Profile"
 msgstr "CPU ventilátor profil"
@@ -223,6 +235,9 @@ msgstr "Akkus üzemmódban kikapcsol"
 msgid "Disable on lid close"
 msgstr "Letiltása képernyő lehajtásakor"
 
+msgid "Disable screen overdrive"
+msgstr "Képernyőtúlhajtás letiltása"
+
 msgid "Dock"
 msgstr "Dokk"
 
@@ -231,6 +246,9 @@ msgstr "Támogatás"
 
 msgid "Download"
 msgstr "Letöltés"
+
+msgid "Download Color Profiles"
+msgstr "Színprofilok letöltése"
 
 msgid "Drivers and Software"
 msgstr "Illesztőprogramok és alkalmazások"
@@ -259,6 +277,9 @@ msgstr "Külső"
 msgid "Extra Settings"
 msgstr "Extra beállítások"
 
+msgid "Extreme Low Motion Blur"
+msgstr "Extrém alacsony mozgás okozta elmosódás"
+
 msgid "Factory Defaults"
 msgstr "Gyári alapértékek"
 
@@ -273,6 +294,9 @@ msgstr "Gyors"
 
 msgid "Fill All"
 msgstr "Összes kitöltése"
+
+msgid "Flicker-free Dimming"
+msgstr "Villogásmentes halványítás"
 
 msgid "Flow"
 msgstr "Áramlás"
@@ -337,6 +361,12 @@ msgstr "Billentyűzet"
 msgid "Keys"
 msgstr "Billentyűk"
 
+msgid "Keystone Sound"
+msgstr "Keystone hang"
+
+msgid "LED Status Indicators"
+msgstr "LED Állapotjelzők"
+
 msgid "Laptop Backlight"
 msgstr "Laptop háttérvilágítás"
 
@@ -394,6 +424,9 @@ msgstr "Közepes"
 msgid "Memory Clock Offset"
 msgstr "Memória órajel eltolás"
 
+msgid "Memory assigned to iGPU"
+msgstr "Az iGPU-nak kiosztott memória"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -411,6 +444,12 @@ msgstr "Üzemmód"
 
 msgid "Motion Sync"
 msgstr "Mozgás szinkronizálása"
+
+msgid "Multi Zone"
+msgstr "Multi Zóna"
+
+msgid "Multi Zone Strong"
+msgstr "Erős Multi Zóna"
 
 msgid "Mute Mic"
 msgstr "Mikrofon némítása"
@@ -436,11 +475,26 @@ msgstr "Ki"
 msgid "On"
 msgstr "Be"
 
+msgid "On Always"
+msgstr "Mindig bekapcsolva"
+
+msgid "On Battery"
+msgstr "Akkumulátoron"
+
+msgid "One Zone"
+msgstr "Egy Zóna"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimális kijelző fényerő"
+
 msgid "Optimized"
 msgstr "Optimalizált"
 
 msgid "Other"
 msgstr "Egyéb"
+
+msgid "Overdrive"
+msgstr "Túlhajtás"
 
 msgid "Overlay"
 msgstr "Átfedés"
@@ -459,6 +513,9 @@ msgstr "Kép / Gif"
 
 msgid "Play / Pause"
 msgstr "Indít / Megállít"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Kérjük, tiltsd le a Windows Dinamikus megvilágítás funkcióját"
 
 msgid "Polling Rate"
 msgstr "Lekérdezési gyakoriság"
@@ -496,6 +553,9 @@ msgstr "Véletlen"
 msgid "React"
 msgstr "Reagál"
 
+msgid "Read Limits"
+msgstr "Korlátok beolvasása"
+
 msgid "Reset"
 msgstr "Visszaállítás"
 
@@ -522,6 +582,12 @@ msgstr "Méretezési minőség"
 
 msgid "Screen"
 msgstr "Kijelző"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad fényerő csökkentése"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad fényerő növelése"
 
 msgid "Scrollwheel"
 msgstr "Görgetés"
@@ -610,17 +676,26 @@ msgstr "AURA ki-/bekapcsolása"
 msgid "Toggle Fn-Lock"
 msgstr "Fn-Lock ki-/bekapcsolása"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "MiniLED ki-/bekapcsolása (ha támogatott)"
+
 msgid "Toggle Screen"
 msgstr "Képernyő ki-/bekapcsolása"
 
 msgid "Toggle Touchpad"
 msgstr "Érintőpad kapcsoló"
 
+msgid "Toggle Touchscreen"
+msgstr "Érintőképernyő ki-/bekapcsolása"
+
 msgid "Transmission"
 msgstr "Átvitel"
 
 msgid "Turbo"
 msgstr "Turbó"
+
+msgid "Turned off"
+msgstr "Kikapcsolva"
 
 msgid "Ultimate"
 msgstr "Legjobb"
@@ -651,6 +726,12 @@ msgstr "Rezgés erőssége"
 
 msgid "Visual Mode"
 msgstr "Képernyőszín Mód"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "A képernyőmódok nem érhetőek el aktív HDR vagy ACM mellett"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "A képernyőmódok nem érhetőek el, ha a laptop kijelzője ki van kapcsolva"
 
 msgid "Visualizer Mode"
 msgstr "Vizualizáló mód"
@@ -690,6 +771,10 @@ msgstr "Üzemmód"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Környezeti"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Egyéni"
 
 msgctxt "overlay"
 msgid "Complete"

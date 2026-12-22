@@ -16,6 +16,12 @@ msgstr "Alle"
 msgid "Always"
 msgstr "Immer"
 
+msgid "Ambient light sensor"
+msgstr "Umgebungslichtsensor"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Ambient-Modus kann die Ressourcennutzung erhöhen"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Winkelausrichtung / Feineinstellung"
 
@@ -88,6 +94,9 @@ msgstr "Akkustand-Anzeige"
 msgid "Binary Banner"
 msgstr "Binäres Banner"
 
+msgid "Black and white tray icon"
+msgstr "Taskleistensymbol in Schwarzweiß"
+
 msgid "Boom"
 msgstr "Bügel"
 
@@ -117,6 +126,9 @@ msgstr "Tastenreaktionsgeschwindigkeit"
 
 msgid "CPU Boost"
 msgstr "CPU-Boost"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU-Kern-Konfiguration"
 
 msgid "CPU Fan Profile"
 msgstr "CPU Lüfterprofil"
@@ -187,8 +199,14 @@ msgstr "Im Batteriebetrieb abschalten"
 msgid "Disable on lid close"
 msgstr "Abschalten, wenn zugeklappt"
 
+msgid "Disable screen overdrive"
+msgstr "Bildschirm: Overdrive abschalten"
+
 msgid "Donate"
 msgstr "Spenden"
+
+msgid "Download Color Profiles"
+msgstr "Farbprofile herunterladen"
 
 msgid "Drivers and Software"
 msgstr "Treiber und Software"
@@ -219,6 +237,9 @@ msgstr "Schnell"
 
 msgid "Fill All"
 msgstr "Alle füllen"
+
+msgid "Flicker-free Dimming"
+msgstr "Flackerfreies Dimmen"
 
 msgid "GPU Fan Profile"
 msgstr "GPU Lüfterprofil"
@@ -268,6 +289,12 @@ msgstr "Tastatur"
 msgid "Keys"
 msgstr "Tasten"
 
+msgid "Keystone Sound"
+msgstr "Keystone-Sound"
+
+msgid "LED Status Indicators"
+msgstr "LED-Statusanzeige"
+
 msgid "Laptop Backlight"
 msgstr "Laptopbeleuchtung"
 
@@ -307,6 +334,9 @@ msgstr "Mittel"
 msgid "Memory Clock Offset"
 msgstr "Speicherfrequenz Anpassung"
 
+msgid "Memory assigned to iGPU"
+msgstr "iGPU zugewiesener Speicher"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -340,6 +370,15 @@ msgstr "Aus"
 msgid "On"
 msgstr "An"
 
+msgid "On Always"
+msgstr "Immer an"
+
+msgid "On Battery"
+msgstr "Im Akkubetrieb"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimale Bildschirmhelligkeit"
+
 msgid "Optimized"
 msgstr "Optimiert"
 
@@ -357,6 +396,9 @@ msgstr "Bild / GIF"
 
 msgid "Play / Pause"
 msgstr "Wiedergabe / Pause"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Bitte deaktivieren Sie Windows Dynamische Beleuchtung"
 
 msgid "Polling Rate"
 msgstr "Abfragerate"
@@ -391,6 +433,9 @@ msgstr "Zufällig"
 msgid "React"
 msgstr "Reagierend"
 
+msgid "Read Limits"
+msgstr "Limits lesen"
+
 msgid "Reset"
 msgstr "Zurücksetzen"
 
@@ -408,6 +453,12 @@ msgstr "Skalierungsqualität"
 
 msgid "Screen"
 msgstr "Bildschirm"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad Helligkeit verringern"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad-Helligkeit erhöhen"
 
 msgid "Scrollwheel"
 msgstr "Scrollrad"
@@ -472,8 +523,17 @@ msgstr "Aura umschalten"
 msgid "Toggle Fn-Lock"
 msgstr "FN Sperre umschalten"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "MiniLED umschalten"
+
 msgid "Toggle Screen"
 msgstr "Bildschirm umschalten"
+
+msgid "Toggle Touchscreen"
+msgstr "Touchscreen umschalten"
+
+msgid "Turned off"
+msgstr "Ausgeschaltet"
 
 msgid "Ultimate"
 msgstr "Ultimativ"
@@ -502,6 +562,12 @@ msgstr "Vibrationsstärke"
 msgid "Visual Mode"
 msgstr "Darstellungsmodus"
 
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Darstellungsmodi sind nicht verfügbar, wenn HDR aktiv ist."
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Modi nicht verfügbar, wenn Laptop-Bildschirm aus ist."
+
 msgid "Voice Prompt Language"
 msgstr "Sprache der Sprachansagen"
 
@@ -527,6 +593,10 @@ msgstr "Energie"
 msgctxt "key"
 msgid "Mode"
 msgstr "Leistungsmodus"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Benutzerdefiniert"
 
 msgctxt "power mode"
 msgid "Balanced"

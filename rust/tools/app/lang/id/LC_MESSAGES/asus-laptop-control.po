@@ -16,6 +16,9 @@ msgstr "Semua"
 msgid "Always"
 msgstr "Selalu"
 
+msgid "Ambient light sensor"
+msgstr "Sensor cahaya sekitar"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Angle Snapping / Penyetelan"
 
@@ -106,6 +109,9 @@ msgstr "Tingkatkan Kecerahan"
 msgid "Button Response"
 msgstr "Respon Tombol"
 
+msgid "CPU Cores Configuration"
+msgstr "Konfigurasi Inti CPU"
+
 msgid "CPU Fan Profile"
 msgstr "Profil Kipas CPU"
 
@@ -162,6 +168,9 @@ msgstr "Nonaktifkan jaringan saat Modern Standby"
 
 msgid "Disable on battery"
 msgstr "Matikan saat menggunakan baterai"
+
+msgid "Disable screen overdrive"
+msgstr "Nonaktifkan screen overdrive"
 
 msgid "Dock"
 msgstr "Dok"
@@ -241,6 +250,9 @@ msgstr "Pintasan Keyboard"
 msgid "Keys"
 msgstr "Tombol"
 
+msgid "Keystone Sound"
+msgstr "Suara Keystone"
+
 msgid "Lift Off Distance"
 msgstr "Jarak Angkat"
 
@@ -261,6 +273,9 @@ msgstr "Peringatan baterai lemah"
 
 msgid "Medium"
 msgstr "Sedang"
+
+msgid "Memory assigned to iGPU"
+msgstr "Memori yang dialokasikan ke iGPU"
 
 msgid "Microphone"
 msgstr "Mikrofon"
@@ -294,6 +309,15 @@ msgstr "Mati"
 
 msgid "On"
 msgstr "Hidup"
+
+msgid "On Always"
+msgstr "Selalu Aktif"
+
+msgid "On Battery"
+msgstr "Saat Baterai"
+
+msgid "Optimal Display Brightness"
+msgstr "Kecerahan Layar Optimal"
 
 msgid "Optimized"
 msgstr "Dioptimalkan"
@@ -340,6 +364,9 @@ msgstr "Acak"
 msgid "React"
 msgstr "Reaksi"
 
+msgid "Read Limits"
+msgstr "Baca Batas"
+
 msgid "Rog Logo"
 msgstr "Logo Rog"
 
@@ -351,6 +378,12 @@ msgstr "Jalankan di Startup"
 
 msgid "Screen"
 msgstr "Layar"
+
+msgid "Screenpad Brightness Down"
+msgstr "Kurangi Kecerahan Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Tingkatkan Kecerahan Screenpad"
 
 msgid "Scrollwheel"
 msgstr "Roda Gulir"
@@ -418,8 +451,14 @@ msgstr "Hidupkan/Matikan Aura"
 msgid "Toggle Fn-Lock"
 msgstr "Hidupkan/Matikan Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Toggle Miniled (jika didukung)"
+
 msgid "Toggle Screen"
 msgstr "Hidupkan/Matikan Layar"
+
+msgid "Turned off"
+msgstr "Dimatikan"
 
 msgid "Underglow"
 msgstr "Cahaya Bawah"
@@ -441,6 +480,12 @@ msgstr "Kekuatan Getaran"
 
 msgid "Visual Mode"
 msgstr "Mode Visual"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Mode Visual tidak tersedia saat HDR aktif"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Mode Visual tidak tersedia saat layar laptop mati"
 
 msgid "Voice Prompt Language"
 msgstr "Bahasa Petunjuk Suara"
@@ -466,6 +511,10 @@ msgstr "Hanya iGPU"
 msgctxt "extras"
 msgid "Power"
 msgstr "Daya"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Kustom"
 
 msgctxt "power mode"
 msgid "Balanced"

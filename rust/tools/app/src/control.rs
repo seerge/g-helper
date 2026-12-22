@@ -8,11 +8,13 @@ use crate::keyboard_light::{
 };
 use crate::machine::{self, Cpu};
 use crate::nvidia_reader::{NvidiaClocks, clock_bounds};
+use crate::options::MKeys;
 use crate::performance::power_source;
 use crate::prefs::Memory;
+use crate::screen::Choice;
 use crate::setting_write::SettingError;
 use crate::snapshot::{Reader, boot_times, detected_cpu};
-use crate::tuning::{Past, UNDERVOLT_MIN, past};
+use crate::tuning::{Past, past};
 use crate::windows_settings::{
     PlanSetting, PowerMode, on_ac_power, read_plan_setting, read_power_mode, read_refresh_rates,
     set_plan_setting, set_refresh_rate, switch_power_mode,
@@ -29,6 +31,7 @@ use asus_acpi::{
 };
 use asus_model::ModelIdentity;
 use asus_planner::silicon::nvidia::MAX_CLOCK_MHZ;
+use asus_planner::silicon::smu::CpuFamily;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -38,7 +41,6 @@ use windows_sys::Win32::UI::Shell::IsUserAnAdmin;
 /// `nv_delay`：独显打开后等驱动就绪再启动服务。
 /// `SetGPUMode`：打开独显后隔半秒再写 MUX。
 const AFTER_ECO: Duration = Duration::from_millis(500);
-const NVIDIA_START_DELAY: Duration = Duration::from_secs(5);
 const FAN_MAXIMUM_POLL: Duration = Duration::from_secs(1);
 /// `KillSmartDisplayControl`。
 pub const SMART_DISPLAY: &str = "ASUSSmartDisplayControl";
@@ -84,6 +86,8 @@ pub enum Action {
     CalibrateFans,
     /// 接通或断开 XG Mobile。
     XgMobile(bool),
+    /// 只有部分机型有的附加设置。
+    Option(Choice),
 }
 
 /// 成功时返回确认依据。
@@ -112,7 +116,16 @@ pub struct Known {
     pub custom_power: bool,
     /// 降压和温度上限的实际值。
     pub undervolt: i32,
+    pub igpu_undervolt: i32,
     pub temperature_limit: i32,
+    /// 上一次 CPU 降压是逐核写的。
+    pub cores_applied: bool,
+    /// 经 SMU 写过功耗上限（`_ryzenPower`）。
+    pub ryzen_power: bool,
+    /// 定时重新套用（`reapplyTimer.Enabled`）。
+    pub reapply: bool,
+    /// 打开过 SMU 之后才知道。
+    pub family: Option<CpuFamily>,
     pub keyboard: bool,
     /// 刚测到、还没保存的风扇最高转速。
     fan_max: Option<[i32; 3]>,
@@ -139,10 +152,15 @@ pub struct Control {
     pub shows_gpu_power: AtomicBool,
     /// 重新找显卡：下一次的时间，和每次没找到时再等多久。
     gpu_search: Mutex<Option<(Instant, VecDeque<Duration>)>>,
+    /// `nvRestartPending`。
+    pub nvidia_pending: AtomicBool,
     /// 有 XG Mobile 的 HID 接口。
     pub(crate) xgm: AtomicBool,
     pub aura: Aura,
     pub fn_lock: OnceLock<bool>,
+    /// `forceVisual`：用户点开了 HDR 时隐藏的色彩设置。
+    pub force_visual: AtomicBool,
+    pub(crate) mkeys: Mutex<MKeys>,
     /// 任一回滚失败后置位，直到重启应用都不再允许写入。协调器每次写入新建，
     /// 它自己的锁定状态不会跨越两次写入。
     faulted: AtomicBool,
@@ -165,16 +183,12 @@ impl std::ops::Deref for Writer {
 impl Control {
     pub fn new(model: ModelIdentity, memory: Memory) -> Self {
         let cpu = detected_cpu();
-        let known = Known {
-            temperature_limit: cpu.default_temperature(),
-            ..Known::default()
-        };
         let control = Self {
             model,
             cpu,
             administrator: unsafe { IsUserAnAdmin() } != 0,
             firmware: OnceLock::new(),
-            known: Mutex::new(known),
+            known: Mutex::default(),
             memory: Mutex::new(memory),
             ticket: AtomicU64::new(0),
             applying: Mutex::new(()),
@@ -183,17 +197,26 @@ impl Control {
             nvidia: AtomicBool::new(false),
             shows_gpu_power: AtomicBool::new(false),
             gpu_search: Mutex::new(None),
+            nvidia_pending: AtomicBool::new(false),
             xgm: AtomicBool::new(false),
             aura: Aura::default(),
             fn_lock: OnceLock::new(),
+            force_visual: AtomicBool::new(false),
+            mkeys: Mutex::default(),
             faulted: AtomicBool::new(false),
         };
+        let limits = control.tuning_limits();
+        control.known().temperature_limit = limits.default_temp;
         // 降压在重新启动本程序后仍然有效。
         if control.undervolt_past() == Some(Past::InEffect) {
-            control.known().undervolt = journal::undervolt_record()
-                .map(|(steps, _)| steps)
-                .filter(|steps| (UNDERVOLT_MIN..0).contains(steps))
-                .unwrap_or(0);
+            let [cpu, igpu] = journal::undervolt_record().map_or([0; 2], |(steps, _)| steps);
+            let mut known = control.known();
+            if (limits.min_cpu_uv..=limits.max_cpu_uv).contains(&cpu) {
+                known.undervolt = cpu;
+            }
+            if (limits.min_igpu_uv..=limits.max_igpu_uv).contains(&igpu) {
+                known.igpu_undervolt = igpu;
+            }
         }
         control
     }
@@ -410,7 +433,7 @@ impl Control {
             list.iter().position(|item| *item == value)
         };
         (
-            find("visual", &visual::MODES).unwrap_or(0),
+            find("visual", &visual::modes(&self.model)).unwrap_or(0),
             find("color_temp", &visual::TEMPERATURES).unwrap_or(3),
         )
     }
@@ -458,6 +481,7 @@ impl Control {
             Action::CalibrateFans => self.calibrate_fans(),
             Action::AsusServices(run) => self.asus_services(run),
             Action::XgMobile(enable) => self.toggle_xgm(enable),
+            Action::Option(choice) => self.option_choice(choice),
         }
     }
 
@@ -646,11 +670,8 @@ impl Control {
                 }
                 let result = coordinator.set_gpu_eco(requested);
                 // 独显开着就要有服务：刚打开，或没能关掉。
-                if nvidia && (requested == 0 || result.is_err()) {
-                    std::thread::sleep(NVIDIA_START_DELAY);
-                    if let Err(error) = services::set_nvidia(true) {
-                        journal::write(&format!("NVIDIA services: {error}"));
-                    }
+                if requested == 0 || nvidia && result.is_err() {
+                    control.restart_nvidia(nvidia);
                 }
                 if requested == 0 && result.is_ok() {
                     control.search_gpu(&[2, 2, 2, 5, 5, 5]);
@@ -717,6 +738,7 @@ impl Control {
                 control.remember(|memory| {
                     (memory.charge_limit, memory.charge_full) = (Some(requested), false);
                 });
+                control.share_charge_limit(requested);
                 control.write_charge()?;
                 Ok(accepted_proof())
             },
@@ -789,9 +811,16 @@ impl Control {
                 .power
                 .map(|(sustained, slow)| Action::PowerLimit(sustained, slow)),
             move |control| {
-                control.edit_mode(|settings| settings.power = Some(requested));
+                control.edit_mode(|settings| {
+                    control.push_hidden_fast(settings, requested.0, requested.1);
+                    settings.power = Some(requested);
+                });
                 control.write_power()?;
-                Ok(custom_proof(settings.apply_power))
+                Ok(if settings.apply_power && control.smu_power() {
+                    t!("Accepted by the CPU", "CPU 已接受", "CPU 已接受")
+                } else {
+                    custom_proof(settings.apply_power)
+                })
             },
         ))
     }
@@ -924,7 +953,7 @@ impl Control {
             name(requested),
             Some(Action::PowerMode(current)),
             move |control| {
-                switch_power_mode(requested)?;
+                switch_power_mode(requested, control.power_plan())?;
                 let custom = requested != PowerMode::default_for(control.base());
                 control.edit_mode(|settings| {
                     settings.power_mode = custom.then_some(requested.index());
@@ -935,7 +964,7 @@ impl Control {
     }
 
     /// 失败时写回旧值；写不回就锁定后续写入。
-    fn restore_on_error<T>(
+    pub(crate) fn restore_on_error<T>(
         &self,
         result: Result<T, String>,
         restore: impl FnOnce() -> Result<(), String>,
@@ -1044,8 +1073,17 @@ impl Control {
 
     /// `AutoGPUMode`：要不要切换，以及切到 0 Standard 还是 1 Eco。
     pub fn gpu_auto_target(&self, usbc_eco: bool) -> (bool, i32) {
-        let plugged = on_ac_power() == Some(true) && !(usbc_eco && self.on_usbc_charger());
-        let target = i32::from(!plugged);
+        self.gpu_target(
+            if on_ac_power() == Some(true) && !(usbc_eco && self.on_usbc_charger()) {
+                0
+            } else {
+                1
+            },
+        )
+    }
+
+    /// `AutoGPUMode` 里自动和强制两种情况共同的条件。
+    pub fn gpu_target(&self, target: i32) -> (bool, i32) {
         let vivo = self.model.is_vivo_zen_pro();
         let eco = self.read_scalar(gpu_eco_device(vivo));
         // MUX 直连独显时不切换。
@@ -1061,9 +1099,14 @@ impl Control {
     pub fn write_keyboard(&self) -> Result<(), String> {
         self.gate()?;
         self.init_light();
-        self.send_power(self.light_power())?;
-        self.light_level(None)?;
-        self.light_effect()?;
+        if self.is("skip_aura") {
+            self.known().keyboard = true;
+            return Ok(());
+        }
+        // 与源码一样，前一步不成功也继续：有的机型没有亮灯时机，灯效仍然能写。
+        let power = self.send_power(self.light_power());
+        let level = self.light_level(None);
+        self.light_effect().and(power).and(level)?;
         self.known().keyboard = true;
         Ok(())
     }
@@ -1086,10 +1129,17 @@ impl Control {
             return Ok(());
         };
         self.gate()?;
-        if visual::splendid_path().is_none() || !visual::available(mode) {
+        let modes = visual::modes(&self.model);
+        let (Some(mode), Some(temperature)) = (
+            modes.get(mode).copied(),
+            visual::TEMPERATURES.get(temperature),
+        ) else {
+            return Ok(());
+        };
+        if !visual::available(&self.model, mode) {
             return Ok(());
         }
-        visual::set(&self.model, mode, temperature)
+        self.set_visual(mode, *temperature, true)
     }
 
     /// `ReadPowerSource`：接着电源但不是圆口充电器。读不到时当作圆口。
@@ -1256,7 +1306,12 @@ impl Control {
             }
             _ => return Err(not_reported()),
         };
-        Ok(light_change(previous, requested, move |control| {
+        let name = |light| match light {
+            KeyboardLight::Mode(mode) => light_mode_name(self.shown_light_mode(mode)),
+            light => light_name(light),
+        };
+        let (before, after) = (name(previous), name(requested));
+        let mut proposal = light_change(previous, requested, move |control| {
             control.restore_on_error(control.send_look(look.with(requested)), || {
                 control.send_look(look)
             })?;
@@ -1268,15 +1323,18 @@ impl Control {
                 KeyboardLight::Level(_) | KeyboardLight::Power(_) => {}
             });
             Ok(())
-        }))
+        });
+        (proposal.before, proposal.after) = (before, after);
+        Ok(proposal)
     }
 
     /// AsusSplendid.exe 只报告是否接受命令，同样由用户目视确认。
     fn visual_mode(&self, mode: usize, temperature: usize) -> Result<Proposal, String> {
-        if mode >= visual::MODES.len() || temperature >= visual::TEMPERATURES.len() {
-            return Err(range_error(0, visual::MODES.len() as i32 - 1));
+        let modes = visual::modes(&self.model);
+        if mode >= modes.len() || temperature >= visual::TEMPERATURES.len() {
+            return Err(range_error(0, modes.len() as i32 - 1));
         }
-        if !visual::available(mode) {
+        if !visual::available(&self.model, modes[mode]) {
             return Err(t!(
                 "E-Reading needs the ASUS colour profile Asus_Monochrome.icm, which is not installed.",
                 "E-Reading 需要 ASUS 色彩設定檔 Asus_Monochrome.icm，這台電腦沒有安裝。",
@@ -1285,15 +1343,17 @@ impl Control {
         }
         let previous = self.visual();
         differs(&previous, &(mode, temperature))?;
-        let name = |(mode, temperature): (usize, usize)| {
-            format!(
-                "{} {}",
-                visual::name(mode),
-                visual::TEMPERATURES[temperature]
-            )
+        let value = move |(mode, temperature): (usize, usize)| {
+            let mode = modes.get(mode).copied().unwrap_or(modes[0]);
+            let temperature = visual::TEMPERATURES.get(temperature);
+            (mode, temperature.copied().unwrap_or(50))
+        };
+        let name = |setting| {
+            let (mode, temperature) = value(setting);
+            format!("{} {temperature}", visual::name(mode))
         };
         let (before, after) = (name(previous), name((mode, temperature)));
-        let model = self.model.clone();
+        let (old, new) = (value(previous), value((mode, temperature)));
         Ok(Proposal {
             what: t!("Screen colours", "螢幕色彩", "屏幕色彩"),
             title: String::new(),
@@ -1303,8 +1363,8 @@ impl Control {
             after,
             undo: Some(Action::Visual(previous.0, previous.1)),
             run: Box::new(move |control| {
-                control.restore_on_error(visual::set(&model, mode, temperature), || {
-                    visual::set(&model, previous.0, previous.1)
+                control.restore_on_error(control.set_visual(new.0, new.1, false), || {
+                    control.set_visual(old.0, old.1, false)
                 })?;
                 control.remember(|memory| memory.visual = Some((mode, temperature)));
                 Ok(sent_proof())
@@ -1327,7 +1387,7 @@ impl Control {
     }
 }
 
-fn immediate(
+pub(crate) fn immediate(
     what: String,
     before: String,
     after: String,
@@ -1418,7 +1478,7 @@ fn custom_proof(applied: bool) -> String {
 }
 
 /// 键盘灯和屏幕色彩读不回来。
-fn sent_proof() -> String {
+pub(crate) fn sent_proof() -> String {
     t!(
         "Sent; the device cannot report it",
         "已送出，裝置無法回報結果",
@@ -1553,7 +1613,7 @@ fn refresh_rate(requested: u32) -> Result<Proposal, String> {
 }
 
 /// 已经是这个值时与源码一样什么也不做；空文字表示不用提示。
-fn differs<T: PartialEq>(current: &T, requested: &T) -> Result<(), String> {
+pub(crate) fn differs<T: PartialEq>(current: &T, requested: &T) -> Result<(), String> {
     if current == requested {
         return Err(String::new());
     }
@@ -1592,7 +1652,7 @@ fn driver_proof() -> String {
     )
 }
 
-fn windows_proof() -> String {
+pub(crate) fn windows_proof() -> String {
     t!(
         "Read back from Windows",
         "已由 Windows 讀回",
@@ -1624,7 +1684,7 @@ pub fn apply_at_boot(model: ModelIdentity, memory: Memory) -> Result<(), String>
     result
 }
 
-fn administrator_needed() -> String {
+pub(crate) fn administrator_needed() -> String {
     t!(
         "Windows allows this only for an administrator. Quit this app and start it with Run as administrator.",
         "Windows 只允許系統管理員變更這項設定。請結束本程式，再以系統管理員身分執行。",
@@ -1632,7 +1692,7 @@ fn administrator_needed() -> String {
     )
 }
 
-fn on_off(on: bool) -> String {
+pub(crate) fn on_off(on: bool) -> String {
     if on {
         t!("on", "開啟", "开启")
     } else {
@@ -1694,6 +1754,7 @@ pub fn light_mode_name(mode: i32) -> String {
         25 => t!("Zone Test", "燈區測試", "灯区测试"),
         26 => t!("Audio Spectrum", "音樂頻譜", "音乐频谱"),
         27 => t!("Audio Pulse", "音樂律動", "音乐律动"),
+        28 => t!("Custom", "自訂", "自定义"),
         _ => t!("Static", "恆亮", "常亮"),
     }
 }
@@ -1753,7 +1814,7 @@ fn read_switch(device: DeviceId) -> Result<i32, String> {
     }
 }
 
-fn not_reported() -> String {
+pub(crate) fn not_reported() -> String {
     t!(
         "The firmware does not report this setting.",
         "韌體沒有回報這項設定。",

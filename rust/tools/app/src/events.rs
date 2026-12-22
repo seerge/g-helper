@@ -22,8 +22,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, MSG,
     PBT_APMPOWERSTATUSCHANGE, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE,
     RegisterClassW, RegisterDeviceNotificationW, WINEVENT_OUTOFCONTEXT, WM_DEVICECHANGE,
-    WM_ENDSESSION, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE, WNDCLASSW, WTS_CONSOLE_CONNECT,
-    WTS_SESSION_LOCK, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
+    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    WTS_CONSOLE_CONNECT, WTS_SESSION_LOCK, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
 };
 use windows_sys::core::GUID;
 
@@ -40,6 +40,10 @@ pub enum Event {
     PowerStatus,
     /// 接上或拔掉了 HID 设备。
     HidChanged,
+    /// Windows 的省电模式打开或关闭。
+    EnergySaver(bool),
+    /// 屏幕的数量、分辨率或刷新率变了。
+    DisplayChanged,
     /// 即将睡眠；处理完才返回。
     Suspending,
     /// 正在关机或注销；处理完才返回。
@@ -47,6 +51,8 @@ pub enum Event {
 }
 
 const CONSOLE_DISPLAY_STATE: GUID = GUID::from_u128(0x6fe69556_704a_47a0_8f24_c28d936fda47);
+/// `EnergySaverStatus`。
+const ENERGY_SAVER: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
 const HID_INTERFACE: GUID = GUID::from_u128(0x4d1e55b2_f16f_11cf_88cb_001111000030);
 const LID_SWITCH: GUID = GUID::from_u128(0xba3e0f4d_b817_4094_a2d1_d56379e6a0f3);
 /// `HasAnyFocus(trayClick)`：点托盘会先抢走焦点，刚失去的仍算有。
@@ -89,7 +95,7 @@ pub fn listen(handler: impl Fn(Event) + Send + 'static) {
                 crate::journal::write("Windows events are unavailable");
                 return;
             }
-            for setting in [CONSOLE_DISPLAY_STATE, LID_SWITCH] {
+            for setting in [CONSOLE_DISPLAY_STATE, LID_SWITCH, ENERGY_SAVER] {
                 RegisterPowerSettingNotification(window, &setting, DEVICE_NOTIFY_WINDOW_HANDLE);
             }
             let interface = DEV_BROADCAST_DEVICEINTERFACE_W {
@@ -130,6 +136,7 @@ unsafe extern "system" fn procedure(
 ) -> LRESULT {
     let event = match (message, wparam as u32) {
         (WM_DEVICECHANGE, DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) => Some(Event::HidChanged),
+        (WM_DISPLAYCHANGE, _) => Some(Event::DisplayChanged),
         (WM_ENDSESSION, 1..) => Some(Event::Ending),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK) => Some(Event::Locked),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK | WTS_SESSION_LOGON | WTS_CONSOLE_CONNECT) => {
@@ -141,7 +148,9 @@ unsafe extern "system" fn procedure(
         (WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE) => {
             let setting = unsafe { &*(lparam as *const POWERBROADCAST_SETTING) };
             let lid = setting.PowerSetting.data1 == LID_SWITCH.data1;
+            let saver = setting.PowerSetting.data1 == ENERGY_SAVER.data1;
             match (lid, setting.Data[0]) {
+                (_, state) if saver => Some(Event::EnergySaver(state != 0)),
                 (true, 0) => Some(Event::LidClosed),
                 (true, 1) => Some(Event::LidOpened),
                 (false, 0) => Some(Event::DisplayOff),

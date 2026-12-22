@@ -4,6 +4,9 @@
 //! 需要改硬件设置的按键只发出请求，仍走界面上的确认。
 //! 其他程序已占用的组合键注册失败后跳过。
 
+use asus_planner::input::dispatcher::{
+    MODIFIER_ALT, MODIFIER_CONTROL, MODIFIER_SHIFT, MODIFIER_WIN, parse_modifier_keys,
+};
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, PoisonError, mpsc};
@@ -17,11 +20,12 @@ use windows_sys::Win32::System::Power::SetSuspendState;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOD_ALT,
-    MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, SendInput, UnregisterHotKey, VK_CONTROL,
-    VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F7, VK_F8, VK_F9, VK_F11, VK_F12, VK_F13, VK_F14, VK_F15,
-    VK_F16, VK_F17, VK_F18, VK_F19, VK_F20, VK_F24, VK_LWIN, VK_MEDIA_NEXT_TRACK,
-    VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_O, VK_P, VK_SNAPSHOT, VK_VOLUME_DOWN,
-    VK_VOLUME_MUTE, VK_VOLUME_UP,
+    MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey, SendInput, UnregisterHotKey,
+    VK_CONTROL, VK_DOWN, VK_END, VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9,
+    VK_F11, VK_F12, VK_F13, VK_F14, VK_F15, VK_F16, VK_F17, VK_F18, VK_F19, VK_F20, VK_F21, VK_F24,
+    VK_HOME, VK_LEFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
+    VK_NEXT, VK_O, VK_P, VK_PRIOR, VK_RIGHT, VK_SNAPSHOT, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
+    VK_VOLUME_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_APP, WM_HOTKEY,
@@ -47,9 +51,13 @@ pub enum Hotkey {
     MouseCombo(u16),
     /// ROG 键盘的四个启动键。
     Launch(u16),
-    /// 以下只有 ROG Ally 有。
+    /// 屏幕亮度加或减。
     Brightness(bool),
+    /// 双屏机型的第二屏，或 OLED 调光。
+    Dim(i32),
     XgMobile,
+    /// 以下只有 ROG Ally 有。
+    Touchscreen,
     Controller,
     FpsLimit,
 }
@@ -57,41 +65,89 @@ pub enum Hotkey {
 const FN_LOCK: u32 = WM_APP + 1;
 const VOLUME_KEYS: u32 = WM_APP + 2;
 const DEVICE_KEYS: u32 = WM_APP + 3;
+const ARROW_KEYS: u32 = WM_APP + 4;
 const NONE: u32 = 0;
-const MAIN: u32 = MOD_CONTROL | MOD_SHIFT;
-const ALTERNATE: u32 = MAIN | MOD_ALT;
+/// 键盘的启动键固定用这组修饰键。
+const ALTERNATE: u32 = MOD_CONTROL | MOD_SHIFT | MOD_ALT;
 
-/// 固定注册的组合键，来自源码的默认绑定。
-const FIXED: [(u32, u16); 17] = [
-    (MAIN, VK_F5),
-    (ALTERNATE, VK_F5),
-    (MAIN, VK_F12),
-    (ALTERNATE, VK_O),
-    (ALTERNATE, VK_F13),
-    (ALTERNATE, VK_F14),
-    (ALTERNATE, VK_F15),
-    (ALTERNATE, VK_F16),
-    (ALTERNATE, VK_F17),
-    (ALTERNATE, VK_F18),
-    (ALTERNATE, VK_F19),
-    (ALTERNATE, VK_F20),
-    (MOD_CONTROL, VK_VOLUME_DOWN),
-    (MOD_CONTROL, VK_VOLUME_UP),
-    (MOD_SHIFT, VK_VOLUME_DOWN),
-    (MOD_SHIFT, VK_VOLUME_UP),
-    (MAIN, VK_F20),
-];
-/// ROG Ally 另外登记的组合键。源码的 F6 切换触控屏，没有移植。
-const ALLY: [(u32, u16); 5] = [
-    (ALTERNATE, VK_F1),
-    (ALTERNATE, VK_F2),
-    (ALTERNATE, VK_F3),
-    (ALTERNATE, VK_F4),
-    (ALTERNATE, VK_F9),
-];
-const ALLY_BASE: i32 = 30;
+/// 登记一次就不再变的组合键和它们的动作（`RegisterKeys`）。
+pub type Table = Vec<(u32, u16, Hotkey)>;
+
+/// `keybind_*`、`modifier_keybind*` 和 `skip_hotkeys` 可以改掉默认的组合键。
+/// `dim` 为双屏机型，或有 OLED 屏的 Vivobook、Zenbook 和 ProArt。
+pub fn table(
+    ally: bool,
+    dim: bool,
+    option: impl Fn(&str) -> Option<i32>,
+    text: impl Fn(&str) -> Option<String>,
+) -> Table {
+    let key = |name: &str, default: u16| {
+        option(&format!("keybind_{name}")).map_or(default, |key| u16::try_from(key).unwrap_or(0))
+    };
+    let modifiers = |name: &str, default: u8| {
+        let bits = parse_modifier_keys(&text(name).unwrap_or_default(), default);
+        [
+            (MODIFIER_WIN, MOD_WIN),
+            (MODIFIER_SHIFT, MOD_SHIFT),
+            (MODIFIER_CONTROL, MOD_CONTROL),
+            (MODIFIER_ALT, MOD_ALT),
+        ]
+        .into_iter()
+        .filter(|(bit, _)| bits & bit != 0)
+        .fold(NONE, |all, (_, modifier)| all | modifier)
+    };
+    let main = modifiers("modifier_keybind", MODIFIER_SHIFT | MODIFIER_CONTROL);
+    let alternate = modifiers(
+        "modifier_keybind_alt",
+        MODIFIER_SHIFT | MODIFIER_CONTROL | MODIFIER_ALT,
+    );
+    let mut table = vec![
+        (main, key("profile", VK_F5), Hotkey::CycleMode(false)),
+        (alternate, key("profile", VK_F5), Hotkey::CycleMode(true)),
+        (main, key("app", VK_F12), Hotkey::ToggleWindow),
+        (alternate, key("overlay", VK_O), Hotkey::ToggleOverlay),
+    ];
+    if option("skip_hotkeys") != Some(1) {
+        if dim {
+            table.push((alternate, VK_F7, Hotkey::Dim(-10)));
+            table.push((alternate, VK_F8, Hotkey::Dim(10)));
+        }
+        table.extend([
+            (alternate, VK_F13, Hotkey::ToggleRefresh),
+            (alternate, VK_F14, Hotkey::GpuEco(1)),
+            (alternate, VK_F15, Hotkey::GpuEco(0)),
+            (alternate, key("profile_0", VK_F17), Hotkey::Mode(0)),
+            (alternate, key("profile_1", VK_F18), Hotkey::Mode(1)),
+            (alternate, key("profile_2", VK_F16), Hotkey::Mode(2)),
+            (alternate, key("profile_3", VK_F19), Hotkey::Mode(3)),
+            (alternate, key("profile_4", VK_F20), Hotkey::Mode(4)),
+            (alternate, key("xgm", VK_F21), Hotkey::XgMobile),
+            (MOD_CONTROL, VK_VOLUME_DOWN, Hotkey::Brightness(false)),
+            (MOD_CONTROL, VK_VOLUME_UP, Hotkey::Brightness(true)),
+            (MOD_SHIFT, VK_VOLUME_DOWN, Hotkey::KeyboardLevel(-1)),
+            (MOD_SHIFT, VK_VOLUME_UP, Hotkey::KeyboardLevel(1)),
+            (main, VK_F20, Hotkey::MicMute),
+        ]);
+    }
+    if ally {
+        table.extend([
+            (alternate, VK_F1, Hotkey::Brightness(false)),
+            (alternate, VK_F2, Hotkey::Brightness(true)),
+            (alternate, VK_F3, Hotkey::XgMobile),
+            (alternate, VK_F4, Hotkey::Controller),
+            (alternate, VK_F6, Hotkey::Touchscreen),
+            (alternate, VK_F9, Hotkey::FpsLimit),
+        ]);
+    }
+    table.retain(|(_, key, _)| *key != 0);
+    table
+}
+
 /// 改绑的 M1、M2 占用这两个编号。
 const VOLUME_BASE: i32 = 50;
+/// 方向键锁占用的四个编号。
+const ARROW_BASE: i32 = 60;
+const ARROWS: [u16; 4] = [VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN];
 /// 外设用的快捷键编号从这里开始。
 const DEVICE_BASE: i32 = 200;
 const COMBO_KEYS: u16 = 12;
@@ -108,7 +164,6 @@ pub struct FnKeys {
     pub media: bool,
     /// Z13 和 Duo 的 F11 循环键盘亮度。
     pub backlight_f11: bool,
-    pub ally: bool,
 }
 
 pub struct Hotkeys {
@@ -116,7 +171,7 @@ pub struct Hotkeys {
 }
 
 impl Hotkeys {
-    pub fn start(keys: FnKeys, notify: impl Fn(Hotkey) + Send + 'static) -> Self {
+    pub fn start(keys: FnKeys, table: Table, notify: impl Fn(Hotkey) + Send + 'static) -> Self {
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             let mut message = MSG::default();
@@ -124,20 +179,21 @@ impl Hotkeys {
                 // 先建立消息队列，之后其他线程才能投递。
                 PeekMessageW(&mut message, null_mut(), 0, 0, PM_NOREMOVE);
                 let _ = sender.send(GetCurrentThreadId());
-                for (id, (modifiers, key)) in (0..).zip(FIXED) {
-                    RegisterHotKey(null_mut(), id, modifiers, u32::from(key));
-                }
-                for (id, (modifiers, key)) in
-                    (ALLY_BASE..).zip(ALLY.into_iter().filter(|_| keys.ally))
-                {
-                    RegisterHotKey(null_mut(), id, modifiers, u32::from(key));
+                // 编号到 `VOLUME_BASE` 为止。
+                for (id, (modifiers, key, _)) in (0..VOLUME_BASE).zip(&table) {
+                    RegisterHotKey(null_mut(), id, *modifiers, u32::from(*key));
                 }
                 while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
                     match message.message {
                         FN_LOCK => register_fn_keys(message.wParam != 0),
                         DEVICE_KEYS => register_device_keys(message.wParam),
                         VOLUME_KEYS => register_volume_keys(message.wParam),
+                        ARROW_KEYS => register_arrow_keys(message.wParam != 0),
                         WM_HOTKEY => {
+                            if let Some((.., hotkey)) = table.get(message.wParam) {
+                                notify(*hotkey);
+                                continue;
+                            }
                             let modifiers = message.lParam as u32 & 0xffff;
                             let key = (message.lParam as u32 >> 16) as u16;
                             if let Some(hotkey) = pressed(modifiers, key, keys) {
@@ -156,6 +212,11 @@ impl Hotkeys {
 
     pub fn set_fn_lock(&self, enabled: bool) {
         unsafe { PostThreadMessageW(self.thread, FN_LOCK, usize::from(enabled), 0) };
+    }
+
+    /// 方向键锁：方向键当作 Home、End、PageUp 和 PageDown。
+    pub fn set_arrow_lock(&self, enabled: bool) {
+        unsafe { PostThreadMessageW(self.thread, ARROW_KEYS, usize::from(enabled), 0) };
     }
 
     /// 鼠标绑定用到的组合键动作码（0x68 起），和设了命令的启动键。
@@ -204,6 +265,17 @@ unsafe fn register_volume_keys(keys: usize) {
     }
 }
 
+unsafe fn register_arrow_keys(enabled: bool) {
+    for (id, key) in (ARROW_BASE..).zip(ARROWS) {
+        unsafe {
+            UnregisterHotKey(null_mut(), id);
+            if enabled {
+                RegisterHotKey(null_mut(), id, NONE, u32::from(key));
+            }
+        }
+    }
+}
+
 unsafe fn register_fn_keys(enabled: bool) {
     for index in 0..=VK_F11 - VK_F1 {
         let id = FN_BASE + i32::from(index);
@@ -221,11 +293,6 @@ unsafe fn register_fn_keys(enabled: bool) {
 fn pressed(modifiers: u32, key: u16, keys: FnKeys) -> Option<Hotkey> {
     match (modifiers, key) {
         (NONE, VK_F13..=VK_F24) => return Some(Hotkey::MouseCombo(key - VK_F13)),
-        (ALTERNATE, VK_F1) if keys.ally => return Some(Hotkey::Brightness(false)),
-        (ALTERNATE, VK_F2) if keys.ally => return Some(Hotkey::Brightness(true)),
-        (ALTERNATE, VK_F3) if keys.ally => return Some(Hotkey::XgMobile),
-        (ALTERNATE, VK_F4) if keys.ally => return Some(Hotkey::Controller),
-        (ALTERNATE, VK_F9) if keys.ally => return Some(Hotkey::FpsLimit),
         (ALTERNATE, VK_F1..=VK_F4) => return Some(Hotkey::Launch(key - VK_F1)),
         (NONE, VK_F2) if keys.no_m_keys => press(&[VK_VOLUME_DOWN]),
         (NONE, VK_F3) if keys.no_m_keys => press(&[VK_VOLUME_UP]),
@@ -236,32 +303,20 @@ fn pressed(modifiers: u32, key: u16, keys: FnKeys) -> Option<Hotkey> {
         (NONE, VK_F4) if keys.media => press(&[VK_MEDIA_NEXT_TRACK]),
         (NONE, VK_VOLUME_DOWN) => return Some(Hotkey::Slot("m1")),
         (NONE, VK_VOLUME_UP) => return Some(Hotkey::Slot("m2")),
-        (ALTERNATE, VK_O) => return Some(Hotkey::ToggleOverlay),
-        (MAIN, VK_F12) => return Some(Hotkey::ToggleWindow),
-        (MAIN, VK_F20) => return Some(Hotkey::MicMute),
-        (MAIN, VK_F5) => return Some(Hotkey::CycleMode(false)),
-        (ALTERNATE, VK_F5) => return Some(Hotkey::CycleMode(true)),
-        (ALTERNATE, VK_F13) => return Some(Hotkey::ToggleRefresh),
-        (ALTERNATE, VK_F14) => return Some(Hotkey::GpuEco(1)),
-        (ALTERNATE, VK_F15) => return Some(Hotkey::GpuEco(0)),
-        (ALTERNATE, VK_F16) => return Some(Hotkey::Mode(2)),
-        (ALTERNATE, VK_F17) => return Some(Hotkey::Mode(0)),
-        (ALTERNATE, VK_F18) => return Some(Hotkey::Mode(1)),
-        (ALTERNATE, VK_F19) => return Some(Hotkey::Mode(3)),
-        (ALTERNATE, VK_F20) => return Some(Hotkey::Mode(4)),
-        (MOD_SHIFT, VK_VOLUME_DOWN) => return Some(Hotkey::KeyboardLevel(-1)),
-        (MOD_SHIFT, VK_VOLUME_UP) => return Some(Hotkey::KeyboardLevel(1)),
-        (MOD_CONTROL, VK_VOLUME_DOWN) | (NONE, VK_F7) => adjust_brightness(-10),
-        (MOD_CONTROL, VK_VOLUME_UP) | (NONE, VK_F8) => adjust_brightness(10),
+        (NONE, VK_LEFT) => press(&[VK_HOME]),
+        (NONE, VK_RIGHT) => press(&[VK_END]),
+        (NONE, VK_UP) => press(&[VK_PRIOR]),
+        (NONE, VK_DOWN) => press(&[VK_NEXT]),
+        (NONE, VK_F7) => return Some(Hotkey::Brightness(false)),
+        (NONE, VK_F8) => return Some(Hotkey::Brightness(true)),
         (NONE, key) => match key - VK_F1 + 1 {
             1 => press(&[VK_VOLUME_MUTE]),
             2 => return Some(Hotkey::KeyboardLevel(-1)),
             3 => return Some(Hotkey::KeyboardLevel(1)),
             4 => return Some(Hotkey::Slot("fnf4")),
-            5 => return Some(Hotkey::CycleMode(false)),
+            5 => return Some(Hotkey::Slot("fnf5")),
             6 => press(&[VK_SNAPSHOT]),
             9 => press(&[VK_LWIN, VK_P]),
-            // 源码在 ROG 上写 HID 报文；这里用它给其他机型的 Windows 快捷键。
             10 => return Some(Hotkey::Touchpad),
             11 => sleep(),
             _ => {}
@@ -289,7 +344,10 @@ pub fn sleep() {
 /// 依次按下、反向松开。
 pub fn press(keys: &[u16]) {
     let input = |key: u16, up: bool| {
-        let extended = if matches!(key, VK_SNAPSHOT | VK_LWIN) {
+        let extended = if matches!(
+            key,
+            VK_SNAPSHOT | VK_LWIN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT
+        ) {
             KEYEVENTF_EXTENDEDKEY
         } else {
             0
@@ -324,8 +382,8 @@ const SET_BRIGHTNESS: u32 = 0x0023_049c;
 /// `DISPLAYPOLICY_BOTH`：交流电和电池共用。
 const POLICY_BOTH: u8 = 3;
 
-/// 内屏亮度，读出当前电源对应的值后加减并写回。
-pub fn adjust_brightness(delta: i32) {
+/// 内屏亮度，读出当前电源对应的值后加减并写回，返回新的亮度。
+pub fn adjust_brightness(delta: i32) -> Option<u8> {
     unsafe {
         let name = crate::snapshot::wide(r"\\.\LCD");
         let device = CreateFileW(
@@ -338,17 +396,19 @@ pub fn adjust_brightness(delta: i32) {
             null_mut(),
         );
         if device.is_null() || device as isize == -1 {
-            return;
+            return None;
         }
         let mut state = [0u8; 3];
         let mut returned = 0;
+        let mut set = None;
         if control(device, QUERY_BRIGHTNESS, &[], &mut state, &mut returned) && returned == 3 {
             let current = if state[0] == 2 { state[2] } else { state[1] };
             let next = (i32::from(current) + delta).clamp(0, 100) as u8;
             let request = [POLICY_BOTH, next, next];
-            control(device, SET_BRIGHTNESS, &request, &mut [], &mut returned);
+            set = control(device, SET_BRIGHTNESS, &request, &mut [], &mut returned).then_some(next);
         }
         CloseHandle(device);
+        set
     }
 }
 
@@ -370,5 +430,38 @@ unsafe fn control(
             returned,
             null_mut(),
         ) != 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hotkeys_follow_the_original_configuration() {
+        let default = table(false, false, |_| None, |_| None);
+        let main = MOD_CONTROL | MOD_SHIFT;
+        assert!(default.contains(&(main, VK_F5, Hotkey::CycleMode(false))));
+        assert!(default.contains(&(ALTERNATE, VK_F16, Hotkey::Mode(2))));
+        assert!(default.contains(&(ALTERNATE, VK_F21, Hotkey::XgMobile)));
+        assert!(!default.iter().any(|(_, key, _)| *key == VK_F7));
+        // 所有机型合起来也不会碰到改绑音量键的编号。
+        assert!(table(true, true, |_| None, |_| None).len() < VOLUME_BASE as usize);
+
+        let option = |key: &str| match key {
+            "keybind_profile" => Some(0),
+            "keybind_app" => Some(i32::from(VK_F9)),
+            "skip_hotkeys" => Some(1),
+            _ => None,
+        };
+        let text = |key: &str| (key == "modifier_keybind").then(|| String::from("win-alt"));
+        let changed = table(false, true, option, text);
+        assert_eq!(
+            changed,
+            [
+                (MOD_WIN | MOD_ALT, VK_F9, Hotkey::ToggleWindow),
+                (ALTERNATE, VK_O, Hotkey::ToggleOverlay),
+            ]
+        );
     }
 }

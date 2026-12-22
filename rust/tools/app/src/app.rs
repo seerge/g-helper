@@ -6,9 +6,11 @@ use crate::curve_edit::{self, Curves};
 use crate::events::{self, Event};
 use crate::hotkeys::{FnKeys, Hotkey, Hotkeys};
 use crate::keyboard_light::{KeyboardLight, REAR_MODES};
+use crate::keys::Extras;
 use crate::overlay::GameOverlay;
 use crate::peripherals::manager::{Command, Devices};
 use crate::prefs::Prefs;
+use crate::screen::Choice;
 use crate::self_update::{self, Outcome};
 use crate::snapshot::{Reader, Snapshot, detected_identity, registry_string, timestamp, wide};
 use crate::text::Language;
@@ -16,17 +18,17 @@ use crate::windows_settings::{
     PlanSetting, PowerMode, external_display, on_ac_power, read_plan_setting,
 };
 use crate::{
-    buttons, hotkeys, journal, keys, overlay_data, services, smu, startup, t, updates, visual,
+    ambient, buttons, care, dynamic_lighting, hotkeys, journal, keys, nvidia_reader, overlay_data,
+    services, smu, startup, status_format, t, updates, visual,
 };
 use asus_acpi::write::Extra;
 use asus_model::ModelIdentity;
 use asus_planner::fan::{Range, chart_y_label, default_curve, ranges};
-use asus_planner::input::aura::{has_random_color, has_second_color};
+use asus_planner::input::aura::{CUSTOM, has_random_color, has_second_color};
 use asus_planner::input::dispatcher::{
     Action as KeyAction, BacklightIdle, EventContext, KeyCommandPlan, backlight_idle,
     event_actions, key_command_plan, next_backlight,
 };
-use asus_planner::input::mkey::Binding;
 use asus_planner::ppt::ppt_limits;
 use asus_planner::updates::{Release, Update, UpdateStatus, bios_and_model};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -62,6 +64,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 mod gadgets;
+mod options;
 use crate::ally::manager::{Ally, Command as AllyCommand, fps_text};
 use crate::matrix::manager::{Command as MatrixCommand, Matrix};
 use gadgets::{Gadgets, parse_color};
@@ -73,7 +76,7 @@ pub mod ui {
 use ui::{
     App, Binding as KeyBinding, Change, ClassicExtra, ClassicFans, ClassicOverlay, ClassicUpdates,
     ClassicWindow, CurvePoint, Dialog, Extra as ExtraRow, Light, ModernPanel, ModernWindow,
-    Reading, Status, Toast, Tray, UpdateRow, Words,
+    OptionRow, Reading, Status, Toast, Tray, UpdateRow, Words,
 };
 
 const SENSOR_INTERVAL: Duration = Duration::from_secs(1);
@@ -86,12 +89,14 @@ const AUTO_INTERVAL: Duration = Duration::from_secs(3);
 const WAKE_INTERVAL: Duration = Duration::from_secs(10);
 /// `powerSettleTimer`：插拔充电器后等状态稳定。
 const POWER_SETTLE: Duration = Duration::from_secs(2);
+/// 插拔充电器的固件事件（`OnChargerEvent`）。
+const CHARGER_EVENT: i32 = 123;
 /// `modeToggleTimer`：连按切换键时只写最后选中的模式。
-const MODE_DELAY: Duration = Duration::from_secs(1);
+const MODE_DELAY: i32 = 1000;
 /// `AutoGPUMode(delay: 1000)`。
 const GPU_DELAY: Duration = Duration::from_secs(1);
-/// `reapplyTimer`。
-const TUNING_INTERVAL: Duration = Duration::from_secs(30);
+/// `reapplyTimer` 的默认间隔（秒）。
+const TUNING_INTERVAL: i32 = 30;
 /// 每次检查按键，每五次更新一次读数。
 const OVERLAY_POLL: Duration = Duration::from_millis(200);
 /// 没有别的事时读取线程睡多久。
@@ -107,6 +112,12 @@ const GPU_IDLE: Duration = Duration::from_secs(10);
 const TOAST_TIME: Duration = Duration::from_secs(2);
 /// 询问是否更新本程序的对话框，见 `Dialog.kind`。
 const OFFER: i32 = 3;
+/// 询问是否重启；没有等待确认的写入时表示已经写好了。
+const RESTART: i32 = 2;
+/// 询问要不要打开 ASUS 的卸载程序网页。
+const UNINSTALLER: i32 = 4;
+const ARMOURY_UNINSTALLER: &str =
+    "https://dlcdnets.asus.com/pub/ASUS/mb/14Utilities/Armoury_Crate_Uninstall_Tool.zip";
 /// 这个服务运行时由它处理功能键。
 pub const OPTIMIZATION: &str = "AsusOptimization";
 
@@ -151,7 +162,7 @@ impl Request {
             ends_auto: None,
             undoes: None,
             // 换 MUX 会重启电脑，与源码一样先问。
-            asks: matches!(action, Action::GpuMux(_)),
+            asks: restarts(action),
         }
     }
 
@@ -164,6 +175,7 @@ impl Request {
             (Action::Keyboard(one), Action::Keyboard(two)) => {
                 discriminant(&one) == discriminant(&two)
             }
+            (Action::Option(one), Action::Option(two)) => discriminant(&one) == discriminant(&two),
             (one, two) => discriminant(&one) == discriminant(&two),
         }
     }
@@ -179,6 +191,14 @@ impl Request {
                 | Action::AsusServices(_)
         )
     }
+}
+
+/// 写入后要重启电脑，所以先问。
+fn restarts(action: Action) -> bool {
+    matches!(
+        action,
+        Action::GpuMux(_) | Action::Option(Choice::Fhd(_) | Choice::Cores(..))
+    )
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -205,6 +225,12 @@ struct Lists {
     bios: Rc<VecModel<UpdateRow>>,
     drivers: Rc<VecModel<UpdateRow>>,
     bindings: Rc<VecModel<KeyBinding>>,
+    /// 只有部分机型有的开关和下拉框，以及可选的核心数。
+    checks: Rc<VecModel<OptionRow>>,
+    choices: Rc<VecModel<OptionRow>>,
+    e_cores: Rc<VecModel<SharedString>>,
+    p_cores: Rc<VecModel<SharedString>>,
+    gamuts: Rc<VecModel<SharedString>>,
 }
 
 struct Core {
@@ -225,8 +251,22 @@ struct Core {
     /// 快捷键连按开始时的模式。
     cycled_from: Option<i32>,
     mode_timer: slint::Timer,
+    /// 读到的功耗上限（`labelRisky`）。
+    tuning_note: String,
     power_timer: slint::Timer,
     toast_timer: slint::Timer,
+    dimming_timer: slint::Timer,
+    screenpad_timer: slint::Timer,
+    /// 现在的能效核和性能核在列表中的序号。
+    cores: (i32, i32),
+    /// 可选的色域；没有色彩配置时为空，画面设置随之隐藏。
+    gamuts: Vec<(i32, &'static str)>,
+    /// 没有色彩配置，但 ASUS 网站上有这个机型的。
+    color_profiles: bool,
+    energy_saver: bool,
+    armoury: bool,
+    /// `gpuError`。
+    gpu_error: Option<String>,
     /// 已安装和正在运行的 ASUS 服务数量。
     asus_services: (usize, usize),
     cpu_name: String,
@@ -317,7 +357,7 @@ pub fn run() -> Result<(), String> {
     let model = detected_identity();
     let control = Arc::new(Control::new(model.clone(), prefs.memory.clone()));
     control.attach_lights();
-    let visible = Arc::new(AtomicBool::new(false));
+    let visible = Arc::new(AtomicBool::new(control.is("sensors_always")));
     let (reader, requests) = mpsc::channel();
     spawn_reader(
         model.clone(),
@@ -349,12 +389,23 @@ pub fn run() -> Result<(), String> {
         },
     );
     let fn_keys = FnKeys {
-        ally: model.is_ally(),
         no_m_keys: model.no_m_keys(),
         media: model.media_keys(),
         backlight_f11: model.is_z13() || model.is_duo(),
     };
-    let hotkeys = Hotkeys::start(fn_keys, |hotkey| post(move |core| core.hotkey(hotkey)));
+    status_format::set_fahrenheit(control.is("fahrenheit"));
+    nvidia_reader::set_clock_limits(&nvidia_name(), |name| control.option(name));
+    services::STOP_ARMOURY.store(model.is_ally() || control.is("stop_ac"), Ordering::Release);
+    let table = hotkeys::table(
+        model.is_ally(),
+        model.is_duo() || model.is_vivo_zen_pro() && control.is_oled(),
+        |name| control.option(name),
+        |name| control.text(name),
+    );
+    let hotkeys = Hotkeys::start(fn_keys, table, |hotkey| {
+        post(move |core| core.hotkey(hotkey));
+    });
+    hotkeys.set_arrow_lock(model.is_duo() && control.is("arrow_lock"));
     let cpu_name = control.cpu.name.clone();
     let ranges = ranges(
         &model,
@@ -375,8 +426,17 @@ pub fn run() -> Result<(), String> {
         session_locked: false,
         cycled_from: None,
         mode_timer: slint::Timer::default(),
+        tuning_note: String::new(),
         power_timer: slint::Timer::default(),
         toast_timer: slint::Timer::default(),
+        dimming_timer: slint::Timer::default(),
+        screenpad_timer: slint::Timer::default(),
+        cores: (0, 0),
+        gamuts: Vec::new(),
+        color_profiles: false,
+        energy_saver: false,
+        armoury: false,
+        gpu_error: None,
         asus_services: services::asus_count(),
         cpu_name,
         font: interface_font(&locale),
@@ -416,7 +476,12 @@ pub fn run() -> Result<(), String> {
     };
     CORE.set(Some(core));
     buttons::listen(Arc::clone(&ending), |event| {
-        post(move |core| core.key_event(event, true));
+        post(move |core| {
+            if event == CHARGER_EVENT {
+                core.schedule_power_check();
+            }
+            core.key_event(event, true);
+        });
     });
     let keyboard = Arc::clone(&ending);
     keys::listen(
@@ -427,9 +492,16 @@ pub fn run() -> Result<(), String> {
     events::listen(move |event| {
         if event == Event::Ending {
             // 返回之后 Windows 随时会结束本程序。
+            log("GPU mode", ending.standard_mode_fix());
+            log("mode at shutdown", ending.reset_mode(false));
             log("charge limit at shutdown", ending.write_charge());
+            log("status LED", ending.auto_status_led(false));
             log("XG Mobile", ending.shut_down_xgm());
         } else if event == Event::Suspending {
+            log("GPU mode", ending.standard_mode_fix());
+            log("mode at shutdown", ending.reset_mode(false));
+            log("mode at sleep", ending.reset_mode(true));
+            log("status LED", ending.auto_status_led(false));
             log("XG Mobile", ending.shut_down_xgm());
         } else {
             post(move |core| core.event(event));
@@ -439,6 +511,7 @@ pub fn run() -> Result<(), String> {
         core.control.add_full_speed();
         core.tray
             .set_modes(ModelRc::from(Rc::clone(&core.lists.modes[0])));
+        core.find_gamuts();
         core.show_bindings();
         core.share_gpu_options();
         core.push();
@@ -488,14 +561,23 @@ pub fn run() -> Result<(), String> {
         });
     });
     let tuning = slint::Timer::default();
-    tuning.start(slint::TimerMode::Repeated, TUNING_INTERVAL, || {
-        with(|core| {
-            let settings = core.control.settings();
-            if settings.apply_tuning && settings.temperature_limit.is_some() {
-                core.background("CPU temperature limit", Control::repeat_temperature_limit);
-            }
-        });
+    let interval = with(|core| {
+        let seconds = core.control.option("reapply_time");
+        let seconds = seconds.unwrap_or(TUNING_INTERVAL);
+        u64::try_from(seconds)
+            .ok()
+            .filter(|seconds| *seconds > 0 && core.control.cpu.amd)
     });
+    if let Some(seconds) = interval.flatten() {
+        let interval = Duration::from_secs(seconds);
+        tuning.start(slint::TimerMode::Repeated, interval, || {
+            with(|core| {
+                if core.control.known().reapply {
+                    core.background("CPU tuning", Control::reapply_tuning);
+                }
+            });
+        });
+    }
     // 登录任务以高优先级启动它；抢先就绪之后不再占优先。
     unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS) };
     slint::run_event_loop_until_quit().map_err(|error| error.to_string())?;
@@ -547,10 +629,14 @@ fn display_model(model: &str) -> &str {
 
 /// Windows 显示语言的区域名称。
 fn ui_locale() -> String {
+    locale_name(unsafe { GetUserDefaultUILanguage() })
+}
+
+fn locale_name(language: u16) -> String {
     let mut buffer = [0u16; 85];
     let length = unsafe {
         LCIDToLocaleName(
-            u32::from(GetUserDefaultUILanguage()),
+            u32::from(language),
             buffer.as_mut_ptr(),
             buffer.len() as i32,
             0,
@@ -621,6 +707,10 @@ fn spawn_reader(
         let mut tried = false;
         let mut round = 0u32;
         let mut refresh = true;
+        let sensor_interval = control
+            .option("sensor_timer")
+            .filter(|wait| *wait > 0)
+            .map_or(SENSOR_INTERVAL, |wait| Duration::from_millis(wait as u64));
         loop {
             control.try_gpu_search(&mut reader);
             let shown = visible.load(Ordering::Acquire);
@@ -652,7 +742,7 @@ fn spawn_reader(
                 post(move |core| core.receive(snapshot));
             }
             refresh = if visible.load(Ordering::Acquire) {
-                match requests.recv_timeout(SENSOR_INTERVAL) {
+                match requests.recv_timeout(sensor_interval) {
                     Ok(()) => true,
                     Err(mpsc::RecvTimeoutError::Timeout) => false,
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
@@ -773,6 +863,11 @@ impl Lists {
             bios: Rc::new(VecModel::default()),
             drivers: Rc::new(VecModel::default()),
             bindings: Rc::new(VecModel::default()),
+            checks: Rc::new(VecModel::default()),
+            choices: Rc::new(VecModel::default()),
+            e_cores: Rc::new(VecModel::default()),
+            p_cores: Rc::new(VecModel::default()),
+            gamuts: Rc::new(VecModel::default()),
         }
     }
 }
@@ -882,6 +977,11 @@ impl Core {
         app.set_bios_updates(ModelRc::from(Rc::clone(&lists.bios)));
         app.set_driver_updates(ModelRc::from(Rc::clone(&lists.drivers)));
         app.set_bindings(ModelRc::from(Rc::clone(&lists.bindings)));
+        app.set_option_checks(ModelRc::from(Rc::clone(&lists.checks)));
+        app.set_option_lists(ModelRc::from(Rc::clone(&lists.choices)));
+        app.set_e_cores(ModelRc::from(Rc::clone(&lists.e_cores)));
+        app.set_p_cores(ModelRc::from(Rc::clone(&lists.p_cores)));
+        app.set_gamuts(ModelRc::from(Rc::clone(&lists.gamuts)));
         app.on_set_custom(|slot, command| {
             with(|core| core.set_custom(slot, &command));
         });
@@ -975,6 +1075,8 @@ impl Core {
         self.update_gpu_power();
         if page == 0 {
             self.find_gpu();
+        } else if page == 1 {
+            self.load_options();
         }
     }
 
@@ -1100,6 +1202,7 @@ impl Core {
         match name {
             "matrix" => self.toggle_matrix(),
             "controller" => self.toggle_controller(),
+            "laptop-keys" => self.toggle_laptop_keys(),
             "fans" => {
                 if self.fans.is_none() {
                     self.fans = ClassicFans::new().ok();
@@ -1118,6 +1221,7 @@ impl Core {
                     }
                 }
                 show(self.extra.as_ref(), self.beside_main());
+                self.load_options();
             }
             "updates" => {
                 if self.updates.is_none() {
@@ -1469,7 +1573,9 @@ impl Core {
         // 名称的译文在界面文件里。
         let words = self.tray.global::<Words>();
         let names = self.control.light_modes();
-        let names = names.iter().map(|mode| words.invoke_light(*mode));
+        let names = names
+            .iter()
+            .map(|mode| words.invoke_light(self.control.shown_light_mode(*mode)));
         update(&self.lists.light_modes, names.collect());
     }
 
@@ -1551,18 +1657,19 @@ impl Core {
         let settings = control.settings();
         let known = *control.known();
         let (key_level, key_mode) = control.keyboard();
-        let temperature_limit = settings
-            .temperature_limit
-            .unwrap_or(control.cpu.default_temperature());
+        let tuning = control.tuning_limits();
+        let temperature_limit = settings.temperature_limit.unwrap_or(tuning.default_temp);
         let (sustained, slow) = settings.power.unwrap_or_else(|| control.default_power());
         let firmware = control.firmware().unwrap_or_default();
         let (visual_mode, visual_temp) = control.visual();
         let look = control.look();
         let effects = control.has_light_modes();
         let colors = effects && !control.white_light();
-        let acpi = control.model.is_tuf() || control.model.is_vivo_zen_pro();
+        let acpi = (control.model.is_tuf() || control.model.is_vivo_zen_pro())
+            && !control.model.dynamic_lighting_only();
         let (matrix, matrix_brightness, matrix_running) = self.gadgets.matrix_state();
         let ally = self.gadgets.ally_state;
+        let bounds = nvidia_reader::clock_bounds();
         let mut status = Status {
             matrix,
             matrix_brightness,
@@ -1615,16 +1722,25 @@ impl Core {
             side: self.side_page(),
             amd: control.cpu.amd,
             undervolts: control.cpu.undervolts(),
-            temp_max: control.cpu.default_temperature(),
+            undervolts_igpu: control.cpu.undervolts_igpu(),
+            temp_min: tuning.min_temp,
+            temp_max: tuning.default_temp,
+            undervolt_min: tuning.min_cpu_uv,
+            undervolt_max: tuning.max_cpu_uv,
+            igpu_min: tuning.min_igpu_uv,
+            igpu_max: tuning.max_igpu_uv,
+            igpu_undervolt: settings.igpu_undervolt,
+            tuning_note: self.tuning_note.as_str().into(),
             undervolt: settings.undervolt,
             temp_limit: temperature_limit,
             auto_tuning: settings.apply_tuning,
-            tuning_applied: (known.undervolt, known.temperature_limit)
-                == (settings.undervolt, temperature_limit),
+            tuning_applied: control.tuning_applied(&settings),
             power_total: sustained,
             power_slow: slow,
-            power_known: firmware.has_power(),
-            total_known: firmware.apu_power,
+            power_watts: control.custom_watts(&settings),
+            power_known: firmware.has_power() || control.smu_power(),
+            total_known: firmware.apu_power || control.smu_power(),
+            smu_power: control.smu_power(),
             second_cpu: firmware.cpu_power,
             total_min: firmware.total_range.0,
             total_max: firmware.total_range.1,
@@ -1637,6 +1753,9 @@ impl Core {
             key_color: colors,
             key_color2: colors && has_second_color(key_mode, acpi),
             key_random: has_random_color(key_mode),
+            key_custom: key_mode == CUSTOM,
+            dynamic_lighting: control.dynamic_lighting_conflict(),
+            ambient_light: control.ambient_light(),
             rear: control.model.is_z13(),
             rear_mode: position(&REAR_MODES, look.rear),
             key_zones: control.light_zones(),
@@ -1670,19 +1789,52 @@ impl Core {
             fn_lock: i32::from(self.prefs.fn_lock),
             visual: visual_mode as i32,
             visual_temp: visual_temp as i32,
-            visual_supported: visual::splendid_path().is_some(),
+            visual_supported: !self.gamuts.is_empty()
+                && !control.is("hide_visual")
+                && visual::splendid_path().is_some(),
+            vivo: control.model.is_vivo_zen_pro(),
+            color_profiles: self.color_profiles,
+            energy_saver: self.energy_saver,
+            armoury: self.armoury,
+            gpu_error: self.gpu_error.clone().unwrap_or_default().into(),
+            core_min: bounds.min_core,
+            core_max: bounds.max_core,
+            memory_min: bounds.min_memory,
+            memory_max: bounds.max_memory,
+            clock_min: bounds.min_clock,
+            fahrenheit: status_format::fahrenheit(),
+            charge_watt: control.is("charge_watt"),
+            gamut: position(
+                &self.gamuts.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                control.gamut(),
+            ),
+            dimming: if control.is_oled() && !control.is("hide_visual") {
+                control.dimming().get()
+            } else {
+                -1
+            },
+            amd_oled: visual::blocked_by_amd(),
+            visual_forced: control.force_visual.load(Ordering::Acquire),
+            min_hz: control.min_rate() as i32,
+            screen_on: true,
+            miniled: -1,
+            hdr_control: -1,
+            fhd: -1,
+            key_kind: Extras::of(&control.model) as i32,
+            e_core: self.cores.0,
+            p_core: self.cores.1,
             still: !animations_enabled(),
             topmost: self.prefs.topmost,
             admin: control.administrator,
             writable: control.writable(),
             locked: control.locked(),
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: self_update::VERSION.into(),
             update: self
                 .release
                 .as_ref()
                 .map_or_else(SharedString::new, |found| {
                     let wait = if self.updating { " …" } else { "" };
-                    format!("{} → {}{wait}", env!("CARGO_PKG_VERSION"), found.version).into()
+                    format!("{} → {}{wait}", self_update::VERSION, found.version).into()
                 }),
             ..Status::default()
         };
@@ -1707,6 +1859,9 @@ impl Core {
         status.cpu_load = sensors.cpu_usage.map_or(0, i32::from);
         status.cpu_watts = sensors.cpu_power.unwrap_or(0.0) as f32;
         status.gpu_watts = sensors.nvidia.and_then(|n| n.power_w).unwrap_or(0.0);
+        status.charge_wh = snapshot.sensors.battery.map_or(0.0, |battery| {
+            battery.remaining_capacity_mwh as f32 / 1000.0
+        });
         status.charge = snapshot.charge_percent().unwrap_or(0.0) as f32;
         status.gpu_supported = matches!(settings.gpu_eco, Some(0 | 1));
         status.mux_supported = matches!(settings.gpu_mux, Some(0 | 1));
@@ -1719,8 +1874,20 @@ impl Core {
         };
         if let Some((current, max)) = settings.refresh {
             status.hz = current as i32;
-            status.max_hz = max as i32;
+            status.max_hz = control.max_rate(max) as i32;
         }
+        status.screen_on = settings.refresh.is_some();
+        let screen = settings.screen;
+        status.overdrive = screen.overdrive == 1;
+        status.overdrive_setting = screen.overdrive_supported && !control.is("no_overdrive");
+        status.hdr = screen.hdr;
+        status.advanced_color = screen.hdr || screen.acm;
+        if screen.has_miniled() {
+            status.miniled = screen.miniled_level();
+            status.miniled_zones = screen.miniled[0] < 0;
+        }
+        status.hdr_control = screen.hdr_control;
+        status.fhd = screen.fhd;
         status.power_mode = settings.power_mode.map_or(-1, PowerMode::index);
         status.power_flow = sensors
             .battery
@@ -1839,6 +2006,10 @@ impl Core {
         self.tray.set_overlay_games(status.overlay_games);
         self.tray.set_classic(self.prefs.classic);
         self.tray.set_eco(status.gpu == 1);
+        self.tray.set_icon_mode(self.control.is("icon_mode"));
+        self.tray.set_bw_icon(self.control.is("bw_icon"));
+        self.tray.set_mode_base(status.mode_base);
+        self.tray.set_dark(crate::care::dark_taskbar());
         self.tray.set_mode(status.mode_index);
         self.tray.set_gpu(status.gpu);
         self.tray.set_gpu_auto(status.gpu_auto);
@@ -1959,6 +2130,54 @@ impl Core {
                 return self.push();
             }
             "calibrate" => Ok(Action::CalibrateFans),
+            "dimming" => {
+                self.set_dimming(Some(first), 0);
+                return;
+            }
+            "energy-saver" => {
+                return self.background("energy saver", |_| care::stop_energy_saver());
+            }
+            "battery-report" => {
+                return self.background("battery report", |_| care::battery_report());
+            }
+            "bw-icon" | "icon-mode" => {
+                self.control
+                    .set_option(&id.replace('-', "_"), i32::from(first == 1));
+                return self.push();
+            }
+            "charge-watt" => {
+                let on = !self.control.is("charge_watt");
+                self.control.set_option("charge_watt", i32::from(on));
+                return self.push();
+            }
+            "gpu-error" => {
+                self.check_gpu();
+                return open_path("devmgmt.msc");
+            }
+            "armoury" => {
+                self.dialog = Dialog {
+                    open: true,
+                    kind: UNINSTALLER,
+                    title: "Armoury Crate".into(),
+                    body: t!(
+                        "Armoury Crate is active, download official uninstaller app?",
+                        "Armoury Crate 正在執行，要下載官方的解除安裝程式嗎？",
+                        "Armoury Crate 正在运行，要下载官方的卸载程序吗？"
+                    )
+                    .into(),
+                    detail: SharedString::new(),
+                };
+                self.dialog_view = view;
+                return self.push();
+            }
+            "dynamic-lighting" => return dynamic_lighting::open_settings(),
+            "amd-oled" => return self.stop_oled_power(),
+            "color-profiles" => return self.install_colors(view),
+            // 点开被 HDR 挡住的画面设置。
+            "force-visual" => {
+                self.control.force_visual.store(true, Ordering::Release);
+                return self.push();
+            }
             "clamshell" => {
                 let previous = self.prefs.clamshell.take();
                 if first == 1 {
@@ -1991,7 +2210,7 @@ impl Core {
             "screen-auto" => {
                 self.prefs.screen_auto = true;
                 self.save_prefs();
-                self.apply_screen_auto();
+                self.apply_screen(true);
                 return self.push();
             }
             "apply-fans" | "apply-power" => {
@@ -2008,14 +2227,39 @@ impl Core {
                         settings.apply_power = first == 1;
                     }
                 });
-                return self.set_mode(Some(view), self.control.mode(), None);
+                self.set_mode(Some(view), self.control.mode(), None);
+                // 源码在这里以管理员身份重开自己；本程序只说明原因。
+                if id == "apply-power" && first == 1 && self.control.smu_power() {
+                    let reason = if !self.pawn {
+                        smu::not_installed()
+                    } else if !self.control.administrator {
+                        smu::needs_administrator()
+                    } else {
+                        return;
+                    };
+                    self.refuse(view, reason);
+                }
+                return;
             }
-            "undervolt" | "temp-limit" => {
+            "read-limits" => {
+                let control = Arc::clone(&self.control);
+                std::thread::spawn(move || {
+                    let line = control.read_limits().unwrap_or_else(|error| error);
+                    post(move |core| {
+                        core.tuning_note = line;
+                        core.push();
+                    });
+                });
+                return;
+            }
+            "undervolt" | "igpu-undervolt" | "temp-limit" => {
                 // 只记下来；按“套用”才写入，自动套用随之关闭。
-                let default = self.control.cpu.default_temperature();
+                let default = self.control.tuning_limits().default_temp;
                 self.control.edit_mode(|settings| {
                     if id == "undervolt" {
                         settings.undervolt = first;
+                    } else if id == "igpu-undervolt" {
+                        settings.igpu_undervolt = first;
                     } else {
                         settings.temperature_limit = (first < default).then_some(first);
                     }
@@ -2026,21 +2270,23 @@ impl Core {
             "bind" => {
                 let slot = first as usize;
                 let name = keys::SLOTS[slot].to_owned();
-                match keys::chosen(slot, second as usize) {
+                match Extras::of(&self.control.model).chosen(slot, second as usize) {
                     Some(action) => self.prefs.keys.insert(name, action.to_owned()),
                     None => self.prefs.keys.remove(&name),
                 };
                 self.save_prefs();
-                return self.show_bindings();
+                self.show_bindings();
+                return self.apply_mkeys(false);
             }
             "bind-reset" => {
                 // 源码只清除 M1 至 M5。
-                for name in ["m1", "m2", "m3", "m4"] {
+                for name in ["m1", "m2", "m3", "m4", "m5"] {
                     self.prefs.keys.remove(name);
                     self.prefs.custom.remove(name);
                 }
                 self.save_prefs();
-                return self.show_bindings();
+                self.show_bindings();
+                return self.apply_mkeys(true);
             }
             "key-timeout" => {
                 self.prefs.keyboard_timeout[first as usize] = second;
@@ -2111,8 +2357,15 @@ impl Core {
             "clock-limit" => Ok(Action::ClockLimit(first)),
             "fans" => Ok(Action::Fans(self.curves)),
             "fans-factory" => Ok(Action::FactoryDefaults),
-            _ => return,
+            _ => match self.option_action(id, first, second) {
+                Some(choice) => Ok(Action::Option(choice)),
+                None => return,
+            },
         };
+        if let Ok(Action::Refresh(rate)) = action {
+            // `Button60Hz_Click`、`Button120Hz_Click`。
+            self.write_overdrive(Some(i32::from(rate > self.control.min_rate())));
+        }
         // 自动切换开着时，再点当前值只表示改为手动。
         let auto = match id {
             "gpu" if self.prefs.gpu_auto => Some(Auto::Gpu),
@@ -2199,7 +2452,7 @@ impl Core {
         }
         match self.control.prepare(request.action) {
             Ok(proposal) if request.asks => {
-                let restarts = matches!(request.action, Action::GpuMux(_));
+                let restarts = restarts(request.action);
                 let view = request.view;
                 self.dialog = Dialog {
                     open: true,
@@ -2299,6 +2552,7 @@ impl Core {
                 let _ = core.reader.send(());
                 core.push();
             });
+            log("CPU tuning", control.late_tuning(ticket));
         });
         self.edited = false;
         self.show_known_curves();
@@ -2357,6 +2611,20 @@ impl Core {
             self.push();
             return;
         }
+        if self.dialog.open && self.dialog.kind == UNINSTALLER {
+            self.dialog.open = false;
+            if yes {
+                open_link(ARMOURY_UNINSTALLER);
+            }
+            return self.push();
+        }
+        if self.dialog.open && self.dialog.kind == RESTART && self.pending.is_none() {
+            self.dialog.open = false;
+            if yes {
+                restart_windows();
+            }
+            return self.push();
+        }
         self.dialog.open = false;
         if let Some((request, proposal)) = self.pending.take() {
             if yes && self.busy.is_none() {
@@ -2367,7 +2635,7 @@ impl Core {
                     ..request
                 });
             } else {
-                self.apply_screen_auto();
+                self.apply_screen(false);
             }
         }
         self.push();
@@ -2455,18 +2723,44 @@ impl Core {
         self.edited = false;
         self.show_known_curves();
         let _ = self.reader.send(());
+        if let (true, false) = (request.view.is_some(), failed) {
+            // `SetGPUMode` 记住用户选过的模式：0 标准、1 节能、2 独显直连。
+            match request.action {
+                Action::GpuEco(eco) => self.control.set_option("gpu_mode", eco),
+                Action::GpuMux(mux) => {
+                    self.control
+                        .set_option("gpu_mode", if mux == 0 { 2 } else { 0 });
+                }
+                _ => {}
+            }
+        }
         if matches!(request.action, Action::GpuMux(_)) && !failed {
             restart_windows();
+        }
+        if matches!(
+            request.action,
+            Action::PowerLimit(..) | Action::Extra(Extra::FastPower, _)
+        ) && !failed
+            && self.control.settings().apply_power
+        {
+            let ticket = self.control.ticket.load(Ordering::Acquire);
+            self.background("CPU tuning", move |control| control.late_tuning(ticket));
+        }
+        if let (Action::Option(choice), false) = (request.action, failed) {
+            self.option_done(choice, request.view);
         }
         if matches!(request.action, Action::GpuEco(_)) && !failed {
             self.background("keyboard light", Control::refresh_gpu_color);
             // `SetGPUEco`：换完显卡再选刷新率，然后重新套用性能模式。
             slint::Timer::single_shot(Duration::from_millis(500), || {
-                with(Self::apply_screen_auto);
+                with(|core| core.apply_screen(false));
             });
-            slint::Timer::single_shot(Duration::from_millis(1500), || {
-                with(|core| core.apply_mode(core.control.mode()));
-            });
+            if self.control.option("mode_reapply") != Some(0) {
+                slint::Timer::single_shot(Duration::from_millis(1500), || {
+                    with(|core| core.apply_mode(core.control.mode()));
+                });
+            }
+            self.check_gpu();
         }
         self.push();
         if self.quitting {
@@ -2479,14 +2773,20 @@ impl Core {
     /// `AutoGPUMode`：接电源用 Standard，电池用 Eco；不用切换时接着选刷新率。
     /// 独显正在使用或接着外接屏幕时先问。
     fn apply_gpu_auto(&mut self, delay: Duration) {
-        if !self.prefs.gpu_auto || !self.control.writable() {
-            return self.apply_screen_auto();
+        let auto = self.prefs.gpu_auto;
+        let forced = self.control.forced_gpu_mode().filter(|_| !auto);
+        if !(auto || matches!(forced, Some(0 | 1))) || !self.control.writable() {
+            return self.apply_screen(false);
         }
         let usbc_eco = self.prefs.usbc_eco;
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
-            let (switch, target) = control.gpu_auto_target(usbc_eco);
-            let asks = switch && target == 1 && (control.gpu_in_use() || external_display());
+            let (switch, target) = match forced {
+                Some(mode) => control.gpu_target(mode),
+                None => control.gpu_auto_target(usbc_eco),
+            };
+            let asks =
+                switch && target == 1 && (control.gpu_in_use() || auto && external_display());
             if switch && !asks {
                 std::thread::sleep(delay);
             }
@@ -2497,7 +2797,7 @@ impl Core {
                         ..Request::new(None, Action::GpuEco(target))
                     });
                 } else {
-                    core.apply_screen_auto();
+                    core.apply_screen(false);
                 }
             });
         });
@@ -2570,7 +2870,7 @@ impl Core {
         .into_iter()
         .flatten()
         .any(slint::Window::is_visible);
-        let reads = main || self.overlay_reads();
+        let reads = main || self.overlay_reads() || self.control.is("sensors_always");
         if self.visible.swap(reads, Ordering::AcqRel) != reads && reads {
             let _ = self.reader.send(());
         }
@@ -2596,7 +2896,8 @@ impl Core {
     /// `ToggleLidAction`：接着外接屏幕和电源时合盖不动作，否则恢复原来的动作。
     fn apply_clamshell(&mut self) {
         if let Some(action) = self.prefs.clamshell {
-            let ready = on_ac_power() == Some(true) && external_display();
+            let powered = on_ac_power() == Some(true) || self.control.is("clamshell_battery");
+            let ready = powered && external_display();
             self.set_lid(if ready { 0 } else { action });
         }
     }
@@ -2613,21 +2914,6 @@ impl Core {
         self.propose(Request::new(None, action));
     }
 
-    /// `AutoScreen`：接电源用最高刷新率，电池用 60 Hz。
-    fn apply_screen_auto(&mut self) {
-        if !self.prefs.screen_auto {
-            return;
-        }
-        let Some(online) = on_ac_power() else { return };
-        let Some((current, max)) = crate::windows_settings::read_refresh_rates() else {
-            return;
-        };
-        let target = if online { max } else { 60 };
-        if current != target {
-            self.propose(Request::new(None, Action::Refresh(target)));
-        }
-    }
-
     /// `SetAutoModes`：启动、换电源和唤醒时，按源码的次序套用全部设置。
     /// 刚套用过就跳过并返回 false。
     fn set_auto_modes(&mut self, power_changed: bool, init: bool, wakeup: bool) -> bool {
@@ -2642,35 +2928,66 @@ impl Core {
         if init {
             self.control.remember(|memory| memory.charge_full = false);
         }
-        let stop_services = init && self.prefs.asus_services_stopped;
+        let stop_services =
+            init && self.prefs.asus_services_stopped && !self.control.is("services_skip");
         let dark = self.lid_closed || self.tent;
         let ally = self.gadgets.ally.is_some() && self.control.model.is_ally();
         if self.gadgets.ally.is_some() && !ally {
             self.gadgets.send_ally(AllyCommand::Init);
         }
         let before = self.control.mode();
-        self.control.select_mode_for_source();
+        let saved = self.control.select_mode_for_source();
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
             let source = read_source(&control);
             post(move |core| core.source = source);
             log("charge limit", control.write_charge());
+            if init {
+                control.capture_nvidia_boot();
+                control.fix_eco_half_state();
+                log("ScreenPad", control.init_screenpad());
+            }
+            log("dynamic lighting", control.init_dynamic_lighting());
+            log("optimal brightness", control.init_optimal_brightness());
             // 与源码一样在套用模式之前，免得初始化盖掉刚写的模式。
             log("function keys", control.init_input());
             post(move |core| {
                 core.apply_mode(before);
                 core.gadgets.send_matrix(MatrixCommand::Auto(power_changed));
             });
+            log("status LED", control.auto_status_led(true));
             log("XG Mobile", control.init_xgm());
             if ally {
                 post(|core| core.gadgets.send_ally(AllyCommand::Init));
-            } else if !dark {
-                log("keyboard light", control.write_keyboard());
+            } else {
+                log("tablet mode", control.tablet_mode());
+                if !dark {
+                    ambient::reset();
+                    log("keyboard light", control.write_keyboard());
+                }
             }
-            post(|core| core.apply_fn_lock());
+            ambient::init(&control);
+            log("Mini LED", control.init_miniled());
+            if control.is_oled() && control.dimming().init().is_some() {
+                log("dimming", control.write_dimming());
+            }
+            post(|core| {
+                core.apply_fn_lock();
+                core.show_bindings();
+            });
             if init {
+                control.init_number_pad();
                 log("screen colours", control.write_visual());
+                log(
+                    "colour gamut",
+                    control.write_gamut(control.option("gamut"), true),
+                );
                 services::stop_named(&[SMART_DISPLAY]);
+                control.fix_standard_half_state();
+                let (armoury, problem) = (services::armoury_running(), care::gpu_problem());
+                post(move |core| {
+                    (core.armoury, core.gpu_error) = (armoury, problem);
+                });
                 if stop_services && services::asus_count().1 > 0 {
                     log("ASUS services", services::set_asus(false));
                     log("function keys", control.init_input());
@@ -2680,7 +2997,7 @@ impl Core {
             post(Self::push);
         });
         self.backlight_active = true;
-        if power_changed {
+        if power_changed && saved {
             self.toast_mode();
         }
         self.apply_gpu_auto(GPU_DELAY);
@@ -2726,11 +3043,19 @@ impl Core {
             }
             Event::HidChanged => self.hid_changed(),
             Event::Resumed => self.background("charge limit", Control::write_charge),
-            Event::PowerStatus => {
-                let mode = slint::TimerMode::SingleShot;
-                self.power_timer.start(mode, POWER_SETTLE, || {
-                    with(Self::power_settled);
-                });
+            Event::EnergySaver(on) => {
+                self.energy_saver = on;
+                self.push();
+            }
+            Event::PowerStatus if self.control.is("disable_power_event") => {}
+            Event::PowerStatus => self.schedule_power_check(),
+            Event::DisplayChanged => {
+                if self.control.is("screen_force") {
+                    self.apply_screen(false);
+                }
+                if self.control.forced_miniled() {
+                    self.background("miniLED", Control::init_miniled);
+                }
             }
             Event::Locked => {
                 self.session_locked = true;
@@ -2741,11 +3066,14 @@ impl Core {
                 self.control.aura.locked.store(false, Ordering::Release);
                 self.background("keyboard light", |control| {
                     services::stop_named(&[SMART_DISPLAY]);
+                    if control.is("skip_aura") {
+                        return Ok(());
+                    }
                     control.light_effect()
                 });
                 slint::Timer::single_shot(Duration::from_secs(2), move || {
                     with(|core| {
-                        core.apply_screen_auto();
+                        core.apply_screen(false);
                         let recent = core
                             .last_auto
                             .is_some_and(|last| last.elapsed() < WAKE_INTERVAL);
@@ -2763,6 +3091,16 @@ impl Core {
     }
 
     /// `OnPowerSettled`：电池、圆口和 USB-C 之间真的换了才套用。
+    /// `SchedulePowerCheck`。
+    fn schedule_power_check(&self) {
+        let wait = self.control.option("charger_delay").unwrap_or(0).max(0);
+        let wait = POWER_SETTLE.max(Duration::from_millis(wait as u64));
+        self.power_timer
+            .start(slint::TimerMode::SingleShot, wait, || {
+                with(Self::power_settled);
+            });
+    }
+
     fn power_settled(&mut self) {
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
@@ -2799,8 +3137,14 @@ impl Core {
 
     /// `AutoKeyboard`：上盖合着或屏幕翻成帐篷时不亮灯。
     fn auto_keyboard(&self) {
+        if self.control.model.has_tablet_mode() {
+            self.background("tablet mode", Control::tablet_mode);
+        }
         if !self.lid_closed && !self.tent {
-            self.background("keyboard light", Control::write_keyboard);
+            self.background("keyboard light", |control| {
+                ambient::reset();
+                control.write_keyboard()
+            });
         }
     }
 
@@ -2850,46 +3194,37 @@ impl Core {
     /// 显示各按键的动作，并接管改绑过的音量键。
     fn show_bindings(&mut self) {
         let saved = |name: &str| self.prefs.keys.get(name).map(String::as_str);
-        // `Extra`：ROG Ally 只有这三个。
-        let labels: &[(&str, &str)] = if self.gadgets.ally.is_some() {
-            &[
-                ("cc", "Cmd Center"),
-                ("m4", "ROG"),
-                ("paddle", "Back Paddles"),
-            ]
-        } else {
-            &[
-                ("m1", "M1"),
-                ("m2", "M2"),
-                ("m3", "M3"),
-                ("m4", "M4/ROG"),
-                ("fnf4", "FN+F4"),
-                ("fnc", "FN+C"),
-                ("fnv", "FN+V"),
-            ]
-        };
-        let rows = keys::SLOTS.iter().enumerate();
-        let rows = rows.filter_map(|(slot, name)| {
-            let (_, label) = labels.iter().find(|(known, _)| known == name)?;
-            Some((slot, name, *label))
-        });
-        let rows = rows.map(|(slot, name, label)| KeyBinding {
-            slot: slot as i32,
-            label: label.into(),
-            action: keys::action_index(slot, saved(name)) as i32,
-            custom: self
-                .prefs
-                .custom
-                .get(*name)
-                .map(SharedString::from)
-                .unwrap_or_default(),
+        let model = &self.control.model;
+        let kind = Extras::of(model);
+        let rows = keys::rows(model).into_iter().filter_map(|(name, label)| {
+            let slot = keys::SLOTS.iter().position(|slot| *slot == name)?;
+            Some(KeyBinding {
+                slot: slot as i32,
+                label: label.into(),
+                action: kind.index(slot, saved(name)) as i32,
+                custom: self
+                    .prefs
+                    .custom
+                    .get(name)
+                    .map(SharedString::from)
+                    .unwrap_or_default(),
+            })
         });
         update(&self.lists.bindings, rows.collect());
-        // 源码不接管这些机型的音量键。
-        let model = &self.control.model;
+        self.control.set_key_actions(&self.prefs.keys);
+        // 源码不接管这些机型的音量键，也不接管改写到键盘里的。
         let own = !model.is_z13() && !model.is_ally() && !model.is_vivo_zen_pro();
-        self.hotkeys
-            .set_volume_keys(own && saved("m1").is_some(), own && saved("m2").is_some());
+        let own = |name| own && saved(name).is_some() && !self.control.firmware_key(name);
+        self.hotkeys.set_volume_keys(own("m1"), own("m2"));
+    }
+
+    /// `MKeyControl.ApplyAll`、`Reset`；改写成功的键不再登记热键。
+    fn apply_mkeys(&self, reset: bool) {
+        self.background("M key remap", move |control| {
+            let result = control.apply_mkeys(reset);
+            post(Self::show_bindings);
+            result
+        });
     }
 
     fn set_custom(&mut self, slot: i32, command: &str) {
@@ -2915,19 +3250,24 @@ impl Core {
             hardware_hotkeys: model.is_hardware_hotkeys(),
             matrix: self.gadgets.slash.is_some(),
             ally: model.is_ally(),
-            ..EventContext::default()
+            duo: model.is_duo(),
+            control_only: keys::control_only(),
+            oled: self.control.is_oled(),
         };
+        let m5 = self.control.key_binding("m5");
         let step = |delta| Hotkey::KeyboardLevel(delta);
-        for action in event_actions(event, context, Binding::None) {
+        for action in event_actions(event, context, m5) {
             match action {
                 KeyAction::Slot(name) => self.key_command(name),
                 KeyAction::CycleMode(back) => self.hotkey(Hotkey::CycleMode(back)),
                 KeyAction::CycleAura(step) => self.cycle_light(step),
                 KeyAction::Backlight(delta) => self.hotkey(step(delta)),
                 KeyAction::CycleMatrix(delta) => self.cycle_matrix(delta),
-                KeyAction::DisplayBrightness(up) => {
-                    hotkeys::adjust_brightness(if up { 10 } else { -10 });
-                }
+                KeyAction::DisplayBrightness(up) => self.step_brightness(up),
+                KeyAction::Dimming(delta) => self.step_dimming(delta),
+                KeyAction::Screenpad(delta) => self.step_screenpad(delta),
+                KeyAction::ToggleScreenpad => self.toggle_screenpad(),
+                KeyAction::ArrowLock => self.toggle_arrow_lock(),
                 KeyAction::Touchpad => {
                     // FA507 的键盘自己切换，这里只显示结果。
                     self.toggle_touchpad(!self.control.model.is_hardware_touchpad_toggle());
@@ -2951,8 +3291,8 @@ impl Core {
                     }
                 }
                 KeyAction::OnScreenKeyboard => crate::ally::touch_keyboard::show(),
-                // 静音灯由音量通知驱动；其余是双屏机型的，没有移植。
-                _ => {}
+                // 静音灯由音量通知驱动；睡眠时间只用来避开源码重复收到的唤醒事件。
+                KeyAction::MuteLed | KeyAction::RecordSleepTime => {}
             }
         }
     }
@@ -2980,12 +3320,17 @@ impl Core {
             KeyCommandPlan::CycleAura(step) => self.cycle_light(step),
             KeyCommandPlan::CycleVisual(delta) => {
                 let (mode, temperature) = self.control.visual();
-                let count = visual::MODES.len() as i32;
+                if self.gamuts.is_empty() {
+                    return;
+                }
+                let model = &self.control.model;
+                let modes = visual::modes(model);
+                let count = modes.len() as i32;
                 let mut next = (mode as i32 + delta).rem_euclid(count);
-                if !visual::available(next as usize) {
+                if !visual::available(model, modes[next as usize]) {
                     next = (next + delta).rem_euclid(count);
                 }
-                self.toast(visual::name(next as usize).to_string());
+                self.toast(visual::name(modes[next as usize]));
                 self.propose(Request::new(
                     None,
                     Action::Visual(next as usize, temperature),
@@ -2996,8 +3341,12 @@ impl Core {
             KeyCommandPlan::FnLock => self.toggle_fn_lock(),
             KeyCommandPlan::MicMute => self.mute_microphone(),
             KeyCommandPlan::ToggleOverlay => self.toggle_overlay(),
-            KeyCommandPlan::BrightnessUp => hotkeys::adjust_brightness(10),
-            KeyCommandPlan::BrightnessDown => hotkeys::adjust_brightness(-10),
+            KeyCommandPlan::BrightnessUp => self.step_brightness(true),
+            KeyCommandPlan::BrightnessDown => self.step_brightness(false),
+            KeyCommandPlan::ToggleMiniled => self.toggle_miniled(),
+            KeyCommandPlan::ScreenpadUp => self.step_screenpad(10),
+            KeyCommandPlan::ScreenpadDown => self.step_screenpad(-10),
+            KeyCommandPlan::Touchscreen => self.toggle_touchscreen(),
             KeyCommandPlan::Touchpad => self.toggle_touchpad(true),
             KeyCommandPlan::Controller => {
                 self.gadgets.send_ally(AllyCommand::ToggleModeHotkey);
@@ -3008,7 +3357,7 @@ impl Core {
                     run_command(command);
                 }
             }
-            _ => {}
+            KeyCommandPlan::Noop => {}
         }
     }
 
@@ -3053,7 +3402,7 @@ impl Core {
     /// 切换后稍等，再从 Windows 读出结果。
     fn toggle_touchpad(&mut self, press: bool) {
         if press {
-            hotkeys::toggle_touchpad();
+            self.control.switch_touchpad();
         }
         slint::Timer::single_shot(Duration::from_millis(500), || {
             with(|core| {
@@ -3077,12 +3426,16 @@ impl Core {
         let now = modes.iter().position(|item| *item == light);
         let next = now.map_or(0, |index| (index as i32 + step).rem_euclid(count));
         let light = KeyboardLight::Mode(modes[next as usize]);
-        self.toast(light_name(light));
+        let shown = self.control.shown_light_mode(modes[next as usize]);
+        self.toast(light_name(KeyboardLight::Mode(shown)));
         self.propose(Request::new(None, Action::Keyboard(light)));
     }
 
     /// 屏幕下方的短暂提示，不取得焦点。
     fn toast(&mut self, text: String) {
+        if self.control.is("disable_osd") {
+            return;
+        }
         if self.toast.is_none() {
             self.toast = Toast::new().ok();
         }
@@ -3103,6 +3456,7 @@ impl Core {
 
     /// `Timer_Elapsed`：闲置后关键盘灯，有操作时恢复。用户设过时间才执行。
     fn backlight_timeout(&mut self) {
+        self.share_backlight();
         let timeout = self.prefs.keyboard_timeout[usize::from(on_ac_power() == Some(false))];
         if timeout == 0 && self.backlight_active {
             return;
@@ -3142,7 +3496,10 @@ impl Core {
             Hotkey::ToggleOverlay => self.toggle_overlay(),
             Hotkey::ToggleWindow => self.toggle_main(),
             Hotkey::Slot(name) => self.key_command(name),
-            Hotkey::Brightness(up) => hotkeys::adjust_brightness(if up { 10 } else { -10 }),
+            Hotkey::Brightness(up) => self.step_brightness(up),
+            Hotkey::Dim(delta) if self.control.model.is_duo() => self.step_screenpad(delta),
+            Hotkey::Dim(delta) => self.step_dimming(delta),
+            Hotkey::Touchscreen => self.toggle_touchscreen(),
             Hotkey::XgMobile => self.toggle_xgm(None),
             Hotkey::Controller => self.gadgets.send_ally(AllyCommand::ToggleModeHotkey),
             Hotkey::FpsLimit => self.gadgets.send_ally(AllyCommand::ToggleFps(true)),
@@ -3162,7 +3519,9 @@ impl Core {
                 self.show_known_curves();
                 self.push();
                 let timer = slint::TimerMode::SingleShot;
-                self.mode_timer.start(timer, MODE_DELAY, || {
+                let delay = self.control.option("mode_delay").unwrap_or(MODE_DELAY);
+                let delay = Duration::from_millis(delay.max(1) as u64);
+                self.mode_timer.start(timer, delay, || {
                     with(|core| core.set_mode(None, core.control.mode(), None));
                 });
             }
@@ -3183,7 +3542,13 @@ impl Core {
             }
             Hotkey::KeyboardLevel(delta) => {
                 let level = self.control.keyboard().0;
-                let next = KeyboardLight::Level(next_backlight(level, delta, 3).unwrap_or(level));
+                let most = self
+                    .control
+                    .option("max_brightness")
+                    .unwrap_or(3)
+                    .clamp(0, 3);
+                let next =
+                    KeyboardLight::Level(next_backlight(level, delta, most).unwrap_or(level));
                 self.toast(light_name(next));
                 self.propose(Request::new(None, Action::Keyboard(next)));
             }
@@ -3191,9 +3556,12 @@ impl Core {
                 let Some((current, max)) = crate::windows_settings::read_refresh_rates() else {
                     return;
                 };
+                let min = self.control.min_rate();
+                let max = self.control.max_rate(max);
+                let next = if current > min { min } else { max };
                 self.propose(Request {
                     ends_auto: self.prefs.screen_auto.then_some(Auto::Screen),
-                    ..Request::new(None, Action::Refresh(if current > 60 { 60 } else { max }))
+                    ..Request::new(None, Action::Refresh(next))
                 });
             }
         }
@@ -3202,6 +3570,14 @@ impl Core {
 
 /// `RunAsRestrictedUser`：带参数的命令以普通权限执行；链接和文档交给资源管理器。
 fn run_command(command: &str) {
+    // 一至四个十六进制键码当作按键（`CustomKey`）。
+    let keys: Vec<u16> = asus_planner::input::dispatcher::parse_hex_values(command)
+        .into_iter()
+        .map(u16::from)
+        .collect();
+    if (1..=4).contains(&keys.len()) {
+        return hotkeys::press(&keys);
+    }
     if !services::run_restricted(command) {
         open_unelevated(command);
     }

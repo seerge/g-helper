@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "asus-acpi"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "asus-hid"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "hidapi",
  "thiserror 2.0.21",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-control"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "asus-acpi",
  "asus-hid",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-probe"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -311,14 +311,14 @@ dependencies = [
 
 [[package]]
 name = "asus-model"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "asus-planner"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -812,7 +812,7 @@ dependencies = [
 
 [[package]]
 name = "config-compat"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -4497,7 +4497,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tracekit"
-version = "0.3.0"
+version = "0.295.0"
 dependencies = [
  "serde",
  "serde_json",

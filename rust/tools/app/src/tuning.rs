@@ -7,10 +7,6 @@ use std::time::SystemTime;
 
 /// 实测过的功耗表布局。
 pub const TABLE_VERSION: u32 = 0x0040_0005;
-/// 源码的默认范围是 -40 至 0。
-pub const UNDERVOLT_MIN: i32 = -40;
-/// 源码的最低温度上限。
-pub const TEMPERATURE_MIN: i32 = 75;
 /// 上次写入的降压现在怎样。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Past {

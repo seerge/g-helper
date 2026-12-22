@@ -22,6 +22,12 @@ msgstr "Vždy"
 msgid "Ambient"
 msgstr "Ambientní"
 
+msgid "Ambient light sensor"
+msgstr "Senzor okolního světla"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Ambientní režim může zvýšit spotřebu systémových prostředků"
+
 msgid "Angle Snapping / Tuning"
 msgstr "Vyrovnání úhlu / Ladění"
 
@@ -103,6 +109,9 @@ msgstr "Zkratka"
 msgid "Bit Stream"
 msgstr "Bitový proud"
 
+msgid "Black and white tray icon"
+msgstr "Černobílá ikona v systémové liště"
+
 msgid "Boom"
 msgstr "Raménko"
 
@@ -132,6 +141,9 @@ msgstr "Odezva tlačítek"
 
 msgid "Buzzer"
 msgstr "Bzučák"
+
+msgid "CPU Cores Configuration"
+msgstr "Konfigurace jader CPU"
 
 msgid "CPU Fan Profile"
 msgstr "Profil CPU ventilátoru"
@@ -202,6 +214,9 @@ msgstr "Vypnout při provozu na baterii"
 msgid "Disable on lid close"
 msgstr "Vypnout při zavření víka"
 
+msgid "Disable screen overdrive"
+msgstr "Vypnout funkci Overdrive"
+
 msgid "Dock"
 msgstr "Dok"
 
@@ -210,6 +225,9 @@ msgstr "Podpořit"
 
 msgid "Download"
 msgstr "Stáhnout"
+
+msgid "Download Color Profiles"
+msgstr "Stáhnout profily barev"
 
 msgid "Drivers and Software"
 msgstr "Ovladače a Software"
@@ -307,6 +325,12 @@ msgstr "Klávesnice"
 msgid "Keys"
 msgstr "Klávesy"
 
+msgid "Keystone Sound"
+msgstr "Zvuk Keystone"
+
+msgid "LED Status Indicators"
+msgstr "LED indikátory sdtavu"
+
 msgid "Laptop Backlight"
 msgstr "Podsvícení notebooku"
 
@@ -358,6 +382,9 @@ msgstr "Střední"
 msgid "Memory Clock Offset"
 msgstr "Offset frekvence paměti"
 
+msgid "Memory assigned to iGPU"
+msgstr "Paměť přidělená iGPU"
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -375,6 +402,12 @@ msgstr "Režim"
 
 msgid "Motion Sync"
 msgstr "Synchronizace pohybu"
+
+msgid "Multi Zone"
+msgstr "Více zón"
+
+msgid "Multi Zone Strong"
+msgstr "Více zón, vysoký výkon"
 
 msgid "Mute Mic"
 msgstr "Zap./vyp. mikrofon"
@@ -400,6 +433,18 @@ msgstr "Vypnuto"
 msgid "On"
 msgstr "Zapnuto"
 
+msgid "On Always"
+msgstr "Vždy zapnuto"
+
+msgid "On Battery"
+msgstr "Na baterii"
+
+msgid "One Zone"
+msgstr "Jedna zóna"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimální jas displeje"
+
 msgid "Optimized"
 msgstr "Optimalizovaný"
 
@@ -420,6 +465,9 @@ msgstr "Obrázek / GIF"
 
 msgid "Play / Pause"
 msgstr "Přehrát / Pozastavit"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Vypněte prosím možnost Windows > Dynamické osvětlení"
 
 msgid "Polling Rate"
 msgstr "Frekvence snímání"
@@ -454,6 +502,9 @@ msgstr "Náhodný"
 msgid "React"
 msgstr "Reaktivní"
 
+msgid "Read Limits"
+msgstr "Načíst limity"
+
 msgid "Reset"
 msgstr "Obnovit"
 
@@ -474,6 +525,12 @@ msgstr "Kvalita škálování"
 
 msgid "Screen"
 msgstr "Displej"
+
+msgid "Screenpad Brightness Down"
+msgstr "Snížit jas Screenpadu"
+
+msgid "Screenpad Brightness Up"
+msgstr "Zvýšit jas Screenpadu"
 
 msgid "Scrollwheel"
 msgstr "Kolečko"
@@ -544,11 +601,20 @@ msgstr "Přepnout Auru"
 msgid "Toggle Fn-Lock"
 msgstr "Přepnout Fn-Lock"
 
+msgid "Toggle Miniled (if supported)"
+msgstr "Přepnout Miniled"
+
 msgid "Toggle Screen"
 msgstr "Přepnout obrazovku"
 
+msgid "Toggle Touchscreen"
+msgstr "Přepnout dotykový displej"
+
 msgid "Transmission"
 msgstr "Přenos"
+
+msgid "Turned off"
+msgstr "Vypnuto"
 
 msgid "Ultimate"
 msgstr "Ultimátní"
@@ -579,6 +645,12 @@ msgstr "Síla vibrací"
 
 msgid "Visual Mode"
 msgstr "Vizuální režim"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Vizuální režimy nejsou k dispozici, pokud je aktivní HDR nebo ACM"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Vizuální režimy nejsou k dispozici, pokud je obrazovka notebooku vypnutá"
 
 msgid "Voice Prompt Language"
 msgstr "Jazyk hlasových výzev"
@@ -612,6 +684,10 @@ msgstr "Režim"
 msgctxt "light"
 msgid "Ambient"
 msgstr "Ambientní"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Vlastní"
 
 msgctxt "power mode"
 msgid "Balanced"

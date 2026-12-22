@@ -6,12 +6,15 @@ use crate::ally::manager::{Ally, Command as AllyCommand, Update as AllyUpdate};
 use crate::dialogs;
 use crate::matrix::DragPhase;
 use crate::matrix::manager::{Command as MatrixCommand, Matrix, Update as MatrixUpdate};
+use crate::peripherals::laptop::{Change, LaptopKeys};
 use crate::peripherals::manager::{BATTERY_INTERVAL, Command, Devices, Update as Found};
 use crate::peripherals::{Kind, Page, Row, RowKind, Tile};
 use asus_planner::input::dispatcher::parse_hex_values;
+use asus_planner::keyboard_layout::culture_layout;
 use asus_planner::mouse::COMBO_BINDINGS;
 use asus_planner::peripheral_lifecycle::provider::DEVICE_CHANGE_DEBOUNCE_MS;
 use std::path::PathBuf;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
 
 const PICTURE_FILTER: (&str, &str) = (
     "Image Files (*.bmp;*.jpg;*.jpeg,*.png,*.gif)",
@@ -29,6 +32,8 @@ pub(super) enum Source {
     Device,
     Matrix,
     Ally,
+    /// 笔记本键盘的逐键颜色。
+    Laptop,
 }
 
 pub(super) struct Gadgets {
@@ -38,6 +43,7 @@ pub(super) struct Gadgets {
     pub slash: Option<bool>,
     pub ally: Option<Ally>,
     pub ally_state: crate::ally::engine::State,
+    laptop: Option<LaptopKeys>,
     tiles: Vec<(u32, Tile)>,
     pub list: Rc<VecModel<Gadget>>,
     pub window: Option<DeviceWindow>,
@@ -62,6 +68,7 @@ impl Gadgets {
             slash: None,
             ally,
             ally_state: Default::default(),
+            laptop: None,
             tiles: Vec::new(),
             list: Rc::new(VecModel::default()),
             window: None,
@@ -134,7 +141,7 @@ impl Gadgets {
             Some(Source::Device) => self.devices.send(Command::Set(id, value)),
             Some(Source::Matrix) => self.send_matrix(MatrixCommand::Set(id, value)),
             Some(Source::Ally) => self.send_ally(AllyCommand::Set(id, value)),
-            None => {}
+            Some(Source::Laptop) | None => {}
         }
     }
 
@@ -142,7 +149,7 @@ impl Gadgets {
         match self.open {
             Some(Source::Device) => self.devices.send(Command::Text(id, text)),
             Some(Source::Matrix) => self.send_matrix(MatrixCommand::Text(id, text)),
-            Some(Source::Ally) | None => {}
+            Some(Source::Ally | Source::Laptop) | None => {}
         }
     }
 
@@ -290,6 +297,59 @@ impl Core {
         }
     }
 
+    /// `ToggleAuraKeys`。
+    pub(super) fn toggle_laptop_keys(&mut self) {
+        let shown = self.gadgets.open == Some(Source::Laptop);
+        self.close_gadget();
+        if !shown {
+            self.gadgets.open = Some(Source::Laptop);
+            self.load_laptop_keys();
+        }
+    }
+
+    /// 逐灯键盘还没有找过时要问它每个灯的位置，所以在后台读。
+    fn load_laptop_keys(&self) {
+        // `InputLanguage.CurrentInputLanguage`，只能在界面线程取。
+        let language = unsafe { GetKeyboardLayout(0) } as usize as u16;
+        let control = Arc::clone(&self.control);
+        std::thread::spawn(move || {
+            let keys = control.laptop_keys(culture_layout(&locale_name(language)));
+            post(move |core| {
+                if core.gadgets.open == Some(Source::Laptop) {
+                    core.gadgets.laptop = Some(keys);
+                    core.show_laptop_keys();
+                }
+            });
+        });
+    }
+
+    fn show_laptop_keys(&mut self) {
+        if let Some(page) = self.gadgets.laptop.as_ref().map(LaptopKeys::page) {
+            self.show_page(Source::Laptop, page);
+        }
+    }
+
+    fn change_laptop_keys(&mut self, id: &str, value: i32) {
+        let Some(keys) = &mut self.gadgets.laptop else {
+            return;
+        };
+        match keys.set(id, value) {
+            Change::None => {}
+            Change::Shown => self.show_laptop_keys(),
+            Change::Painted => {
+                self.control.store_key_colors(&keys.colors);
+                self.show_laptop_keys();
+                self.push();
+                self.background("keyboard light", Control::light_keys);
+            }
+            Change::Layout(name) => {
+                self.control.set_key_layout(&name);
+                self.push();
+                self.load_laptop_keys();
+            }
+        }
+    }
+
     pub(super) fn set_matrix(&mut self, key: &str, value: i32) {
         let set = MatrixCommand::Set(key.to_owned(), value);
         self.gadgets.send_matrix(set);
@@ -375,6 +435,7 @@ impl Core {
             Some(Source::Device) => self.gadgets.devices.send(Command::Close),
             Some(Source::Matrix) => self.gadgets.send_matrix(MatrixCommand::Close),
             Some(Source::Ally) => self.gadgets.send_ally(AllyCommand::Close),
+            Some(Source::Laptop) => self.gadgets.laptop = None,
             None => {}
         }
     }
@@ -404,7 +465,7 @@ impl Core {
             });
             gear.on_typed(|id, text| {
                 if let Some(color) = parse_color(&text) {
-                    with(|core| core.gadgets.set(id.into(), color));
+                    with(|core| core.change_gadget(&id, color));
                 }
             });
             gear.on_drag(|phase, x, y| {
@@ -486,6 +547,9 @@ impl Core {
     }
 
     fn change_gadget(&mut self, id: &str, value: i32) {
+        if self.gadgets.open == Some(Source::Laptop) {
+            return self.change_laptop_keys(id, value);
+        }
         if id != "import-export" {
             return self.gadgets.set(id.to_owned(), value);
         }
