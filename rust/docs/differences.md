@@ -4,11 +4,22 @@ Compared with G-Helper commit `ddece35f5cb3`.
 
 ## Missing
 
-Every feature that G-Helper shows in its windows has been ported. These settings, which exist only
-in its configuration file, are still ignored: `backlight_type`, `clamshell_delay`,
-`debug` (the ACPI test panel), `fan_scale`, `keyboard_timeout_refresh`,
-`no_gpu`, `no_rgb`, `overlay_exclude`, `refresh_delay`, `ui_mode` and
-`usb_packet_logger`.
+The port is not complete. A review on 2026-12-22 compared about 715 behaviors with the source, and
+about four in five matched. These gaps matter most, and work on them is in progress:
+
+- The CPU boost choice is not saved with the mode, and an imported value can overwrite it.
+- If you never set a charge limit, the port writes 100 %, which can replace a limit set in MyASUS.
+- M key bindings are not written to the keyboard again after a restart or wake.
+- AMD discrete GPUs show no use, clock, memory or power, and Eco does not notice that one is in use.
+- Models without Eco have no button to stop programs that use the GPU.
+- There is no other source when the firmware does not report the CPU temperature.
+- The overlay has no frame rate on Windows 10.
+- On models whose name contains 503, or with `gpu_mode_force_set`, a GPU mode saved by G-Helper is
+  applied with Eco and Standard swapped.
+
+These settings, which exist only in G-Helper's configuration file, are ignored: `backlight_type`,
+`clamshell_delay`, `debug` (the ACPI test panel), `fan_scale`, `keyboard_timeout_refresh`, `no_gpu`,
+`no_rgb`, `overlay_exclude`, `refresh_delay`, `ui_mode` and `usb_packet_logger`.
 
 ## Different on purpose
 
