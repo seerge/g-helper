@@ -196,6 +196,9 @@ msgstr "ドック"
 msgid "Donate"
 msgstr "寄付"
 
+msgid "Download"
+msgstr "ダウンロード"
+
 msgid "Drivers and Software"
 msgstr "ドライバとソフトウェア"
 

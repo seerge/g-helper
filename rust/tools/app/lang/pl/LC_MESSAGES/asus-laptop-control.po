@@ -217,6 +217,9 @@ msgstr "Wyłącz po zamknięciu pokrywy"
 msgid "Donate"
 msgstr "Wesprzyj"
 
+msgid "Download"
+msgstr "Pobierz"
+
 msgid "Drivers and Software"
 msgstr "Sterowniki i oprogramowanie"
 

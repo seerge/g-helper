@@ -229,6 +229,9 @@ msgstr "Dokk"
 msgid "Donate"
 msgstr "Támogatás"
 
+msgid "Download"
+msgstr "Letöltés"
+
 msgid "Drivers and Software"
 msgstr "Illesztőprogramok és alkalmazások"
 

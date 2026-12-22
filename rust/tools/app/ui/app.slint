@@ -14,7 +14,7 @@ export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverla
 export component Toast inherits Window {
     in property <string> message;
     in property <string> font;
-    title: "G-Helper-Rust";
+    title: "GHelper_Rust";
     no-frame: true;
     always-on-top: true;
     background: #202020;
@@ -51,7 +51,7 @@ export component Tray inherits SystemTrayIcon {
     callback quit();
 
     icon: root.classic ? (root.gpu == 2 ? @image-url("icons/tray-ultimate.png") : root.eco ? @image-url("icons/tray-eco.png") : @image-url("icons/tray-standard.png")) : root.eco ? @image-url("icons/app-eco.png") : @image-url("icons/app.png");
-    title: "G-Helper-Rust";
+    title: "GHelper_Rust";
     tooltip: root.summary;
     clicked => { root.open(); }
 

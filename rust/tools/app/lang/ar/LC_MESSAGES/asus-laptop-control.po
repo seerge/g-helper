@@ -220,6 +220,9 @@ msgstr "القاعدة"
 msgid "Donate"
 msgstr "تبرع"
 
+msgid "Download"
+msgstr "تحميل"
+
 msgid "Drivers and Software"
 msgstr "التعريفات والبرامج"
 

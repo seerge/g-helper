@@ -361,6 +361,49 @@ pub fn smbios_serial(table: &[u8]) -> Option<String> {
     None
 }
 
+/// 本程序在 GitHub 上的新版本。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Release {
+    pub version: String,
+    /// 可执行文件的 HTTPS 地址，分成主机和路径。
+    pub host: String,
+    pub path: String,
+    pub size: u64,
+}
+
+/// `CheckForUpdatesAsync`：最新发布比当前版本新时返回它。标签是 `rust-v` 加版本号。
+pub fn newer_release(json: &str, current: &str) -> Result<Option<Release>, String> {
+    let latest: serde_json::Value =
+        serde_json::from_str(json).map_err(|error| error.to_string())?;
+    let tag = latest["tag_name"].as_str().unwrap_or_default();
+    let version = tag
+        .strip_prefix("rust-v")
+        .filter(|version| parse_version(version).is_some())
+        .ok_or_else(|| format!("unexpected tag {tag:?}"))?;
+    if parse_version(version) <= parse_version(current) {
+        return Ok(None);
+    }
+    let assets = latest["assets"].as_array().map_or(&[][..], Vec::as_slice);
+    let (address, size) = assets
+        .iter()
+        .find_map(|asset| {
+            let address = asset["browser_download_url"].as_str()?;
+            let program = address.ends_with(".exe");
+            program.then_some((address, asset["size"].as_u64()?))
+        })
+        .ok_or_else(|| format!("{version} has no executable"))?;
+    let (host, path) = address
+        .strip_prefix("https://")
+        .and_then(|address| address.split_once('/'))
+        .ok_or_else(|| format!("unexpected address {address}"))?;
+    Ok(Some(Release {
+        version: version.into(),
+        host: host.into(),
+        path: format!("/{path}"),
+        size,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -525,5 +568,23 @@ mod tests {
         assert_eq!(smbios_serial(&table).as_deref(), Some("TEST123"));
         assert_eq!(smbios_serial(&table[..20]), None);
         assert_eq!(smbios_serial(&[]), None);
+    }
+
+    #[test]
+    fn finds_a_newer_release() {
+        let json = r#"{"tag_name":"rust-v0.10.0","assets":[
+            {"name":"LICENSE.txt","size":1,"browser_download_url":"https://github.com/a/LICENSE.txt"},
+            {"name":"GHelper_Rust.exe","size":9,"browser_download_url":"https://github.com/a/b.exe"}]}"#;
+        let release = newer_release(json, "0.9.1").unwrap().unwrap();
+        assert_eq!((release.version.as_str(), release.size), ("0.10.0", 9));
+        assert_eq!(
+            (release.host.as_str(), release.path.as_str()),
+            ("github.com", "/a/b.exe")
+        );
+        assert_eq!(newer_release(json, "0.10.0"), Ok(None));
+        assert_eq!(newer_release(json, "0.11.0"), Ok(None));
+        assert!(newer_release(&json.replace("rust-v", "v"), "0.9.1").is_err());
+        assert!(newer_release(&json.replace(".exe", ".zip"), "0.9.1").is_err());
+        assert!(newer_release(&json.replace("https:", "http:"), "0.9.1").is_err());
     }
 }

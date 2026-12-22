@@ -674,10 +674,10 @@ component AskSheet inherits Rectangle {
                 padding-top: 4px;
                 spacing: 8px;
                 alignment: end;
-                if App.dialog.kind != 1: Act { text: @tr("Cancel"); clicked => { App.answer(false); } }
+                if App.dialog.kind != 1: Act { text: App.dialog.kind == 3 ? @tr("No") : @tr("Cancel"); clicked => { App.answer(false); } }
                 Act {
                     primary: true;
-                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : @tr("Write and confirm");
+                    text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : App.dialog.kind == 3 ? @tr("Download") : @tr("Write and confirm");
                     clicked => { App.answer(true); }
                 }
             }
@@ -688,7 +688,7 @@ component AskSheet inherits Rectangle {
 // 点托盘图标时弹出的面板，固定在工作区右下角，不能拖动。操作与源码的主窗口一样：日常
 // 选项都在这里，曲线、设置和读数在旁边展开，再按一次收起。
 export component ModernPanel inherits Window {
-    title: "G-Helper-Rust";
+    title: "GHelper_Rust";
     icon: @image-url("icons/app.png");
     background: Tone.panel;
     default-font-family: App.status.font != "" ? App.status.font : "Bahnschrift";
@@ -990,6 +990,7 @@ export component ModernPanel inherits Window {
                 Act { height: 24px; plain: true; text: @tr("Undo"); enabled: App.status.writable; clicked => { App.undo(0); } }
             }
         }
+        if App.status.update != "": Act { primary: true; text: @tr("Download") + ": " + App.status.update; clicked => { App.act("self-update", 0, 0); } }
         HorizontalLayout {
             spacing: 6px;
             Act { horizontal-stretch: 1; primary: App.status.side == 1; text: @tr("Settings"); clicked => { App.open-window("settings"); } }
@@ -1352,6 +1353,15 @@ export component ModernWindow inherits Window {
                     Act { text: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
                     Act { text: @tr("Classic view"); clicked => { App.open-window("classic"); } }
                     Act { text: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Act {
+                        plain: App.status.update == "";
+                        primary: App.status.update != "";
+                        text: App.status.update != "" ? @tr("Download") + ": " + App.status.update : @tr("Version") + ": " + App.status.version;
+                        clicked => { App.act("self-update", 0, 0); }
+                    }
                 }
             }
             Sheet {

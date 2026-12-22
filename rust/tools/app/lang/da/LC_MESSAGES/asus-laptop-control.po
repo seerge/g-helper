@@ -166,6 +166,9 @@ msgstr "Deaktiver på batteri"
 msgid "Disable on lid close"
 msgstr "Deaktiver ved lukning af låg"
 
+msgid "Download"
+msgstr "Hent"
+
 msgid "Drivers and Software"
 msgstr "Drivere og software"
 

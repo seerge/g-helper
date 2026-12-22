@@ -12,7 +12,7 @@ component Reading inherits Label {
 
 // 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
 export component ClassicWindow inherits Window {
-    title: "G-Helper-Rust — " + App.status.model;
+    title: "GHelper_Rust — " + App.status.model;
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
@@ -418,14 +418,17 @@ export component ClassicWindow inherits Window {
     }
     version := Text {
         x: 20px; y: root.k3 + 518.5px;
-        text: @tr("Version") + ": " + App.status.version;
-        color: Classic.muted;
+        text: App.status.update != "" ? @tr("Download") + ": " + App.status.update : @tr("Version") + ": " + App.status.version;
+        color: App.status.update != "" ? Classic.turbo : Classic.muted;
         font-size: 12px;
-        accessible-role: AccessibleRole.text;
+        accessible-role: AccessibleRole.button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("self-update", 0, 0); }
+        TouchArea { mouse-cursor: pointer; clicked => { App.act("self-update", 0, 0); } }
     }
     Rectangle {
         x: 20px; y: root.k3 + 533px; width: version.width; height: 0.5px;
-        background: Classic.muted;
+        background: version.color;
     }
     for item in [
         { x: 0, id: "donate", text: @tr("Donate"), icon: @image-url("icons/heart.png") },

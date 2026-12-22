@@ -155,6 +155,10 @@ pub struct Prefs {
     pub custom: BTreeMap<String, String>,
     /// 无操作多少秒后关键盘灯，接电源和用电池各一个；0 为不关。
     pub keyboard_timeout: [i32; 2],
+    /// 不检查本程序的新版本。
+    pub skip_updates: bool,
+    /// 用户选了“否”的版本，不再询问。
+    pub skip_version: Option<String>,
     /// 界面语言，例如 `zh-TW`；缺省跟随 Windows。
     pub language: Option<String>,
 }

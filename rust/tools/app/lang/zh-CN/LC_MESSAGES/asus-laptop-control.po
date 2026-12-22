@@ -379,6 +379,9 @@ msgstr "赞助"
 msgid "Done"
 msgstr "完成"
 
+msgid "Download"
+msgstr "下载"
+
 msgid "Download: {0}"
 msgstr "可下载：{0}"
 
@@ -690,6 +693,9 @@ msgstr "新界面"
 
 msgid "New updates"
 msgstr "有更新"
+
+msgid "No"
+msgstr "否"
 
 msgid "No changes yet"
 msgstr "还没有改动"

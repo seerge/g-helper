@@ -214,6 +214,9 @@ msgstr "Док"
 msgid "Donate"
 msgstr "Донат"
 
+msgid "Download"
+msgstr "Завантажити"
+
 msgid "Drivers and Software"
 msgstr "Драйвери та програми"
 

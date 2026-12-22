@@ -217,6 +217,9 @@ msgstr "Desativar ao fechar a tampa"
 msgid "Donate"
 msgstr "Doar"
 
+msgid "Download"
+msgstr "Transferir"
+
 msgid "Drivers and Software"
 msgstr "Drivers e Software"
 

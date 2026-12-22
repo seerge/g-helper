@@ -229,6 +229,9 @@ msgstr "Jungčių stotelė"
 msgid "Donate"
 msgstr "Paremti"
 
+msgid "Download"
+msgstr "Atsisiųsti"
+
 msgid "Drivers and Software"
 msgstr "Tvarkyklės ir programinė įranga"
 

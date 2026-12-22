@@ -166,6 +166,9 @@ msgstr "Matikan saat menggunakan baterai"
 msgid "Dock"
 msgstr "Dok"
 
+msgid "Download"
+msgstr "Unduh"
+
 msgid "Drivers and Software"
 msgstr "Driver dan Software"
 

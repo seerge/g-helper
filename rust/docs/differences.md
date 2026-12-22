@@ -8,7 +8,6 @@ Compared with G-Helper commit `ddece35f5cb3`.
 - Laptops whose lighting only works through Windows Dynamic Lighting (S560, M540, UX760)
 - ScreenPad, arrow lock, OLED dimming and the touchscreen switch
 - Touchpad handling in tablet mode
-- In-app updates. The Updates window lists ASUS downloads and opens their pages.
 - CPU power limits on AMD models whose firmware offers no power endpoint
 
 ## Different on purpose
@@ -18,6 +17,8 @@ Compared with G-Helper commit `ddece35f5cb3`.
 - Fan curves end at 100 °C at most, with points at least 1 °C apart and the last one at 60 % or more.
 - After an unexpected shutdown, a saved undervolt is not applied automatically.
 - If the firmware refuses a MUX change, the laptop is not restarted.
+- Updates come from the releases of this fork. The program replaces its own file and keeps running if
+  administrator rights are refused.
 - Starting the program again shows the running copy. G-Helper replaces it.
 - The brightness and sleep keys use Windows functions instead of the ASUS driver.
 - Nothing is written to the firmware watchdog.

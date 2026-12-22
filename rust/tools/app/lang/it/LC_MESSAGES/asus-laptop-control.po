@@ -190,6 +190,9 @@ msgstr "Disattiva a schermo chiuso"
 msgid "Donate"
 msgstr "Dona"
 
+msgid "Download"
+msgstr "Scarica"
+
 msgid "Drivers and Software"
 msgstr "Driver e Software"
 

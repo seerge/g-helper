@@ -190,6 +190,9 @@ msgstr "Tắt khi gập máy xuống"
 msgid "Dock"
 msgstr "Dock kết nối"
 
+msgid "Download"
+msgstr "Tải xuống"
+
 msgid "Drivers and Software"
 msgstr "Driver và phần mềm"
 

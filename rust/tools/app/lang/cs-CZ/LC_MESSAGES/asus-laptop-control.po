@@ -208,6 +208,9 @@ msgstr "Dok"
 msgid "Donate"
 msgstr "Podpořit"
 
+msgid "Download"
+msgstr "Stáhnout"
+
 msgid "Drivers and Software"
 msgstr "Ovladače a Software"
 

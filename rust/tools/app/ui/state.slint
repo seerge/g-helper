@@ -144,10 +144,12 @@ export struct Status {
     locked: bool,
     note: string,
     version: string,
+    // 有新版本时是“旧 → 新”，否则为空。
+    update: string,
     app-memory: string,
 }
 
-// kind：0 确认写入，1 结果，2 请用户目视确认。
+// kind：0 确认写入，1 结果，2 重新启动，3 更新本程序。
 export struct Dialog {
     open: bool,
     kind: int,

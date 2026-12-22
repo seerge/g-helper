@@ -1,9 +1,9 @@
-# G-Helper-Rust
+# GHelper_Rust
 
-![G-Helper-Rust: the panel that opens from the tray, and the fan window](docs/images/hero.png)
+![GHelper_Rust: the panel that opens from the tray, and the fan window](docs/images/hero.png)
 
 A Rust port of [G-Helper](https://github.com/seerge/g-helper) for ASUS laptops. It is one
-executable, needs no .NET runtime and follows G-Helper's logic. It is not an official ASUS
+executable, needs no .NET runtime and follows the logic of G-Helper 0.295 (commit `ddece35f5cb3`). It is not an official ASUS
 product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 
 > [!WARNING]
@@ -20,7 +20,7 @@ product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 | CPU time in 60 seconds | 16 ms | 422 ms |
 | RAM, working set | 24.9 MB | 113.3 MB |
 | RAM, private memory | 7.3 MB | 37.2 MB |
-| Disk, program | 19.1 MB | 6.2 MB |
+| Disk, program | 19.2 MB | 6.2 MB |
 | Disk, .NET 10 Desktop Runtime | not needed | 179.0 MB, shared with other apps |
 
 CPU and RAM were measured on the GA401QM with the NVIDIA GPU on. G-Helper was measured once.
@@ -58,6 +58,10 @@ Download `GHelper_Rust.exe` from the
 [releases](https://github.com/medking82/g-helper/releases) and run it. There is nothing to
 install. Keep it in any folder; its settings are in `%APPDATA%\asus-laptop-control`. It is not
 signed, so Windows may warn you the first time.
+
+When a new version is out, the program asks whether to download it, and then replaces its own file
+and restarts. To turn the check off, quit the program and set
+`"skip_updates": true` in `settings.json`.
 
 ## Before you start
 

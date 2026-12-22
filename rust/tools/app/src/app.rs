@@ -9,6 +9,7 @@ use crate::keyboard_light::{KeyboardLight, REAR_MODES};
 use crate::overlay::GameOverlay;
 use crate::peripherals::manager::{Command, Devices};
 use crate::prefs::Prefs;
+use crate::self_update::{self, Outcome};
 use crate::snapshot::{Reader, Snapshot, detected_identity, registry_string, timestamp, wide};
 use crate::text::Language;
 use crate::windows_settings::{
@@ -27,7 +28,7 @@ use asus_planner::input::dispatcher::{
 };
 use asus_planner::input::mkey::Binding;
 use asus_planner::ppt::ppt_limits;
-use asus_planner::updates::{Update, UpdateStatus, bios_and_model};
+use asus_planner::updates::{Release, Update, UpdateStatus, bios_and_model};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{
     CloseRequestResponse, ComponentHandle, Global, Model, ModelRc, PhysicalPosition, SharedString,
@@ -39,7 +40,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, RECT};
 use windows_sys::Win32::Globalization::{
     GetUserDefaultLocaleName, GetUserDefaultUILanguage, LCIDToLocaleName,
 };
@@ -104,6 +105,8 @@ const XGM_RANGE: Range = Range {
 /// 窗口隐藏这么久之后卸载 NVIDIA 的程序库。
 const GPU_IDLE: Duration = Duration::from_secs(10);
 const TOAST_TIME: Duration = Duration::from_secs(2);
+/// 询问是否更新本程序的对话框，见 `Dialog.kind`。
+const OFFER: i32 = 3;
 /// 这个服务运行时由它处理功能键。
 pub const OPTIMIZATION: &str = "AsusOptimization";
 
@@ -249,6 +252,10 @@ struct Core {
     checking: u8,
     updates_error: String,
     serial: String,
+    /// 比当前版本新的发布。
+    release: Option<Release>,
+    release_checked: Option<Instant>,
+    updating: bool,
     /// 新版：点托盘弹出的面板，以及从面板打开的完整窗口。
     panel: Option<ModernPanel>,
     modern: Option<ModernWindow>,
@@ -280,13 +287,25 @@ fn post(run: impl FnOnce(&mut Core) + Send + 'static) {
 
 pub fn run() -> Result<(), String> {
     let mut arguments = std::env::args().skip(1);
-    if arguments.next().as_deref() == Some("--boot") {
+    let first = arguments.next();
+    if first.as_deref() == Some("--boot") {
         return apply_at_boot(arguments.next());
     }
     let hidden = std::env::args().any(|argument| argument == "--hidden");
-    let Some(show_event) = single_instance() else {
+    let mut instance = single_instance(true);
+    if self_update::follows_another(first.as_deref()) {
+        for _ in 0..100 {
+            if instance.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            instance = single_instance(false);
+        }
+    }
+    let Some(show_event) = instance else {
         return Ok(());
     };
+    self_update::clean_up(first.as_deref());
     let prefs = Prefs::load();
     let locale = prefs.language.clone().unwrap_or_else(ui_locale);
     Language::from_locale(&locale).select();
@@ -381,6 +400,9 @@ pub fn run() -> Result<(), String> {
         checking: 0,
         updates_error: String::new(),
         serial: String::new(),
+        release: None,
+        release_checked: None,
+        updating: false,
         panel: None,
         modern: None,
         tray,
@@ -479,7 +501,7 @@ pub fn run() -> Result<(), String> {
     slint::run_event_loop_until_quit().map_err(|error| error.to_string())?;
     // 窗口必须在事件循环所在线程上先于 Slint 释放。
     drop(CORE.take());
-    Ok(())
+    self_update::restart().map_err(|error| error.to_string())
 }
 
 /// 登录之前没有用户环境，所以由任务给出设置所在的文件夹。
@@ -495,15 +517,18 @@ fn apply_at_boot(folder: Option<String>) -> Result<(), String> {
     result
 }
 
-/// 已有实例时通知它显示窗口并返回 None。
-fn single_instance() -> Option<isize> {
+/// 已有实例时返回 None；`show` 时通知它显示窗口。
+fn single_instance(show: bool) -> Option<isize> {
     let name = wide(r"Local\asus-laptop-control-show");
     unsafe {
         let event = CreateEventW(null(), 0, 0, name.as_ptr());
         let exists = GetLastError() == ERROR_ALREADY_EXISTS;
         if event.is_null() || exists {
             if exists {
-                SetEvent(event);
+                if show {
+                    SetEvent(event);
+                }
+                CloseHandle(event);
             }
             return None;
         }
@@ -995,6 +1020,7 @@ impl Core {
             self.visible.store(true, Ordering::Release);
             let _ = self.reader.send(());
             self.gadgets.refresh(true);
+            self.check_release();
         }
         self.push();
     }
@@ -1039,6 +1065,10 @@ impl Core {
     /// 窗口关闭：主窗口带走子窗口，未回答的对话框按否处理。
     fn closed(&mut self, view: View) {
         if self.dialog.open && self.dialog_view == view {
+            if self.dialog.kind == OFFER {
+                // 没有回答，下次检查时再问。
+                self.dialog.open = false;
+            }
             self.answer(false);
         }
         if matches!(view, View::Classic | View::Panel) {
@@ -1124,6 +1154,79 @@ impl Core {
             _ => {}
         }
         self.push();
+    }
+
+    /// `CheckForUpdates`：查询本程序的新版本。
+    fn check_release(&mut self) {
+        let recent = |time: Instant| time.elapsed() < self_update::INTERVAL;
+        if self.prefs.skip_updates || self.release_checked.is_some_and(recent) {
+            return;
+        }
+        self.release_checked = Some(Instant::now());
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_secs(1));
+            match self_update::check() {
+                Ok(Some(release)) => post(move |core| core.offer_release(release)),
+                Ok(None) => {}
+                Err(error) => journal::write(&format!("update check: {error}")),
+            }
+        });
+    }
+
+    fn offer_release(&mut self, release: Release) {
+        let version = release.version.clone();
+        self.release = Some(release);
+        if std::env::args().nth(1).as_deref() == Some(self_update::FORCED) {
+            self.install_release();
+        } else if self.prefs.skip_version.as_ref() != Some(&version) && !self.dialog.open {
+            self.dialog = Dialog {
+                open: true,
+                kind: OFFER,
+                title: format!("GHelper_Rust {version}").into(),
+                body: t!(
+                    "A new version is available. Download it and restart the program?",
+                    "有新版本。要下載並重新啟動程式嗎？",
+                    "有新版本。要下载并重新启动程序吗？"
+                )
+                .into(),
+                detail: SharedString::new(),
+            };
+            self.dialog_view = self.main_view();
+        }
+        self.push();
+    }
+
+    /// 点版本号：有新版本就更新，没有就打开发布页。
+    fn update_self(&mut self) {
+        if self.release.is_some() {
+            self.install_release();
+        } else {
+            open_path(self_update::RELEASES);
+        }
+    }
+
+    fn install_release(&mut self) {
+        let Some(release) = self.release.clone().filter(|_| !self.updating) else {
+            return;
+        };
+        self.updating = true;
+        self.push();
+        let administrator = self.control.administrator;
+        std::thread::spawn(move || {
+            let result = self_update::install(&release, administrator);
+            post(move |core| {
+                core.updating = false;
+                match result {
+                    Ok(Outcome::Replaced | Outcome::Elevated) => core.quit(),
+                    Ok(Outcome::Declined) => core.push(),
+                    Err(error) => {
+                        journal::write(&format!("update: {error}"));
+                        open_path(self_update::RELEASES);
+                        core.push();
+                    }
+                }
+            });
+        });
     }
 
     /// 查询 ASUS 的更新列表；两份列表各自返回，先到先显示。
@@ -1574,6 +1677,13 @@ impl Core {
             writable: control.writable(),
             locked: control.locked(),
             version: env!("CARGO_PKG_VERSION").into(),
+            update: self
+                .release
+                .as_ref()
+                .map_or_else(SharedString::new, |found| {
+                    let wait = if self.updating { " …" } else { "" };
+                    format!("{} → {}{wait}", env!("CARGO_PKG_VERSION"), found.version).into()
+                }),
             ..Status::default()
         };
         if control.firmware().is_none() {
@@ -1755,7 +1865,7 @@ impl Core {
             lines.push(status.power_flow.to_string());
         }
         if lines.is_empty() {
-            lines.push(String::from("G-Helper-Rust"));
+            lines.push(String::from("GHelper_Rust"));
         }
         self.tray.set_summary(lines.join("\n").into());
     }
@@ -1778,6 +1888,7 @@ impl Core {
                 .map(|now| Action::Plan(setting, setting.target(value as u32, now)))
         };
         let action = match id {
+            "self-update" => return self.update_self(),
             "open-log" => {
                 if let Some(path) = journal::path("log.txt").filter(|path| path.exists()) {
                     open_path(&path.to_string_lossy());
@@ -2235,6 +2346,17 @@ impl Core {
     }
 
     fn answer(&mut self, yes: bool) {
+        if self.dialog.open && self.dialog.kind == OFFER {
+            self.dialog.open = false;
+            if yes {
+                self.install_release();
+            } else {
+                self.prefs.skip_version = self.release.as_ref().map(|found| found.version.clone());
+                self.save_prefs();
+            }
+            self.push();
+            return;
+        }
         self.dialog.open = false;
         if let Some((request, proposal)) = self.pending.take() {
             if yes && self.busy.is_none() {

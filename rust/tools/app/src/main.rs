@@ -43,6 +43,8 @@ mod performance;
 #[cfg(windows)]
 mod screen_colors;
 #[cfg(windows)]
+mod self_update;
+#[cfg(windows)]
 mod services;
 #[cfg(windows)]
 mod smu;

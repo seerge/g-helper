@@ -223,6 +223,9 @@ msgstr "Yuva"
 msgid "Donate"
 msgstr "Bağış"
 
+msgid "Download"
+msgstr "İndir"
+
 msgid "Drivers and Software"
 msgstr "Sürücüler ve Yazılımlar"
 

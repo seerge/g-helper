@@ -202,6 +202,9 @@ msgstr "독"
 msgid "Donate"
 msgstr "후원"
 
+msgid "Download"
+msgstr "다운로드"
+
 msgid "Drivers and Software"
 msgstr "드라이버와 소프트웨어"
 

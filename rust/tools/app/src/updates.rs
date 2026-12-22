@@ -26,8 +26,8 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::System::SystemInformation::GetSystemFirmwareTable;
 
 const HOST: &str = "rog.asus.com";
-/// 回应实测约 100 KB；超过这个大小就当成异常。
-const MAX_RESPONSE: usize = 16 << 20;
+/// 列表约 100 KB，本程序约 19 MB；超过这个大小就当成异常。
+const MAX_RESPONSE: usize = 64 << 20;
 const MAX_INF: u64 = 2 << 20;
 
 pub fn bios(model: &str, bios: &str, rog: bool) -> Result<Vec<Update>, String> {

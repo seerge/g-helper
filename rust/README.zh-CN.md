@@ -1,9 +1,9 @@
-# G-Helper-Rust
+# GHelper_Rust
 
-![G-Helper-Rust：从托盘打开的面板和风扇窗口](docs/images/hero.png)
+![GHelper_Rust：从托盘打开的面板和风扇窗口](docs/images/hero.png)
 
 [G-Helper](https://github.com/seerge/g-helper) 的 Rust 移植版，用于 ASUS 笔记本。只有一个可执行文件，不需要
-.NET 运行时，逻辑与 G-Helper 一致。它不是 ASUS 官方产品，也不是 G-Helper 的官方版本。[English](README.md)
+.NET 运行时，逻辑与 G-Helper 0.295（提交 `ddece35f5cb3`）一致。它不是 ASUS 官方产品，也不是 G-Helper 的官方版本。[English](README.md)
 
 > [!WARNING]
 > 只实测过一台笔记本：ROG Zephyrus G14 GA401QM，BIOS `GA401QM.416`，Windows 11。
@@ -18,7 +18,7 @@
 | 60 秒内的 CPU 时间 | 16 ms | 422 ms |
 | 内存，工作集 | 24.9 MB | 113.3 MB |
 | 内存，私有内存 | 7.3 MB | 37.2 MB |
-| 磁盘，程序 | 19.1 MB | 6.2 MB |
+| 磁盘，程序 | 19.2 MB | 6.2 MB |
 | 磁盘，.NET 10 桌面运行时 | 不需要 | 179.0 MB，可与其他程序共用 |
 
 CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次；Rust 版量了两次，取较高的数值。
@@ -49,6 +49,9 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 
 从 [Releases](https://github.com/medking82/g-helper/releases) 下载 `GHelper_Rust.exe`，直接运行，不需要安装。
 放在哪个文件夹都可以，设置保存在 `%APPDATA%\asus-laptop-control`。程序没有签名，第一次运行时 Windows 可能会提醒。
+
+有新版本时，程序会问要不要下载，然后替换自己的文件并重新启动。不想检查更新时，先退出程序，再把
+`settings.json` 里的 `"skip_updates"` 设为 `true`。
 
 ## 使用前
 

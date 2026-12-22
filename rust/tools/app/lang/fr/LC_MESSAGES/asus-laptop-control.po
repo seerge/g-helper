@@ -202,6 +202,9 @@ msgstr "Station d'accueil"
 msgid "Donate"
 msgstr "Faire un don"
 
+msgid "Download"
+msgstr "Télécharger"
+
 msgid "Drivers and Software"
 msgstr "Pilotes et logiciels"
 

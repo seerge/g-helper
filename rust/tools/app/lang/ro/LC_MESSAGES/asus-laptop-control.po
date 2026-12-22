@@ -172,6 +172,9 @@ msgstr "Dezactivează rețeaua în Modern Standby"
 msgid "Disable on battery"
 msgstr "Dezactivează când bateria e folosită"
 
+msgid "Download"
+msgstr "Descarcă"
+
 msgid "Drivers and Software"
 msgstr "Drivers și Aplicații"
 

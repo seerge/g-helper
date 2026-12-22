@@ -217,6 +217,9 @@ msgstr "Desactivar al cerrar la tapa"
 msgid "Donate"
 msgstr "Donar"
 
+msgid "Download"
+msgstr "Descargar"
+
 msgid "Drivers and Software"
 msgstr "Drivers y Software"
 
