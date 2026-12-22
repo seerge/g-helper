@@ -133,7 +133,10 @@ pub struct Control {
     pub stop_gpu_apps: AtomicBool,
     /// 随独显开关停止和启动 NVIDIA 服务。
     pub nvidia_services: AtomicBool,
-    clocks: Mutex<Option<NvidiaClocks>>,
+    /// 找到过 NVIDIA 独显；程序库只在用到时加载。
+    nvidia: AtomicBool,
+    /// 有画面要显示独显的功耗和显存。
+    pub shows_gpu_power: AtomicBool,
     /// 重新找显卡：下一次的时间，和每次没找到时再等多久。
     gpu_search: Mutex<Option<(Instant, VecDeque<Duration>)>>,
     /// 有 XG Mobile 的 HID 接口。
@@ -177,7 +180,8 @@ impl Control {
             applying: Mutex::new(()),
             stop_gpu_apps: AtomicBool::new(false),
             nvidia_services: AtomicBool::new(false),
-            clocks: Mutex::new(None),
+            nvidia: AtomicBool::new(false),
+            shows_gpu_power: AtomicBool::new(false),
             gpu_search: Mutex::new(None),
             xgm: AtomicBool::new(false),
             aura: Aura::default(),
@@ -194,12 +198,12 @@ impl Control {
         control
     }
 
-    pub fn attach_clocks(&self, reader: &Reader) {
-        *self.clocks.lock().unwrap_or_else(PoisonError::into_inner) = reader.clocks();
+    pub fn note_gpu(&self, reader: &Reader) {
+        self.nvidia.store(reader.gpu_loaded(), Ordering::Release);
     }
 
     fn clocks(&self) -> Option<NvidiaClocks> {
-        *self.clocks.lock().unwrap_or_else(PoisonError::into_inner)
+        self.has_clocks().then(NvidiaClocks::open)?
     }
 
     fn gpu_search(&self) -> MutexGuard<'_, Option<(Instant, VecDeque<Duration>)>> {
@@ -216,7 +220,7 @@ impl Control {
 
     /// 还没有找到显卡，也没有正在找时，再找一次。
     pub fn find_gpu(&self) -> bool {
-        let wanted = self.clocks().is_none() && self.gpu_search().is_none();
+        let wanted = !self.has_clocks() && self.gpu_search().is_none();
         if wanted {
             self.search_gpu(&[]);
         }
@@ -235,7 +239,7 @@ impl Control {
             return;
         }
         let found = reader.reopen_gpu();
-        self.attach_clocks(reader);
+        self.note_gpu(reader);
         let mut search = self.gpu_search();
         let wait = search
             .as_mut()
@@ -1030,7 +1034,7 @@ impl Control {
     }
 
     pub fn has_clocks(&self) -> bool {
-        self.clocks().is_some()
+        self.nvidia.load(Ordering::Acquire)
     }
 
     /// `IsUsedGPU`。

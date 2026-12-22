@@ -15,15 +15,16 @@ product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 
 | Tray only, window never opened | Rust port | G-Helper |
 | --- | ---: | ---: |
-| CPU time in 60 seconds | 47 ms | 422 ms |
-| RAM, working set | 41.1 MB | 113.3 MB |
-| RAM, private memory | 22.2 MB | 37.2 MB |
+| CPU time in 60 seconds | 16 ms | 422 ms |
+| RAM, working set | 24.9 MB | 113.3 MB |
+| RAM, private memory | 7.3 MB | 37.2 MB |
 | Disk, program | 19.0 MB | 6.2 MB |
 | Disk, .NET 10 Desktop Runtime | not needed | 179.0 MB, shared with other apps |
 
 CPU and RAM were measured on the GA401QM with the NVIDIA GPU on. G-Helper was measured once.
-The port was measured twice, and the higher CPU time is shown. Once its windows have been
-opened, the port's private memory was about the same as G-Helper's (38 MB). Disk sizes are for
+The port was measured twice, and the higher values are shown. After its classic window had been
+opened and closed, it used 12 MB of private memory. Showing GPU power, in the overlay or under
+All readings, loads NVIDIA's NVML, which adds about 12 MB until the port restarts. Disk sizes are for
 G-Helper 0.295 and .NET 10.0.16. The updater script also keeps the previous version of the port,
 which takes another 19 MB.
 

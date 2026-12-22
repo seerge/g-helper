@@ -6,24 +6,24 @@
 <text x="24" y="58" class="m">只在托盘，没有打开过窗口。一台 GA401QM，Windows 11。越短越好。</text>
 <text x="24" y="92" class="b">60 秒内的 CPU 时间</text>
 <text x="180" y="119" text-anchor="end" class="m">Rust 版</text>
-<path d="M190.0 104h51.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-51.7z" fill="#257de0"/>
-<text x="253.7" y="119">47 ms</text>
+<path d="M190.0 104h15.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-15.0z" fill="#257de0"/>
+<text x="217.0" y="119">16 ms</text>
 <text x="180" y="149" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 134h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="149">422 ms</text>
 <path d="M190 100v58" stroke="#d9d9d9"/>
 <text x="24" y="190" class="b">内存：工作集</text>
 <text x="180" y="217" text-anchor="end" class="m">Rust 版</text>
-<path d="M190.0 202h177.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-177.4z" fill="#257de0"/>
-<text x="379.4" y="217">41.1 MB</text>
+<path d="M190.0 202h105.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-105.9z" fill="#257de0"/>
+<text x="307.9" y="217">24.9 MB</text>
 <text x="180" y="247" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 232h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="247">113.3 MB</text>
 <path d="M190 198v58" stroke="#d9d9d9"/>
 <text x="24" y="288" class="b">内存：私有内存</text>
 <text x="180" y="315" text-anchor="end" class="m">Rust 版</text>
-<path d="M190.0 300h294.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-294.4z" fill="#257de0"/>
-<text x="496.4" y="315">22.2 MB</text>
+<path d="M190.0 300h94.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-94.1z" fill="#257de0"/>
+<text x="296.1" y="315">7.3 MB</text>
 <text x="180" y="345" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 330h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="345">37.2 MB</text>

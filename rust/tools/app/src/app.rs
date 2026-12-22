@@ -101,6 +101,8 @@ const XGM_RANGE: Range = Range {
     max: 72,
     corrected: false,
 };
+/// 窗口隐藏这么久之后卸载 NVIDIA 的程序库。
+const GPU_IDLE: Duration = Duration::from_secs(10);
 const TOAST_TIME: Duration = Duration::from_secs(2);
 /// 这个服务运行时由它处理功能键。
 pub const OPTIMIZATION: &str = "AsusOptimization";
@@ -589,14 +591,28 @@ fn spawn_reader(
 ) {
     std::thread::spawn(move || {
         let mut reader = Reader::new(model);
-        control.attach_clocks(&reader);
+        control.note_gpu(&reader);
+        // 窗口每次打开只试着加载一次，显卡关着时不会每秒重试。
+        let mut tried = false;
         let mut round = 0u32;
         let mut refresh = true;
         loop {
             control.try_gpu_search(&mut reader);
-            if refresh || visible.load(Ordering::Acquire) {
+            let shown = visible.load(Ordering::Acquire);
+            tried &= shown;
+            if refresh || shown {
+                // 托盘提示只要显卡温度，固件报得出来就不必加载。
+                let needed = shown || reader.snapshot.sensors.gpu_temperature.is_none();
+                if needed
+                    && !tried
+                    && control.has_clocks()
+                    && reader.snapshot.settings.gpu_eco != Some(1)
+                {
+                    tried = true;
+                    reader.load_gpu();
+                }
                 reader.sample_cpu();
-                reader.read_sensors();
+                reader.read_sensors(control.shows_gpu_power.load(Ordering::Acquire));
                 if refresh || round.is_multiple_of(SETTINGS_EVERY) {
                     reader.read_settings();
                 }
@@ -617,10 +633,20 @@ fn spawn_reader(
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             } else {
-                let wait = control.gpu_search_wait().unwrap_or(FOREVER);
-                match requests.recv_timeout(wait) {
+                let search = control.gpu_search_wait().unwrap_or(FOREVER);
+                let idle = if reader.gpu_loaded() {
+                    GPU_IDLE
+                } else {
+                    FOREVER
+                };
+                match requests.recv_timeout(search.min(idle)) {
                     Ok(()) => true,
-                    Err(mpsc::RecvTimeoutError::Timeout) => false,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if idle <= search {
+                            reader.release_gpu();
+                        }
+                        false
+                    }
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             };
@@ -921,6 +947,7 @@ impl Core {
             window.set_fan(fan);
         }
         show(self.modern.as_ref(), self.beside_main());
+        self.update_gpu_power();
         if page == 0 {
             self.find_gpu();
         }
@@ -1181,6 +1208,7 @@ impl Core {
     }
 
     fn receive(&mut self, snapshot: Snapshot) {
+        self.update_gpu_power();
         for (fan, temp, raw) in [
             (
                 0,
@@ -2400,8 +2428,18 @@ impl Core {
         self.display_on && self.overlay.as_ref().is_some_and(|overlay| !overlay.hidden)
     }
 
+    /// 只有浮层和“所有读数”页显示独显的功耗和显存；源码也只在浮层里读。
+    fn update_gpu_power(&self) {
+        let shows = self.overlay_reads() || self.side_page() == 2;
+        let shown = &self.control.shows_gpu_power;
+        if shown.swap(shows, Ordering::AcqRel) != shows && shows {
+            let _ = self.reader.send(());
+        }
+    }
+
     /// 主窗口或浮层看得见时才读传感器。
     fn update_reading(&self) {
+        self.update_gpu_power();
         let main = [
             self.classic.as_ref().map(ComponentHandle::window),
             self.panel.as_ref().map(ComponentHandle::window),

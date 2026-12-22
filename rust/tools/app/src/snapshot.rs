@@ -132,16 +132,27 @@ impl Reader {
         }
     }
 
-    pub fn clocks(&self) -> Option<NvidiaClocks> {
-        self.system.nvidia.as_ref().map(NvidiaReader::clocks)
+    /// 已经加载 NVIDIA 的程序库。
+    pub fn gpu_loaded(&self) -> bool {
+        self.system.nvidia.is_some()
+    }
+
+    pub fn load_gpu(&mut self) {
+        if !self.gpu_loaded() {
+            self.system.nvidia = NvidiaReader::open(false);
+        }
+    }
+
+    pub fn release_gpu(&mut self) {
+        self.system.nvidia = None;
     }
 
     /// `RecreateGpuControl`：显卡刚接通，重新找一次。
     pub fn reopen_gpu(&mut self) -> bool {
         // 先卸载再加载，与源码相同。
         self.system.nvidia = None;
-        self.system.nvidia = NvidiaReader::open();
-        self.system.nvidia.is_some()
+        self.system.nvidia = NvidiaReader::open(true);
+        self.gpu_loaded()
     }
 
     /// `HardwareControl.GetCPUUsage`：`GetSystemTimes` 失败时保留上一次读数。
@@ -162,7 +173,8 @@ impl Reader {
         dsts_fan_value(&self.backend.as_ref().ok()?.read_dsts(device).ok()?).ok()
     }
 
-    pub fn read_sensors(&mut self) {
+    /// `gpu_power`：有画面要显示独显的功耗和显存。
+    pub fn read_sensors(&mut self, gpu_power: bool) {
         let battery = native_battery_state();
         self.snapshot.sensors = Sensors {
             cpu_usage: self.snapshot.sensors.cpu_usage,
@@ -170,7 +182,7 @@ impl Reader {
             cpu_power: self.system.cpu_power.read(),
             cpu_temperature: self.device(DeviceId::TEMP_CPU),
             gpu_temperature: self.device(DeviceId::TEMP_GPU),
-            nvidia: self.system.nvidia.as_mut().map(NvidiaReader::read),
+            nvidia: (self.system.nvidia.as_mut()).map(|nvidia| nvidia.read(gpu_power)),
             cpu_fan: self.fan(DeviceId::CPU_FAN),
             gpu_fan: self.fan(DeviceId::GPU_FAN),
             mid_fan: self.fan(DeviceId::MID_FAN),
@@ -192,16 +204,16 @@ impl Reader {
         let eco = gpu_eco_device(model.is_vivo_zen_pro());
         let active =
             (self.snapshot.sensors.nvidia).is_some_and(|reading| reading.state == GpuState::Active);
-        let clocks = self
-            .system
-            .nvidia
-            .as_ref()
-            .filter(|_| active)
-            .and_then(|nvidia| {
+        let clocks = match &self.system.nvidia {
+            // 没有加载时保留上一次的结果。
+            None => self.snapshot.settings.clocks,
+            Some(nvidia) if active => {
                 let clocks = nvidia.clocks();
-                let (core, memory) = clocks.offsets().ok()?;
-                Some((core, memory, clocks.limit().ok()?))
-            });
+                let offsets = clocks.offsets().ok();
+                offsets.and_then(|(core, memory)| Some((core, memory, clocks.limit().ok()?)))
+            }
+            Some(_) => None,
+        };
         let mut firmware_curves = self.snapshot.settings.firmware_curves;
         if let Ok(backend) = &self.backend {
             for (mode, curves) in firmware_curves.iter_mut().enumerate() {
@@ -686,7 +698,7 @@ impl SystemSensors {
         Self {
             cpu_clock: CpuClockReader::new(),
             cpu_power: CpuPowerReader::new(),
-            nvidia: NvidiaReader::open(),
+            nvidia: NvidiaReader::open(false),
             design_capacity: None,
         }
     }

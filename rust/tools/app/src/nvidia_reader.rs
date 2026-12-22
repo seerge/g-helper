@@ -27,7 +27,8 @@ use std::ffi::c_void;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::ptr::null_mut;
-use windows_sys::Win32::Foundation::HMODULE;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 
@@ -76,19 +77,100 @@ pub(crate) unsafe fn proc_address<F: Copy>(module: HMODULE, name: &[u8]) -> Opti
 }
 
 /// nvapi64.dll 和按函数 ID 取得的入口（NvAPIWrapper `DelegateFactory`）。
-/// .NET 不卸载 P/Invoke 加载的 DLL，这里同样不调用 FreeLibrary。
 #[derive(Clone, Copy)]
 struct NvApi {
     query: QueryInterfaceFn,
 }
 
-impl NvApi {
-    fn load() -> Option<Self> {
-        let module = load_library("nvapi64.dll")?;
-        let query = unsafe { proc_address::<QueryInterfaceFn>(module, b"nvapi_QueryInterface\0") }?;
-        Some(Self { query })
-    }
+/// 正在使用的 NVAPI。.NET 不卸载 P/Invoke 加载的 DLL；这里没有人用时就卸载。
+struct Loaded {
+    module: HMODULE,
+    nvapi: NvApi,
+    gpu: NvHandle,
+    users: usize,
+}
 
+// SAFETY: NVAPI 允许从任意线程调用；`Loaded` 只在 `LOADED` 的锁内读写。
+unsafe impl Send for Loaded {}
+
+/// 加载和卸载都在锁内进行，不会卸掉别人刚加载的。
+static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
+
+fn loaded() -> MutexGuard<'static, Option<Loaded>> {
+    LOADED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// NVAPI 和笔记本独显的句柄；最后一份丢弃时卸载。
+struct Driver {
+    nvapi: NvApi,
+    gpu: NvHandle,
+}
+
+impl Driver {
+    /// `fresh` 重新找一次显卡：别处还在用时只重新初始化，旧句柄的调用只返回错误码。
+    fn open(fresh: bool) -> Option<Self> {
+        let mut loaded = loaded();
+        if let Some(loaded) = loaded.as_mut() {
+            if fresh {
+                loaded.nvapi.unload_all();
+                loaded.gpu = loaded.nvapi.internal_discrete_gpu()?;
+            }
+            loaded.users += 1;
+            return Some(Self {
+                nvapi: loaded.nvapi,
+                gpu: loaded.gpu,
+            });
+        }
+        let module = load_library("nvapi64.dll")?;
+        let query = unsafe { proc_address::<QueryInterfaceFn>(module, b"nvapi_QueryInterface\0") };
+        let nvapi = query.map(|query| NvApi { query });
+        let Some((nvapi, gpu)) = nvapi.and_then(|api| Some((api, api.internal_discrete_gpu()?)))
+        else {
+            if let Some(nvapi) = nvapi {
+                nvapi.unload_all();
+            }
+            unsafe { FreeLibrary(module) };
+            return None;
+        };
+        *loaded = Some(Loaded {
+            module,
+            nvapi,
+            gpu,
+            users: 1,
+        });
+        Some(Self { nvapi, gpu })
+    }
+}
+
+impl Clone for Driver {
+    fn clone(&self) -> Self {
+        if let Some(loaded) = loaded().as_mut() {
+            loaded.users += 1;
+        }
+        Self {
+            nvapi: self.nvapi,
+            gpu: self.gpu,
+        }
+    }
+}
+
+impl Drop for Driver {
+    /// `HardwareControl.DisposeGpuControl`（NVIDIA 分支）。
+    fn drop(&mut self) {
+        let mut loaded = loaded();
+        let Some(current) = loaded.as_mut() else {
+            return;
+        };
+        current.users -= 1;
+        if current.users == 0 {
+            current.nvapi.unload_all();
+            unsafe { FreeLibrary(current.module) };
+            *loaded = None;
+        }
+    }
+}
+
+impl NvApi {
     /// `nvapi_QueryInterface(id)`；返回空指针时 NvAPIWrapper 抛 NotSupported。
     fn function<F: Copy>(&self, id: u32) -> Option<F> {
         debug_assert_eq!(size_of::<F>(), size_of::<usize>());
@@ -185,6 +267,9 @@ impl NvApi {
 
 /// `NvmlHelper`：静态类，`_init` 标记，调用前 Init、读后 Shutdown。
 /// .NET 在第一次 P/Invoke 时才加载 nvml.dll，加载失败时下次调用会重试。
+///
+/// 在 GA401QM 上，nvmlInit 之后约多占 12 MB，nvmlShutdown 加 FreeLibrary 也收不回来：
+/// 驱动自己留住了这个 DLL。所以只在要显示功耗或显存时才读。
 #[derive(Default)]
 struct Nvml {
     module: Option<HMODULE>,
@@ -265,6 +350,15 @@ impl Nvml {
     }
 }
 
+impl Drop for Nvml {
+    fn drop(&mut self) {
+        self.shutdown();
+        if let Some(module) = self.module.take() {
+            unsafe { FreeLibrary(module) };
+        }
+    }
+}
+
 /// 正在用独显绘图的进程号（NVML）。源码用 NVAPI 的 `GetActiveApplications`。
 pub fn graphics_processes() -> Vec<u32> {
     /// `nvmlProcessInfo_v2_t`。
@@ -309,8 +403,7 @@ pub struct NvidiaReading {
 
 /// `NvidiaGpuControl` 的只读部分。`open` 返回 None 等同 `IsValid == false`。
 pub struct NvidiaReader {
-    nvapi: NvApi,
-    gpu: NvHandle,
+    driver: Driver,
     nvml: Nvml,
     last_state: GpuState,
     last_state_tick: i64,
@@ -322,17 +415,10 @@ pub struct NvidiaReader {
 }
 
 /// `SetClocks`、`SetMaxGPUClock` 及其读回。只在独显 Active 时访问，
-/// 不像源码那样先读温度唤醒它。句柄与 `NvidiaReader` 共用，不单独卸载 NVAPI。
-#[derive(Clone, Copy)]
+/// 不像源码那样先读温度唤醒它。用完就丢弃，不要长期保存。
 pub struct NvidiaClocks {
-    nvapi: NvApi,
-    gpu: NvHandle,
+    driver: Driver,
 }
-
-// SAFETY: NVAPI 允许从任意线程调用。换显卡时读取线程会重新初始化 NVAPI，DLL 不卸载；
-// 此时旧句柄的调用只返回错误码。
-unsafe impl Send for NvidiaClocks {}
-unsafe impl Sync for NvidiaClocks {}
 
 const WAKE_TRIES: u32 = 20;
 const WAKE_POLL: std::time::Duration = std::time::Duration::from_millis(100);
@@ -350,11 +436,16 @@ pub fn clock_bounds() -> ClockBounds {
 }
 
 impl NvidiaClocks {
+    /// 需要时才加载；找不到独显时返回 None。
+    pub fn open() -> Option<Self> {
+        Driver::open(false).map(|driver| Self { driver })
+    }
+
     /// `ReadCurrentTemperature(true)`：读一次温度会唤醒独显，驱动随后才接受频率设置。
     pub fn wake(&self) {
         for _ in 0..WAKE_TRIES {
-            self.nvapi.gpu_temperature(self.gpu);
-            if self.nvapi.current_pstate(self.gpu).is_ok() {
+            self.driver.nvapi.gpu_temperature(self.driver.gpu);
+            if self.driver.nvapi.current_pstate(self.driver.gpu).is_ok() {
                 return;
             }
             std::thread::sleep(WAKE_POLL);
@@ -364,10 +455,11 @@ impl NvidiaClocks {
     /// `IsUsedGPU`：相隔一秒两次都超过 10%。休眠时不唤醒。
     pub fn in_use(&self) -> bool {
         let busy = || {
-            self.nvapi.current_pstate(self.gpu).is_ok()
+            self.driver.nvapi.current_pstate(self.driver.gpu).is_ok()
                 && self
+                    .driver
                     .nvapi
-                    .gpu_usage_percent(self.gpu)
+                    .gpu_usage_percent(self.driver.gpu)
                     .is_some_and(|percent| percent > 10)
         };
         busy() && {
@@ -377,7 +469,7 @@ impl NvidiaClocks {
     }
 
     fn require_active(&self) -> Result<(), String> {
-        self.nvapi.current_pstate(self.gpu).map_err(|error| {
+        self.driver.nvapi.current_pstate(self.driver.gpu).map_err(|error| {
             t!(
                 "The NVIDIA GPU is asleep. Start a program that uses it, then try again. ({error})",
                 "NVIDIA 顯示卡正在休眠。請先啟動會用到它的程式，再試一次。（{error}）",
@@ -390,11 +482,12 @@ impl NvidiaClocks {
     pub fn offsets(&self) -> Result<(i32, i32), String> {
         self.require_active()?;
         let get = self
+            .driver
             .nvapi
             .function::<GetStructFn>(function_id::GPU_GET_PSTATES20)
             .ok_or(NOT_SUPPORTED_MESSAGE)?;
         for mut words in nvapi::pstates20_requests() {
-            match unsafe { get(self.gpu, words.as_mut_ptr()) } {
+            match unsafe { get(self.driver.gpu, words.as_mut_ptr()) } {
                 STATUS_OK => {
                     let p0 = nvapi::p0_offsets(&words);
                     let reading = decode_clock_offsets(
@@ -410,7 +503,7 @@ impl NvidiaClocks {
                     };
                 }
                 nvapi::STATUS_INCOMPATIBLE_VERSION => {}
-                status => return Err(self.nvapi.error_message(status)),
+                status => return Err(self.driver.nvapi.error_message(status)),
             }
         }
         Err(String::from("no supported P-state structure version"))
@@ -423,14 +516,15 @@ impl NvidiaClocks {
             return Ok(());
         };
         let set = self
+            .driver
             .nvapi
             .function::<GetStructFn>(function_id::GPU_SET_PSTATES20)
             .ok_or(NOT_SUPPORTED_MESSAGE)?;
         let mut words =
             nvapi::p0_offsets_request(plan.clocks[0].delta_khz, plan.clocks[1].delta_khz);
-        match unsafe { set(self.gpu, words.as_mut_ptr()) } {
+        match unsafe { set(self.driver.gpu, words.as_mut_ptr()) } {
             STATUS_OK => Ok(()),
-            status => Err(self.nvapi.error_message(status)),
+            status => Err(self.driver.nvapi.error_message(status)),
         }
     }
 
@@ -438,16 +532,17 @@ impl NvidiaClocks {
     pub fn limit(&self) -> Result<i32, String> {
         self.require_active()?;
         let get = self
+            .driver
             .nvapi
             .function::<GetStructFn>(function_id::GPU_GET_CLOCK_BOOST_LOCK)
             .ok_or(NOT_SUPPORTED_MESSAGE)?;
         let mut words = nvapi::clock_boost_lock_request();
-        match unsafe { get(self.gpu, words.as_mut_ptr()) } {
+        match unsafe { get(self.driver.gpu, words.as_mut_ptr()) } {
             STATUS_OK => match decode_clock_limit(nvapi::first_clock_lock(&words)) {
                 -1 => Err(String::from("the driver reports no clock lock entries")),
                 limit => Ok(limit),
             },
-            status => Err(self.nvapi.error_message(status)),
+            status => Err(self.driver.nvapi.error_message(status)),
         }
     }
 
@@ -499,19 +594,15 @@ fn nvidia_smi<S: AsRef<std::ffi::OsStr>>(args: &[S]) -> Result<String, String> {
 impl NvidiaReader {
     pub fn clocks(&self) -> NvidiaClocks {
         NvidiaClocks {
-            nvapi: self.nvapi,
-            gpu: self.gpu,
+            driver: self.driver.clone(),
         }
     }
 
     /// `new NvidiaGpuControl()` 的 GetInternalDiscreteGpu 部分。FullName 与
     /// 超频上下限只服务写入路径，这里不读。
-    pub fn open() -> Option<Self> {
-        let nvapi = NvApi::load()?;
-        let gpu = nvapi.internal_discrete_gpu()?;
+    pub fn open(fresh: bool) -> Option<Self> {
         Some(Self {
-            nvapi,
-            gpu,
+            driver: Driver::open(fresh)?,
             nvml: Nvml::default(),
             last_state: GpuState::Off,
             last_state_tick: -asus_planner::silicon::nvidia::STATE_CACHE_MS,
@@ -525,12 +616,12 @@ impl NvidiaReader {
     }
 
     /// 按 `HardwareControl.ReadSensorsOverlay` 的顺序：使用率、显存、时脉、功耗。
-    /// 每项各自做一次状态检查，500 ms 内复用缓存状态。
-    pub fn read(&mut self) -> NvidiaReading {
+    /// 每项各自做一次状态检查，500 ms 内复用缓存状态。功耗和显存要用 NVML，只在 `nvml` 为真时读。
+    pub fn read(&mut self, nvml: bool) -> NvidiaReading {
         let usage_percent = self.gpu_use();
-        let vram_mib = self.vram_info();
+        let vram_mib = nvml.then(|| self.vram_info()).flatten();
         let clock_mhz = self.gpu_clock();
-        let power_w = self.gpu_power();
+        let power_w = nvml.then(|| self.gpu_power()).flatten();
         let temperature_c = self.gpu_temperature();
         NvidiaReading {
             state: self.last_state,
@@ -547,7 +638,7 @@ impl NvidiaReader {
         match gpu_state_read(true, self.last_state, self.last_state_tick, tick()) {
             StateRead::Use(state) => state,
             StateRead::Query => {
-                let observation = self.nvapi.current_pstate(self.gpu);
+                let observation = self.driver.nvapi.current_pstate(self.driver.gpu);
                 self.last_state =
                     classify_gpu_state(observation.as_ref().map(|_| ()).map_err(String::as_str));
                 self.last_state_tick = tick();
@@ -563,7 +654,11 @@ impl NvidiaReader {
         if state != GpuState::Active {
             return None;
         }
-        gpu_use(true, state, self.nvapi.gpu_usage_percent(self.gpu))
+        gpu_use(
+            true,
+            state,
+            self.driver.nvapi.gpu_usage_percent(self.driver.gpu),
+        )
     }
 
     /// `GetGpuClock`：非 Active 时不调用 GetAllClockFrequencies。
@@ -572,7 +667,11 @@ impl NvidiaReader {
         if state != GpuState::Active {
             return None;
         }
-        gpu_clock_mhz(true, state, self.nvapi.graphics_clock_khz(self.gpu))
+        gpu_clock_mhz(
+            true,
+            state,
+            self.driver.nvapi.graphics_clock_khz(self.driver.gpu),
+        )
     }
 
     /// `ReadCurrentTemperature`：非 Active 时不调用 GetThermalSettings。
@@ -581,8 +680,9 @@ impl NvidiaReader {
         if self.gpu_state() != GpuState::Active {
             return None;
         }
-        self.nvapi
-            .gpu_temperature(self.gpu)
+        self.driver
+            .nvapi
+            .gpu_temperature(self.driver.gpu)
             .filter(|value| (0..125).contains(value))
     }
 
@@ -632,13 +732,5 @@ impl NvidiaReader {
                 self.vram
             }
         }
-    }
-}
-
-impl Drop for NvidiaReader {
-    /// `HardwareControl.DisposeGpuControl`（NVIDIA 分支）：NVML Shutdown 后卸载 NVAPI。
-    fn drop(&mut self) {
-        self.nvml.shutdown();
-        self.nvapi.unload_all();
     }
 }

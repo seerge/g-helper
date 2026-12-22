@@ -9,9 +9,9 @@ WIDTH, LEFT, RIGHT, BAR, ROW = 820, 190, 130, 20, 30
 # (title, unit, (Rust port, G-Helper), shared .NET runtime).
 # GA401QM, Windows 11, tray only, window never opened. CPU time over 60 seconds.
 PANELS = [
-    (("CPU time in 60 seconds", "60 秒内的 CPU 时间"), "ms", (47, 422), 0),
-    (("RAM: working set", "内存：工作集"), "MB", (41.1, 113.3), 0),
-    (("RAM: private memory", "内存：私有内存"), "MB", (22.2, 37.2), 0),
+    (("CPU time in 60 seconds", "60 秒内的 CPU 时间"), "ms", (16, 422), 0),
+    (("RAM: working set", "内存：工作集"), "MB", (24.9, 113.3), 0),
+    (("RAM: private memory", "内存：私有内存"), "MB", (7.3, 37.2), 0),
     (("Disk space", "磁盘占用"), "MB", (19.0, 6.2), 179.0),
 ]
 WORDS = [
