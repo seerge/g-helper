@@ -12,7 +12,7 @@ PANELS = [
     (("CPU time in 60 seconds", "60 秒内的 CPU 时间"), "ms", (16, 422), 0),
     (("RAM: working set", "内存：工作集"), "MB", (24.9, 113.3), 0),
     (("RAM: private memory", "内存：私有内存"), "MB", (7.3, 37.2), 0),
-    (("Disk space", "磁盘占用"), "MB", (19.2, 6.2), 179.0),
+    (("Disk space", "磁盘占用"), "MB", (20.8, 6.2), 179.0),
 ]
 WORDS = [
     ("Resource use: Rust port and G-Helper", "资源占用：Rust 版与 G-Helper"),

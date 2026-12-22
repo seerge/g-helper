@@ -30,12 +30,12 @@
 <path d="M190 296v58" stroke="#d9d9d9"/>
 <text x="24" y="386" class="b">Disk space</text>
 <text x="180" y="413" text-anchor="end" class="m">Rust port</text>
-<path d="M190.0 398h44.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-44.4z" fill="#257de0"/>
-<text x="246.4" y="413">19.2 MB</text>
+<path d="M190.0 398h48.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-48.1z" fill="#257de0"/>
+<text x="250.1" y="413">20.8 MB</text>
 <text x="180" y="443" text-anchor="end" class="m">G-Helper</text>
-<rect x="190" y="428" width="15.6" height="20" fill="#f47230"/>
-<path d="M207.6 428h445.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-445.6z" fill="url(#hatch)"/>
-<text x="665.2" y="443">6.2 + 179 MB</text>
+<rect x="190" y="428" width="15.5" height="20" fill="#f47230"/>
+<path d="M207.5 428h441.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-441.9z" fill="url(#hatch)"/>
+<text x="661.5" y="443">6.2 + 179 MB</text>
 <path d="M190 394v58" stroke="#d9d9d9"/>
 <text x="24" y="480" class="m">Hatched: .NET 10 Desktop Runtime, shared with other apps and not needed by the Rust port.</text>
 </svg>
