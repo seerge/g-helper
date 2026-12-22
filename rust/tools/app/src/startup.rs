@@ -2,8 +2,14 @@
 //! 任务名与 G-Helper 不同，不读也不改它的任务。
 
 use crate::setting_write::{SettingError, apply};
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
+use std::ptr::null_mut;
+use windows_sys::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW,
+};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const TASK: &str = "ASUS Laptop Control";
@@ -108,7 +114,42 @@ fn register(task: &str, xml: &str) -> Result<(), String> {
         .ok_or_else(|| String::from("Windows refused to create the startup task"))
 }
 
-/// `StartupCheck`：程序换了位置时改正任务里的路径。
+/// 文件版本；没有版本信息时为 None。
+fn file_version(path: &Path) -> Option<u64> {
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let size = GetFileVersionInfoSizeW(path.as_ptr(), null_mut());
+        let mut data = vec![0u8; size as usize];
+        if size == 0 || GetFileVersionInfoW(path.as_ptr(), 0, size, data.as_mut_ptr().cast()) == 0 {
+            return None;
+        }
+        let (mut info, mut length) = (null_mut(), 0);
+        let root = [u16::from(b'\\'), 0];
+        if VerQueryValueW(data.as_ptr().cast(), root.as_ptr(), &mut info, &mut length) == 0
+            || (length as usize) < size_of::<VS_FIXEDFILEINFO>()
+        {
+            return None;
+        }
+        let info = info.cast::<VS_FIXEDFILEINFO>().read_unaligned();
+        Some(u64::from(info.dwFileVersionMS) << 32 | u64::from(info.dwFileVersionLS))
+    }
+}
+
+/// 任务里的程序路径。
+fn command(xml: &str) -> Option<String> {
+    let (_, rest) = xml.split_once("<Command>")?;
+    let (command, _) = rest.split_once("</Command>")?;
+    Some(
+        command
+            .trim()
+            .trim_matches('"')
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&"),
+    )
+}
+
+/// `StartupCheck`：任务里的程序已经不在，或者比这个旧，才改成这个。
 pub fn repair(administrator: bool) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
     let output = Command::new("schtasks.exe")
@@ -117,9 +158,14 @@ pub fn repair(administrator: bool) -> Result<(), String> {
         .output()
         .map_err(|error| format!("schtasks.exe: {error}"))?;
     let text = String::from_utf8_lossy(&output.stdout);
-    let path = escape(&program.to_string_lossy());
     // 没有任务就是用户没有打开；路径含非 ASCII 字符时输出的编码不定，不判断。
-    if !output.status.success() || !path.is_ascii() || text.contains(&path) {
+    let Some(scheduled) = command(&text).filter(|path| output.status.success() && path.is_ascii())
+    else {
+        return Ok(());
+    };
+    let scheduled = Path::new(&scheduled);
+    let older = || Some(file_version(scheduled)? < file_version(&program)?);
+    if scheduled.exists() && older() != Some(true) {
         return Ok(());
     }
     create(administrator)
@@ -143,4 +189,23 @@ pub fn set(enabled: bool, administrator: bool) -> Result<bool, SettingError> {
         },
         &mut || {},
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_scheduled_program() {
+        let xml = r"<Exec><Command>C:\A &amp; B\app.exe</Command></Exec>";
+        assert_eq!(command(xml).as_deref(), Some(r"C:\A & B\app.exe"));
+        assert_eq!(command("ERROR"), None);
+    }
+
+    #[test]
+    fn reads_file_versions() {
+        let root = std::env::var("SystemRoot").unwrap();
+        assert!(file_version(&Path::new(&root).join("explorer.exe")) > Some(10 << 48));
+        assert_eq!(file_version(Path::new("missing.exe")), None);
+    }
 }

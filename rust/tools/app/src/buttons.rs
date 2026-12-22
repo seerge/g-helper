@@ -28,6 +28,7 @@ pub fn listen(control: Arc<Control>, notify: impl Fn(i32) + Send + 'static) {
             return;
         }
         drop(control);
+        let mut received = false;
         loop {
             let wmi = match WindowsWmi::connect() {
                 Ok(wmi) => wmi,
@@ -35,7 +36,9 @@ pub fn listen(control: Arc<Control>, notify: impl Fn(i32) + Send + 'static) {
             };
             let result = wmi.subscribe_to_events().and_then(|mut events| {
                 loop {
-                    if let Some(event) = events.poll_infinite()?.id() {
+                    let event = events.poll_infinite()?;
+                    received = true;
+                    if let Some(event) = event.id() {
                         // 其他机型的问题要靠这个编号判断。
                         journal::write(&format!("key event {event}"));
                         notify(event);
@@ -45,6 +48,10 @@ pub fn listen(control: Arc<Control>, notify: impl Fn(i32) + Send + 'static) {
             let result: Result<(), _> = result;
             if let Err(error) = result {
                 journal::write(&format!("key events: {error}"));
+            }
+            // 从未收到过事件就是没有 ASUS 的 WMI 对象。
+            if !received {
+                return;
             }
             std::thread::sleep(RETRY);
         }

@@ -72,8 +72,6 @@ pub struct WindowsWmi {
     // first, followed by `CoUninitialize`.
     _com: ComApartment,
     services: IWbemServices,
-    object: IWbemClassObject,
-    object_path: BSTR,
 }
 
 impl WindowsWmi {
@@ -113,12 +111,11 @@ impl WindowsWmi {
             })?;
         }
 
-        let (object, object_path) = find_wmi_object(&services)?;
+        // `AsusAtkWmi_WMNB` is looked up only for `DEVS`: Windows denies it to a
+        // normal user, who may still subscribe to the events.
         Ok(Self {
             _com: com,
             services,
-            object,
-            object_path,
         })
     }
 
@@ -152,10 +149,11 @@ impl WmiTransport for WindowsWmi {
     fn device_set_wmi(&mut self, request: &WmiDevsRequest) -> Result<i32, AcpiError> {
         let input = variant_u32(request.device_id.raw());
         let status = variant_u32(request.status);
+        let (object, object_path) = find_wmi_object(&self.services)?;
 
         let mut input_signature = None;
         unsafe {
-            self.object
+            object
                 .GetMethod(
                     &BSTR::from(WMI_METHOD),
                     0,
@@ -189,7 +187,7 @@ impl WmiTransport for WindowsWmi {
         unsafe {
             self.services
                 .ExecMethod(
-                    &self.object_path,
+                    &object_path,
                     &BSTR::from(WMI_METHOD),
                     WBEM_FLAG_RETURN_WBEM_COMPLETE,
                     None,
