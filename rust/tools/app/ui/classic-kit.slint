@@ -1,0 +1,463 @@
+// 经典版控件，尺寸和配色取自 G-Helper 的 UI/RForm.cs、RButton.cs、RComboBox.cs。
+import { Palette, ScrollView } from "std-widgets.slint";
+import { App } from "state.slint";
+
+export global Classic {
+    out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    out property <color> eco: #06b48a;
+    out property <color> standard: #3aaeef;
+    out property <color> turbo: #ff2020;
+    out property <color> custom: #ff8000;
+    out property <color> gray: #a8a8a8;
+    out property <color> back: dark ? #1c1c1c : #f0f0f0;
+    out property <color> button: dark ? #2e2e2e : #ffffff;
+    out property <color> second: dark ? #242424 : #e3e3e3;
+    out property <color> fore: dark ? #f0f0f0 : #000000;
+    out property <color> muted: dark ? #a0a0a0 : #6d6d6d;
+    out property <color> border: dark ? #373737 : #dcdcdc;
+    out property <color> border-second: dark ? #2a2a2a : #d7d7d7;
+    out property <color> chart: dark ? #232323 : #ffffff;
+    out property <color> grid: dark ? #464646 : #d3d3d3;
+    out property <color> check: dark ? #60cdff : #005fb8;
+}
+
+export component Label inherits Text {
+    color: Classic.fore;
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+export component Title inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <color> tint: Classic.fore;
+    height: 20px;
+    Image {
+        x: 0;
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        colorize: root.tint;
+    }
+    Label {
+        x: 18.5px;
+        text: root.text;
+        font-weight: 700;
+        color: root.tint;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+export component RButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <bool> inline-icon: false;
+    // 文字只给辅助工具读。
+    in property <bool> icon-only: false;
+    in property <bool> secondary: false;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <bool> small: false;
+    in property <color> accent: Classic.standard;
+    callback clicked();
+
+    property <color> base: root.secondary ? Classic.second : Classic.button;
+    border-radius: 2.5px;
+    border-width: root.active ? 2.5px : 0.5px;
+    border-color: root.active ? root.accent : (root.secondary ? Classic.border-second : Classic.border);
+    background: touch.pressed ? root.base.darker(8%) : (touch.has-hover && root.enabled) ? (Classic.dark ? root.base.brighter(12%) : root.base.darker(3%)) : root.base;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: true;
+    accessible-checked: root.active;
+    accessible-action-default => { touch.clicked(); }
+
+    if root.active: Rectangle {
+        x: 2.5px;
+        y: 2.5px;
+        width: parent.width - 5px;
+        height: parent.height * 20%;
+        background: @linear-gradient(180deg, root.accent.with-alpha(0.13) 0%, root.accent.with-alpha(0) 100%);
+    }
+    if root.icon-only: Image {
+        width: 14px;
+        height: 14px;
+        source: root.icon;
+        colorize: root.enabled ? Classic.fore : Classic.muted;
+    }
+    if !root.inline-icon && !root.icon-only: VerticalLayout {
+        alignment: center;
+        spacing: 1px;
+        if root.has-icon: HorizontalLayout {
+            alignment: center;
+            Image {
+                width: 16px;
+                height: 16px;
+                source: root.icon;
+                colorize: root.enabled ? Classic.fore : Classic.muted;
+            }
+        }
+        Label {
+            text: root.text;
+            horizontal-alignment: center;
+            overflow: elide;
+            font-size: root.small ? 9.5px : 12px;
+            font-weight: root.small ? 700 : 400;
+            color: !root.enabled || (root.small && !root.active) ? Classic.muted : Classic.fore;
+        }
+    }
+    if root.inline-icon: HorizontalLayout {
+        alignment: center;
+        spacing: 3px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 16px;
+                height: 16px;
+                source: root.icon;
+                colorize: Classic.fore;
+            }
+        }
+        Label { text: root.text; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 1px;
+        border-radius: root.border-radius;
+        border-color: Classic.fore;
+    }
+}
+
+export component Combo inherits Rectangle {
+    in property <[string]> model;
+    in property <int> index: -1;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback selected(int);
+    height: 22px;
+    border-radius: 2px;
+    border-width: 0.5px;
+    border-color: Classic.border;
+    background: Classic.button;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.index >= 0 && root.index < root.model.length ? root.model[root.index] : "";
+    accessible-enabled: root.enabled;
+    accessible-action-expand => { popup.show(); }
+    accessible-action-set-value(v) => {
+        // 自动化可用序号直接选取。
+        if (v.is-float()) { root.selected(v.to-float()); }
+    }
+    Label {
+        x: 5.5px;
+        width: parent.width - 22px;
+        text: root.index >= 0 && root.index < root.model.length ? root.model[root.index] : "";
+        overflow: elide;
+        color: root.enabled ? Classic.fore : Classic.muted;
+    }
+    Path {
+        x: parent.width - 11px;
+        width: 4.5px;
+        height: 2.5px;
+        viewbox-width: 2;
+        viewbox-height: 1;
+        fill: Classic.fore;
+        commands: "M 0 0 L 2 0 L 1 1 Z";
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow && root.index > 0) {
+                root.selected(root.index - 1);
+                return accept;
+            }
+            if (event.text == Key.DownArrow && root.index + 1 < root.model.length) {
+                root.selected(root.index + 1);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                popup.show();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => { popup.show(); }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 1px;
+        border-color: Classic.custom;
+    }
+    popup := PopupWindow {
+        y: root.height;
+        width: root.width;
+        property <bool> long: root.model.length > 20;
+        height: min(20, root.model.length) * 20px + 2px;
+        Rectangle {
+            background: Classic.button;
+            border-width: 1px;
+            border-color: Classic.border;
+            if popup.long: ScrollView {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                content-height: root.model.length * 20px;
+                // 打开时让选中的一项露出来。
+                init => { self.content-y = -max(0, min(root.index - 9, root.model.length - 20)) * 20px; }
+                for text[i] in root.model: Rectangle {
+                    y: i * 20px;
+                    height: 20px;
+                    background: over.has-hover ? #0078d7 : i == root.index ? Classic.second : transparent;
+                    Label { x: 5px; width: parent.width - 20px; overflow: elide; text: text; color: over.has-hover ? white : Classic.fore; }
+                    over := TouchArea { clicked => { root.selected(i); popup.close(); } }
+                }
+            }
+            if !popup.long: Rectangle { for text[i] in root.model: row := Rectangle {
+                x: 1px;
+                y: 1px + i * 20px;
+                width: parent.width - 2px;
+                height: 20px;
+                background: hover.has-hover ? #0078d7 : transparent;
+                Label {
+                    x: 5px;
+                    text: text;
+                    color: hover.has-hover ? white : Classic.fore;
+                }
+                hover := TouchArea {
+                    clicked => { root.selected(i); }
+                }
+            } }
+        }
+    }
+}
+
+export component Check inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    height: 18px;
+    min-width: layout.preferred-width;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.toggled(!root.checked); }
+    layout := HorizontalLayout {
+        spacing: 3.5px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 13px;
+                height: 13px;
+                border-radius: 2.5px;
+                border-width: root.checked ? 0px : 1px;
+                border-color: Classic.gray;
+                background: root.checked ? (root.enabled ? Classic.check : Classic.gray) : transparent;
+                if root.checked: Path {
+                    width: 7px;
+                    height: 5px;
+                    viewbox-width: 7;
+                    viewbox-height: 5;
+                    stroke: Classic.dark ? black : white;
+                    stroke-width: 1px;
+                    commands: "M 0 2.2 L 2.6 4.8 L 7 0";
+                }
+            }
+        }
+        Label {
+            text: root.text;
+            color: root.enabled ? Classic.fore : Classic.muted;
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " ") {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => { root.toggled(!root.checked); }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 1px;
+        border-color: Classic.gray;
+    }
+}
+
+// 松开鼠标或按方向键时才提交，拖动中只更新 `value`。
+export component Slider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in-out property <float> value;
+    in property <string> label;
+    in property <color> accent: Classic.standard;
+    in property <bool> enabled: true;
+    // 原版 Power Limits 用系统 TrackBar，外观不同。
+    in property <bool> trackbar: false;
+    in property <length> inset: 0px;
+    callback committed(float);
+    height: 18px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-enabled: root.enabled;
+    accessible-action-set-value(v) => {
+        if (v.is-float()) {
+            root.value = v.to-float().clamp(root.minimum, root.maximum);
+            root.committed(root.value);
+        }
+    }
+    function nudge(by: float) {
+        root.value = (root.value + by).clamp(root.minimum, root.maximum);
+        root.committed(root.value);
+    }
+    property <length> track: root.width - 14px;
+    property <length> at: 7px + root.track * ((root.value - root.minimum) / (root.maximum - root.minimum)).clamp(0, 1);
+    Rectangle {
+        x: root.inset;
+        width: root.width - 2 * root.inset;
+        height: root.trackbar ? 4px : 2.5px;
+        background: root.trackbar ? #505050 : (Classic.dark ? #464646 : #c8c8c8);
+    }
+    if !root.trackbar: Rectangle {
+        x: root.inset;
+        width: root.at - root.inset;
+        height: 2.5px;
+        background: root.accent;
+    }
+    if !root.trackbar: Rectangle {
+        x: root.at - 8px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Classic.dark ? #323232 : #e0e0e0;
+        Rectangle {
+            width: 9px;
+            height: 9px;
+            border-radius: 4.5px;
+            background: root.accent;
+        }
+    }
+    if root.trackbar: Path {
+        x: root.at - 5.5px;
+        y: -1px;
+        width: 11px;
+        height: 19px;
+        viewbox-width: 11;
+        viewbox-height: 19;
+        fill: #0078d7;
+        commands: "M 0 5.5 L 5.5 0 L 11 5.5 L 11 19 L 0 19 Z";
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.nudge(-root.step);
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.nudge(root.step);
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        function place() {
+            root.value = (root.minimum + (((self.mouse-x - 7px) / root.track).clamp(0, 1) * (root.maximum - root.minimum) / root.step).round() * root.step);
+        }
+        moved => { if (self.pressed) { self.place(); } }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { self.place(); }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { root.committed(root.value); }
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 1px;
+        border-color: Classic.gray;
+    }
+}
+
+export component DialogLayer inherits Rectangle {
+    if App.dialog.open: Rectangle {
+        background: #000000a0;
+        TouchArea { }
+        Rectangle {
+            width: min(parent.width - 30px, 380px);
+            height: min(parent.height - 30px, box.preferred-height);
+            background: Classic.back;
+            border-width: 1px;
+            border-color: Classic.gray;
+            border-radius: 4px;
+            box := VerticalLayout {
+                padding: 14px;
+                spacing: 9px;
+                Label {
+                    text: App.dialog.title;
+                    font-weight: 700;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                Label {
+                    text: App.dialog.body;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.text;
+                }
+                if App.dialog.detail != "": Label {
+                    text: App.dialog.detail;
+                    color: Classic.muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 7px;
+                    if App.dialog.kind != 1: RButton {
+                        width: 96px;
+                        height: 26px;
+                        text: @tr("Cancel");
+                        clicked => { App.answer(false); }
+                    }
+                    RButton {
+                        width: 96px;
+                        height: 26px;
+                        text: App.dialog.kind == 1 ? @tr("Close") : App.dialog.kind == 2 ? @tr("Restart") : @tr("Apply");
+                        clicked => { App.answer(true); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,573 @@
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Accélération"
+
+msgid "Adaptive ANC"
+msgstr "ANC adaptatif"
+
+msgid "All"
+msgstr "Tout"
+
+msgid "Ally Controller"
+msgstr "Contrôleur Ally "
+
+msgid "Always"
+msgstr "Toujours"
+
+msgid "Ambient"
+msgstr "Ambiant"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Alignement angulaire / Ajustage"
+
+msgid "Animation Direction"
+msgstr "Sens d'animation"
+
+msgid "Animation Pattern"
+msgstr "Motif d'animation"
+
+msgid "Animation Speed"
+msgstr "Vitesse de l'animation"
+
+msgid "Apply"
+msgstr "Appliquer"
+
+msgid "Apply Fan Curve"
+msgstr "Appliquer la courbe"
+
+msgid "Apply Power Limits"
+msgstr "Appliquer les limites"
+
+msgid "Asus Services Running"
+msgstr "Services Asus actifs "
+
+msgid "Audio"
+msgstr "Visualiseur Audio"
+
+msgid "Auto"
+msgstr "Automatique"
+
+msgid "Auto Apply"
+msgstr "Appliquer automatiquement"
+
+msgid "Auto Power Off After"
+msgstr "Arrêt automatique après"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Basculer automatiquement en mode Clamshell"
+
+msgid "Awake"
+msgstr "Allumé"
+
+msgid "BIOS and Driver Updates"
+msgstr "Mises à jour BIOS et pilotes "
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Délai rétroéclairage branché / batterie"
+
+msgid "Balanced"
+msgstr "Équilibré"
+
+msgid "Battery"
+msgstr "Batterie"
+
+msgid "Battery Charge Limit"
+msgstr "Limite de charge "
+
+msgid "Battery Level"
+msgstr "Niveau de la batterie"
+
+msgid "Battery State"
+msgstr "État de la batterie"
+
+msgid "Battery level indicator"
+msgstr "Indicateur de niveau de batterie"
+
+msgid "Binary Banner"
+msgstr "Bannière binaire"
+
+msgid "Binding"
+msgstr "Liaison"
+
+msgid "Bit Stream"
+msgstr "Flux de bits"
+
+msgid "Boom"
+msgstr "Perche"
+
+msgid "Boot"
+msgstr "Démarrage"
+
+msgid "Boot Sound"
+msgstr "Son au démarrage"
+
+msgid "Breathe"
+msgstr "Pulsation"
+
+msgid "Bright"
+msgstr "Lumineux"
+
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgid "Brightness Down"
+msgstr "Baisser la luminosité"
+
+msgid "Brightness Up"
+msgstr "Augmenter la luminosité"
+
+msgid "Button Response"
+msgstr "Réponse du bouton"
+
+msgid "CPU Fan Profile"
+msgstr "Profil du ventilateur CPU"
+
+msgid "Calibrate"
+msgstr "Calibrer"
+
+msgid "Can't check local version"
+msgstr "Impossible de vérifier la version actuelle"
+
+msgid "Charge"
+msgstr "Charge de la batterie "
+
+msgid "Clamp to Grid"
+msgstr "À la grille"
+
+msgid "Clock"
+msgstr "Horloge"
+
+msgid "Clockwise"
+msgstr "Sens horaire"
+
+msgid "Color"
+msgstr "Couleur"
+
+msgid "Color Cycle"
+msgstr "Cycle de couleur"
+
+msgid "Comet"
+msgstr "Comète"
+
+msgid "Contrast"
+msgstr "Contraste"
+
+msgid "Controller"
+msgstr "Contrôleur"
+
+msgid "Core Clock Offset"
+msgstr "Ajustement fréq. de base"
+
+msgid "Counterclockwise"
+msgstr "Sens antihoraire"
+
+msgid "Custom"
+msgstr "Personnalisé"
+
+msgid "Deceleration"
+msgstr "Décélération"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "Dim"
+msgstr "Faible"
+
+msgid "Dim on low battery"
+msgstr "Atténuer si batterie faible"
+
+msgid "Disable Controller"
+msgstr "Désactiver le contrôleur"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Désactiver la gestion d'état du lien PCIe (sur secteur)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Désactiver le réseau en veille Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Éteindre sur batterie"
+
+msgid "Disable on lid close"
+msgstr "Désactiver à la fermeture du capot"
+
+msgid "Dock"
+msgstr "Station d'accueil"
+
+msgid "Donate"
+msgstr "Faire un don"
+
+msgid "Drivers and Software"
+msgstr "Pilotes et logiciels"
+
+msgid "Eco"
+msgstr "Éco"
+
+msgid "Energy Settings"
+msgstr "Paramètres d'énergie"
+
+msgid "Equalizer"
+msgstr "Égaliseur"
+
+msgid "Export Profile"
+msgstr "Exporter profil"
+
+msgid "External"
+msgstr "Externe"
+
+msgid "Extra"
+msgstr "+ d'options"
+
+msgid "Extra Settings"
+msgstr "Paramètres supplémentaires"
+
+msgid "Factory Defaults"
+msgstr "Paramètres d'usine"
+
+msgid "Fans + Power"
+msgstr "Ventilateurs + Puissance"
+
+msgid "Fans and Power"
+msgstr "Ventilateurs + Puissance"
+
+msgid "Fast"
+msgstr "Rapide"
+
+msgid "Fill All"
+msgstr "Tout remplir"
+
+msgid "GPU Fan Profile"
+msgstr "Profil du ventilateur GPU"
+
+msgid "GPU Mode"
+msgstr "Mode GPU "
+
+msgid "GPU Power"
+msgstr "Puissance du GPU"
+
+msgid "GPU Settings"
+msgstr "Paramètres du GPU"
+
+msgid "High"
+msgstr "Élevé"
+
+msgid "Hysteresis Down"
+msgstr "Hystérésis descente"
+
+msgid "Hysteresis Up"
+msgstr "Hystérésis montée"
+
+msgid "Image Rotation"
+msgstr "Rotation de l'image"
+
+msgid "Import Profile"
+msgstr "Importer profil"
+
+msgid "Inline"
+msgstr "Sur câble"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Installer le pilote PawnIO (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Garder le GPU désactivé lorsque branché via USB-C en mode Optimisé"
+
+msgid "Keep app window always on top"
+msgstr "Maintenir la fenêtre au premier plan"
+
+msgid "Key Bindings"
+msgstr "Raccourcis clavier"
+
+msgid "Keyboard"
+msgstr "Clavier"
+
+msgid "Keys"
+msgstr "Touches"
+
+msgid "Laptop Backlight"
+msgstr "Rétroéclairage du clavier"
+
+msgid "Laptop Keyboard"
+msgstr "Clavier"
+
+msgid "Left Stick Deadzones"
+msgstr "Stick gauche des zones mortes"
+
+msgid "Left Trigger Deadzones"
+msgstr "Gâchette gauche des zones mortes"
+
+msgid "Legend"
+msgstr "Légende"
+
+msgid "Lid"
+msgstr "Capot"
+
+msgid "Lift Off Distance"
+msgstr "Hauteur de détection"
+
+msgid "Lightbar"
+msgstr "Barre lumineuse"
+
+msgid "Lighting"
+msgstr "Éclairage"
+
+msgid "Lighting Mode"
+msgstr "Effets d'éclairage"
+
+msgid "Loading"
+msgstr "Сhargement"
+
+msgid "Lock Screen"
+msgstr "Écran de verrouillage"
+
+msgid "Low"
+msgstr "Faible"
+
+msgid "Low Battery Warning at"
+msgstr "Avertissement de batterie faible à"
+
+msgid "Low battery alert"
+msgstr "Alerte de batterie faible"
+
+msgid "Medium"
+msgstr "Moyen"
+
+msgid "Memory Clock Offset"
+msgstr "Ajustement fréq. mémoire"
+
+msgid "Mid Fan Profile"
+msgstr "Profil du ventilateur central"
+
+msgid "Mode"
+msgstr "Mode "
+
+msgid "Mute Mic"
+msgstr "Désactiver le micro"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgid "New updates"
+msgstr "Nouvelles mises à jour"
+
+msgid "No new updates"
+msgstr "Aucune mise à jour disponible"
+
+msgid "Noise Reduction"
+msgstr "Réduction de bruit"
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "On"
+msgstr "Activé"
+
+msgid "Optimized"
+msgstr "Optimisé"
+
+msgid "Other"
+msgstr "Autres"
+
+msgid "Picture"
+msgstr "Images"
+
+msgid "Picture / Gif"
+msgstr "Image / Gif"
+
+msgid "Play / Pause"
+msgstr "Lecture / Pause"
+
+msgid "Polling Rate"
+msgstr "Fréquence d'interrogation"
+
+msgid "Power"
+msgstr "Alimentation"
+
+msgid "Power Limits"
+msgstr "Limites de puissance"
+
+msgid "Primary"
+msgstr "Primaire"
+
+msgid "PrintScreen"
+msgstr "Capture d'écran"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Bip sonore"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Rainbow"
+msgstr "Arc-en-ciel"
+
+msgid "Ramp"
+msgstr "Rampe"
+
+msgid "Random"
+msgstr "Aléatoire"
+
+msgid "React"
+msgstr "Réagir"
+
+msgid "Reset"
+msgstr "Réinitialiser"
+
+msgid "Right Stick Deadzones"
+msgstr "Stick droit des zones mortes"
+
+msgid "Right Trigger Deadzones"
+msgstr "Gâchette droite des zones mortes"
+
+msgid "Rog Logo"
+msgstr "Logo ROG"
+
+msgid "Rotate 180°"
+msgstr "Rotation 180°"
+
+msgid "Run on Startup"
+msgstr "Exécuter au démarrage"
+
+msgid "Scaling Quality"
+msgstr "Qualité de Mise à l'échelle (Scaling)"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Scrollwheel"
+msgstr "Molette"
+
+msgid "Secondary"
+msgstr "Secondaire"
+
+msgid "Shutdown"
+msgstr "Arrêt"
+
+msgid "Sidetone"
+msgstr "Retour micro"
+
+msgid "Silent"
+msgstr "Silencieux"
+
+msgid "Sleep"
+msgstr "Veille"
+
+msgid "Sleep animation"
+msgstr "Animation de veille"
+
+msgid "Slow"
+msgstr "Lent"
+
+msgid "Start"
+msgstr "Démarrer"
+
+msgid "Startup and shutdown animation"
+msgstr "Animation de démarrage et d'arrêt"
+
+msgid "Static"
+msgstr "Statique"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Arrêter toutes les applications utilisant la dGPU lors du passage au mode Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Arrêter/démarrer les services NVIDIA selon l'état du dGPU"
+
+msgid "Strobe"
+msgstr "Stroboscopique"
+
+msgid "Sync with laptop"
+msgstr "Synchroniser avec le portable"
+
+msgid "Synchronize with mouse"
+msgstr "Synchroniser avec le pointeur"
+
+msgid "System Default"
+msgstr "Par défaut du système"
+
+msgid "Temperature Target"
+msgstr "Température cible"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Délai avant mise en veille prolongée sur batterie"
+
+msgid "Toggle Aura"
+msgstr "Activer Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "Activer/désactiver Fn-Lock"
+
+msgid "Toggle Screen"
+msgstr "Allumer l'écran"
+
+msgid "Ultimate"
+msgstr "Ultime"
+
+msgid "Underglow"
+msgstr "Led ROG"
+
+msgid "Update Available"
+msgstr "Mise à jour disponible"
+
+msgid "Updated"
+msgstr "Mis à jour"
+
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgid "Version"
+msgstr "Version "
+
+msgid "Very High"
+msgstr "Très haut"
+
+msgid "Very Low"
+msgstr "Très bas"
+
+msgid "Vibration Strength"
+msgstr "Intensité de la vibration"
+
+msgid "Visual Mode"
+msgstr "Mode d'affichage"
+
+msgid "Voice Prompt Language"
+msgstr "Langue des invites vocales"
+
+msgid "Volume Down"
+msgstr "Vol-"
+
+msgid "Volume Mute"
+msgstr "Mettre en sourdine"
+
+msgid "Volume Up"
+msgstr "Vol+"
+
+msgid "dGPU exclusive"
+msgstr "dGPU exclusif"
+
+msgid "iGPU only"
+msgstr "iGPU uniquement"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Alimentation"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "Mode "
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "Ambiant"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Équilibré"

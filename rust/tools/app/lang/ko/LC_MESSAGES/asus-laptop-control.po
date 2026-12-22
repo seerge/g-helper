@@ -1,0 +1,586 @@
+msgid ""
+msgstr ""
+"Language: ko\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "가속"
+
+msgid "Adaptive ANC"
+msgstr "적응형 ANC"
+
+msgid "All"
+msgstr "전체"
+
+msgid "Ally Controller"
+msgstr "Ally 컨트롤러"
+
+msgid "Always"
+msgstr "항상"
+
+msgid "Ambient"
+msgstr "주변음"
+
+msgid "Angle Snapping / Tuning"
+msgstr "앵글 스내핑 / 조정"
+
+msgid "Animation"
+msgstr "애니메이션"
+
+msgid "Animation Direction"
+msgstr "애니메이션 방향"
+
+msgid "Animation Pattern"
+msgstr "애니메이션 패턴"
+
+msgid "Animation Speed"
+msgstr "애니메이션 속도"
+
+msgid "Animations"
+msgstr "애니메이션"
+
+msgid "Apply"
+msgstr "적용"
+
+msgid "Apply Fan Curve"
+msgstr "팬커브 적용"
+
+msgid "Apply Power Limits"
+msgstr "전력 제한 적용"
+
+msgid "Asus Services Running"
+msgstr "실행 중인 Asus 서비스"
+
+msgid "Audio"
+msgstr "오디오 비주얼라이저"
+
+msgid "Auto"
+msgstr "자동"
+
+msgid "Auto Apply"
+msgstr "자동 적용"
+
+msgid "Auto Power Off After"
+msgstr "자동 전원 꺼짐"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "클램셸 모드 자동 전환"
+
+msgid "Awake"
+msgstr "활성"
+
+msgid "BIOS and Driver Updates"
+msgstr "바이오스/드라이버 업데이트"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "백라이트 자동 꺼짐 시간 - 전원 / 배터리"
+
+msgid "Balanced"
+msgstr "균형"
+
+msgid "Battery"
+msgstr "배터리"
+
+msgid "Battery Charge Limit"
+msgstr "배터리 충전 제한"
+
+msgid "Battery State"
+msgstr "배터리 상태"
+
+msgid "Battery level indicator"
+msgstr "배터리 잔량 표시"
+
+msgid "Binding"
+msgstr "바인딩"
+
+msgid "Boom"
+msgstr "붐"
+
+msgid "Boot"
+msgstr "부팅"
+
+msgid "Boot Sound"
+msgstr "부팅 사운드"
+
+msgid "Breathe"
+msgstr "숨쉬기"
+
+msgid "Bright"
+msgstr "밝게"
+
+msgid "Brightness"
+msgstr "밝기"
+
+msgid "Brightness Down"
+msgstr "밝기 감소"
+
+msgid "Brightness Up"
+msgstr "밝기 증가"
+
+msgid "Button Response"
+msgstr "버튼 응답"
+
+msgid "CPU Boost"
+msgstr "CPU 부스트"
+
+msgid "CPU Fan Profile"
+msgstr "CPU 팬 프로필"
+
+msgid "Calibrate"
+msgstr "보정"
+
+msgid "Can't check local version"
+msgstr "설치된 버전 확인 불가"
+
+msgid "Charge"
+msgstr "잔량"
+
+msgid "Clamp to Grid"
+msgstr "그리드에 맞추기"
+
+msgid "Clock"
+msgstr "시계"
+
+msgid "Clockwise"
+msgstr "시계 방향"
+
+msgid "Color"
+msgstr "색상"
+
+msgid "Color Cycle"
+msgstr "색 순환"
+
+msgid "Comet"
+msgstr "혜성"
+
+msgid "Contrast"
+msgstr "대비"
+
+msgid "Controller"
+msgstr "컨트롤러"
+
+msgid "Core Clock Offset"
+msgstr "코어 클럭 오프셋"
+
+msgid "Counterclockwise"
+msgstr "반시계 방향"
+
+msgid "Custom"
+msgstr "사용자 설정"
+
+msgid "Deceleration"
+msgstr "감속"
+
+msgid "Default"
+msgstr "기본"
+
+msgid "Dim"
+msgstr "어둡게"
+
+msgid "Dim on low battery"
+msgstr "배터리 부족 시 밝기 낮춤"
+
+msgid "Disable Controller"
+msgstr "컨트롤러 비활성화"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "PCIe 링크 상태 관리 비활성화 (전원 연결 시)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "모던 스탠바이 중 네트워크 비활성화"
+
+msgid "Disable on battery"
+msgstr "배터리 사용 중에는 끄기"
+
+msgid "Disable on lid close"
+msgstr "덮개를 닫을 시 비활성화"
+
+msgid "Dock"
+msgstr "독"
+
+msgid "Donate"
+msgstr "후원"
+
+msgid "Drivers and Software"
+msgstr "드라이버와 소프트웨어"
+
+msgid "Dynamic Boost"
+msgstr "다이나믹 부스트"
+
+msgid "Energy Settings"
+msgstr "에너지 설정"
+
+msgid "Equalizer"
+msgstr "이퀄라이저"
+
+msgid "Export Profile"
+msgstr "프로필 내보내기"
+
+msgid "External"
+msgstr "외장"
+
+msgid "Extra"
+msgstr "추가 설정"
+
+msgid "Extra Settings"
+msgstr "추가 설정"
+
+msgid "Factory Defaults"
+msgstr "공장 설정"
+
+msgid "Fans + Power"
+msgstr "팬 + 전력"
+
+msgid "Fans and Power"
+msgstr "팬 속도/전력"
+
+msgid "Fast"
+msgstr "빠르게"
+
+msgid "Fill All"
+msgstr "모두 채우기"
+
+msgid "GPU Fan Profile"
+msgstr "GPU 팬 프로필"
+
+msgid "GPU Mode"
+msgstr "GPU 모드"
+
+msgid "GPU Settings"
+msgstr "GPU 설정"
+
+msgid "High"
+msgstr "높게"
+
+msgid "Hysteresis Down"
+msgstr "히스테리시스 하강"
+
+msgid "Hysteresis Up"
+msgstr "히스테리시스 상승"
+
+msgid "Image Rotation"
+msgstr "이미지 방향"
+
+msgid "Import Profile"
+msgstr "프로필 가져오기"
+
+msgid "Inline"
+msgstr "인라인"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "PawnIO 드라이버 설치 (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "최적화 모드에서 PD 충전 시 GPU 비활성화"
+
+msgid "Keep app window always on top"
+msgstr "창을 항상 맨 위로 유지"
+
+msgid "Key Bindings"
+msgstr "키 바인딩"
+
+msgid "Keyboard"
+msgstr "키보드"
+
+msgid "Keys"
+msgstr "키"
+
+msgid "Laptop Backlight"
+msgstr "백라이트"
+
+msgid "Laptop Keyboard"
+msgstr "키보드"
+
+msgid "Left Stick Deadzones"
+msgstr "왼쪽 스틱 데드존"
+
+msgid "Left Trigger Deadzones"
+msgstr "왼쪽 트리거 데드존"
+
+msgid "Legend"
+msgstr "범례"
+
+msgid "Lid"
+msgstr "덮개"
+
+msgid "Lift Off Distance"
+msgstr "들어올림 거리"
+
+msgid "Lightbar"
+msgstr "라이트바"
+
+msgid "Lighting"
+msgstr "조명"
+
+msgid "Lighting Mode"
+msgstr "조명 모드"
+
+msgid "Lock Screen"
+msgstr "잠금화면"
+
+msgid "Logo"
+msgstr "로고"
+
+msgid "Low"
+msgstr "낮음"
+
+msgid "Low Battery Warning at"
+msgstr "배터리 부족 경고 알림"
+
+msgid "Low battery alert"
+msgstr "배터리 부족 알림"
+
+msgid "Medium"
+msgstr "중간"
+
+msgid "Memory Clock Offset"
+msgstr "메모리 클럭 오프셋"
+
+msgid "Microphone"
+msgstr "마이크"
+
+msgid "Mid Fan Profile"
+msgstr "중간 팬 프로필"
+
+msgid "Minute"
+msgstr "분 후"
+
+msgid "Minutes"
+msgstr "분 후"
+
+msgid "Mode"
+msgstr "성능 모드"
+
+msgid "Mute Mic"
+msgstr "마이크 음소거"
+
+msgid "Never"
+msgstr "사용 안함"
+
+msgid "New updates"
+msgstr "새 업데이트"
+
+msgid "No new updates"
+msgstr "새 업데이트 없음"
+
+msgid "Noise Reduction"
+msgstr "노이즈 감소"
+
+msgid "Normal"
+msgstr "보통"
+
+msgid "Off"
+msgstr "꺼짐"
+
+msgid "On"
+msgstr "켜짐"
+
+msgid "Optimized"
+msgstr "최적화"
+
+msgid "Other"
+msgstr "기타 설정"
+
+msgid "Performance"
+msgstr "성능"
+
+msgid "Picture"
+msgstr "사진"
+
+msgid "Picture / Gif"
+msgstr "사진 / Gif"
+
+msgid "Play / Pause"
+msgstr "재생 / 정지"
+
+msgid "Polling Rate"
+msgstr "폴링레이트"
+
+msgid "Power"
+msgstr "전원"
+
+msgid "Power Limits"
+msgstr "전력 제한"
+
+msgid "Profile"
+msgstr "프로필"
+
+msgid "Prompt Sound"
+msgstr "알림음"
+
+msgid "Quit"
+msgstr "종료"
+
+msgid "Rainbow"
+msgstr "무지개"
+
+msgid "Random"
+msgstr "랜덤"
+
+msgid "React"
+msgstr "반응"
+
+msgid "Reset"
+msgstr "초기화"
+
+msgid "Right Stick Deadzones"
+msgstr "오른쪽 스틱 데드존"
+
+msgid "Right Trigger Deadzones"
+msgstr "오른쪽 트리거 데드존"
+
+msgid "Rog Logo"
+msgstr "Rog 로고"
+
+msgid "Rotate 180°"
+msgstr "180° 회전"
+
+msgid "Run on Startup"
+msgstr "시스템 시작 시 실행"
+
+msgid "Scaling Quality"
+msgstr "스케일링 품질"
+
+msgid "Screen"
+msgstr "화면"
+
+msgid "Scrollwheel"
+msgstr "스크롤 휠"
+
+msgid "Shutdown"
+msgstr "종료"
+
+msgid "Sidetone"
+msgstr "사이드톤"
+
+msgid "Silent"
+msgstr "조용"
+
+msgid "Sleep"
+msgstr "절전"
+
+msgid "Sleep animation"
+msgstr "절전 모드 애니메이션"
+
+msgid "Slow"
+msgstr "느리게"
+
+msgid "Standard"
+msgstr "표준"
+
+msgid "Start"
+msgstr "시작"
+
+msgid "Startup and shutdown animation"
+msgstr "시작 및 종료 애니메이션"
+
+msgid "Static"
+msgstr "정적"
+
+msgid "Stop"
+msgstr "중지"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Eco 모드로 전환 시 GPU를 사용하는 모든 앱 중지"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "dGPU 상태에 따라 NVIDIA 서비스 중지/시작"
+
+msgid "Strobe"
+msgstr "섬광"
+
+msgid "Sync with laptop"
+msgstr "노트북과 동기화"
+
+msgid "Synchronize with mouse"
+msgstr "마우스와 동기화"
+
+msgid "System Default"
+msgstr "시스템 기본값"
+
+msgid "Temperature Target"
+msgstr "목표 온도"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "절전 모드에서 최대 절전 모드 전환 시간 (배터리)"
+
+msgid "Toggle Aura"
+msgstr "Aura 전환"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lock 전환"
+
+msgid "Toggle Screen"
+msgstr "화면 전환"
+
+msgid "Turbo"
+msgstr "터보"
+
+msgid "Underglow"
+msgstr "하단 조명"
+
+msgid "Update Available"
+msgstr "업데이트 이용 가능"
+
+msgid "Updated"
+msgstr "업데이트됨"
+
+msgid "Updates"
+msgstr "업데이트"
+
+msgid "Version"
+msgstr "버전"
+
+msgid "Very High"
+msgstr "매우 높게"
+
+msgid "Very Low"
+msgstr "매우 낮게"
+
+msgid "Vibration Strength"
+msgstr "진동 세기"
+
+msgid "Visual Mode"
+msgstr "비주얼 모드"
+
+msgid "Voice Prompt Language"
+msgstr "음성 안내 언어"
+
+msgid "Volume Down"
+msgstr "볼륨 작게"
+
+msgid "Volume Mute"
+msgstr "음소거"
+
+msgid "Volume Up"
+msgstr "볼륨 크게"
+
+msgid "Zoom"
+msgstr "확대/축소"
+
+msgid "dGPU exclusive"
+msgstr "dGPU만 사용"
+
+msgid "iGPU only"
+msgstr "iGPU만 사용"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "전원"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "성능 모드"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "주변음"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "균형"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "성능"

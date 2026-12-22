@@ -1,0 +1,79 @@
+// 主窗口上的外设按钮：图标、就绪或充电标记和五格电量（`VisualizePeripherals`）。
+import { App, Gadget } from "state.slint";
+
+export component GadgetIcon inherits Rectangle {
+    in property <Gadget> item;
+    in property <color> fore;
+    in property <color> eco;
+    in property <color> standard;
+    in property <color> turbo;
+    width: 24px;
+    height: root.item.level >= 0 ? 31px : 24px;
+    Image {
+        x: 0; y: 0; width: 24px; height: 24px;
+        source: root.item.kind == 1 ? @image-url("icons/keyboard48.png") : root.item.kind == 2 ? @image-url("icons/headset.png") : root.item.kind == 3 ? @image-url("icons/dock.png") : @image-url("icons/mouse.png");
+        colorize: root.fore;
+    }
+    if !root.item.ready || root.item.charging: Image {
+        x: 13px; y: 13px; width: 12px; height: 12px;
+        source: root.item.ready ? @image-url("icons/flash.png") : @image-url("icons/cancel.png");
+        colorize: root.item.ready ? root.eco : root.turbo;
+    }
+    if root.item.level >= 0: Rectangle {
+        property <color> bar: root.item.level <= 1 ? root.turbo : root.item.level <= 3 ? root.standard : root.eco;
+        x: 0; y: 26px; width: 24px; height: 5px;
+        for i in 5: Rectangle {
+            x: 5px + i * 3px; width: 2px; height: 5px;
+            background: i < root.item.level ? parent.bar : parent.bar.with-alpha(0.28);
+        }
+    }
+}
+
+export component GadgetButton inherits Rectangle {
+    in property <Gadget> item;
+    in property <color> back;
+    in property <color> over;
+    in property <color> fore;
+    in property <color> line;
+    in property <color> eco;
+    in property <color> standard;
+    in property <color> turbo;
+    in property <length> font-size: 11px;
+    in property <length> inset: 8px;
+    border-width: focus.has-focus ? 2px : 0.5px;
+    border-color: focus.has-focus ? root.fore : root.line;
+    background: touch.has-hover ? root.over : root.back;
+    accessible-role: button;
+    accessible-label: root.item.name;
+    accessible-value: root.item.percent >= 0 ? root.item.percent + "%" : "";
+    accessible-action-default => { App.open-gadget(root.item.id); }
+    HorizontalLayout {
+        padding: root.inset;
+        spacing: 7px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            GadgetIcon { item: root.item; fore: root.fore; eco: root.eco; standard: root.standard; turbo: root.turbo; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.item.name + (root.item.show-percent ? "\n" + root.item.percent + "%" : "");
+            color: root.fore;
+            font-size: root.font-size;
+            wrap: word-wrap;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { App.open-gadget(root.item.id); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { App.open-gadget(root.item.id); }
+        changed has-hover => { if (self.has-hover && !root.item.ready) { App.hover-gadget(root.item.id); } }
+    }
+}

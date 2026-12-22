@@ -1,0 +1,75 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod ally;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod audio;
+mod curve_edit;
+mod journal;
+mod machine;
+mod matrix;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod overlay_data;
+mod peripherals;
+mod prefs;
+mod setting_write;
+mod status_format;
+mod text;
+mod tuning;
+
+#[cfg(windows)]
+mod app;
+#[cfg(windows)]
+mod buttons;
+#[cfg(windows)]
+mod control;
+#[cfg(windows)]
+mod dialogs;
+#[cfg(windows)]
+mod events;
+#[cfg(windows)]
+mod fps;
+#[cfg(windows)]
+mod hotkeys;
+#[cfg(windows)]
+mod keyboard_light;
+#[cfg(windows)]
+mod keys;
+#[cfg(windows)]
+mod nvidia_reader;
+#[cfg(windows)]
+mod overlay;
+#[cfg(windows)]
+mod performance;
+#[cfg(windows)]
+mod screen_colors;
+#[cfg(windows)]
+mod services;
+#[cfg(windows)]
+mod smu;
+#[cfg(windows)]
+mod snapshot;
+#[cfg(windows)]
+mod startup;
+#[cfg(windows)]
+mod updates;
+#[cfg(windows)]
+mod visual;
+#[cfg(windows)]
+mod windows_sensors;
+#[cfg(windows)]
+mod windows_settings;
+#[cfg(windows)]
+mod xgm;
+
+#[cfg(windows)]
+fn main() {
+    if let Err(error) = app::run() {
+        eprintln!("asus-laptop-control: {error}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("asus-laptop-control is a Windows application");
+}

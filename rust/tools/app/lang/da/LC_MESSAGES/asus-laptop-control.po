@@ -1,0 +1,516 @@
+msgid ""
+msgstr ""
+"Language: da\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Adaptive ANC"
+msgstr "Adaptiv ANC"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Always"
+msgstr "Altid"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Vinkellåsning / Justering"
+
+msgid "Animation Direction"
+msgstr "Animationsretning"
+
+msgid "Animation Pattern"
+msgstr "Animationsmønster"
+
+msgid "Animation Speed"
+msgstr "Animationshastighed"
+
+msgid "Animations"
+msgstr "Animationer"
+
+msgid "Apply"
+msgstr "Anvend"
+
+msgid "Apply Fan Curve"
+msgstr "Anvend blæserkurve"
+
+msgid "Apply Power Limits"
+msgstr "Anvend strømgrænser"
+
+msgid "Asus Services Running"
+msgstr "Kørende ASUS-tjenester"
+
+msgid "Audio"
+msgstr "Lydvisualisering"
+
+msgid "Auto"
+msgstr "Automatisk"
+
+msgid "Auto Apply"
+msgstr "Anvend automatisk"
+
+msgid "Auto Power Off After"
+msgstr "Automatisk slukning efter"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Slå automatisk Clamshell-tilstand til/fra"
+
+msgid "Awake"
+msgstr "Vågen"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS og driveropdateringer"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Baggrundslys timeout tilsluttet / batteri"
+
+msgid "Balanced"
+msgstr "Balanceret"
+
+msgid "Battery"
+msgstr "Batteri"
+
+msgid "Battery Charge Limit"
+msgstr "Batteriopladningsgrænse"
+
+msgid "Battery State"
+msgstr "Batteritilstand"
+
+msgid "Battery level indicator"
+msgstr "Batteriniveauindikator"
+
+msgid "Binary Banner"
+msgstr "Binær banner"
+
+msgid "Boot Sound"
+msgstr "Opstarts-lyd"
+
+msgid "Breathe"
+msgstr "Vejrtrækning"
+
+msgid "Bright"
+msgstr "Kraftigt"
+
+msgid "Brightness"
+msgstr "Lysstyrke"
+
+msgid "Brightness Down"
+msgstr "Lysstyrke ned"
+
+msgid "Brightness Up"
+msgstr "Lysstyrke op"
+
+msgid "Button Response"
+msgstr "Knaprespons"
+
+msgid "CPU Fan Profile"
+msgstr "CPU blæserkurveprofil"
+
+msgid "Calibrate"
+msgstr "Kalibrer"
+
+msgid "Charge"
+msgstr "Opladning"
+
+msgid "Clamp to Grid"
+msgstr "Lås til gitter"
+
+msgid "Clock"
+msgstr "Ur"
+
+msgid "Clockwise"
+msgstr "Med uret"
+
+msgid "Color"
+msgstr "Farve"
+
+msgid "Color Cycle"
+msgstr "Farvecyklus"
+
+msgid "Comet"
+msgstr "Komet"
+
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgid "Core Clock Offset"
+msgstr "Core Clock offset"
+
+msgid "Counterclockwise"
+msgstr "Mod uret"
+
+msgid "Custom"
+msgstr "Brugerdefineret"
+
+msgid "Default"
+msgstr "Standard"
+
+msgid "Dim"
+msgstr "Dæmpet"
+
+msgid "Dim on low battery"
+msgstr "Dæmp ved lavt batteri"
+
+msgid "Disable Controller"
+msgstr "Deaktiver Controller"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Deaktiver PCIe Link State Management (tilsluttet strøm)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Deaktiver netværk i Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Deaktiver på batteri"
+
+msgid "Disable on lid close"
+msgstr "Deaktiver ved lukning af låg"
+
+msgid "Drivers and Software"
+msgstr "Drivere og software"
+
+msgid "Dynamic Boost"
+msgstr "Dynamisk boost"
+
+msgid "Eco"
+msgstr "Øko"
+
+msgid "Energy Settings"
+msgstr "Energiindstillinger"
+
+msgid "Export Profile"
+msgstr "Eksporter profil"
+
+msgid "External"
+msgstr "Ekstern"
+
+msgid "Extra"
+msgstr "Ekstra"
+
+msgid "Extra Settings"
+msgstr "Ekstra indstillinger"
+
+msgid "Factory Defaults"
+msgstr "Gendan standarder"
+
+msgid "Fans + Power"
+msgstr "Blæser + Strøm"
+
+msgid "Fans and Power"
+msgstr "Blæsere og strøm"
+
+msgid "Fast"
+msgstr "Hurtig"
+
+msgid "Fill All"
+msgstr "Udfyld alle"
+
+msgid "GPU Fan Profile"
+msgstr "GPU blæserkurveprofil"
+
+msgid "GPU Mode"
+msgstr "GPU-tilstand"
+
+msgid "GPU Power"
+msgstr "GPU-strøm"
+
+msgid "GPU Settings"
+msgstr "GPU-indstillinger"
+
+msgid "High"
+msgstr "Høj"
+
+msgid "Hysteresis Down"
+msgstr "Hysterese ned"
+
+msgid "Hysteresis Up"
+msgstr "Hysterese op"
+
+msgid "Image Rotation"
+msgstr "Billedrotation"
+
+msgid "Import Profile"
+msgstr "Importer profil"
+
+msgid "Inline"
+msgstr "På kabel"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Installer PawnIO-driver (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Hold GPU deaktiveret på USB-C oplader i optimeret tilstand"
+
+msgid "Keep app window always on top"
+msgstr "Hold altid appvinduet øverst"
+
+msgid "Key Bindings"
+msgstr "Tastebindinger"
+
+msgid "Keyboard"
+msgstr "Tastatur"
+
+msgid "Keys"
+msgstr "Taster"
+
+msgid "Laptop Backlight"
+msgstr "Laptop baggrundsbelysning"
+
+msgid "Laptop Keyboard"
+msgstr "Laptop-tastatur"
+
+msgid "Left Stick Deadzones"
+msgstr "Venstre stick dødzoner"
+
+msgid "Left Trigger Deadzones"
+msgstr "Venstre udløser dødzoner"
+
+msgid "Lid"
+msgstr "Låg"
+
+msgid "Lift Off Distance"
+msgstr "Løfteafstand"
+
+msgid "Lighting"
+msgstr "Belysning"
+
+msgid "Lighting Mode"
+msgstr "Lystilstand"
+
+msgid "Lock Screen"
+msgstr "Låseskærm"
+
+msgid "Low"
+msgstr "Lav"
+
+msgid "Low Battery Warning at"
+msgstr "Lav batteriadvarsel ved"
+
+msgid "Low battery alert"
+msgstr "Advarsel om lavt batteri"
+
+msgid "Medium"
+msgstr "Middel"
+
+msgid "Memory Clock Offset"
+msgstr "Memory Clock offset"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Mid Fan Profile"
+msgstr "Midt blæserprofil"
+
+msgid "Minute"
+msgstr "minut"
+
+msgid "Minutes"
+msgstr "minutter"
+
+msgid "Mode"
+msgstr "Tilstand"
+
+msgid "Mute Mic"
+msgstr "Lydløs mikrofon"
+
+msgid "Never"
+msgstr "Aldrig"
+
+msgid "New updates"
+msgstr "Nye opdateringer"
+
+msgid "No new updates"
+msgstr "Ingen nye opdateringer"
+
+msgid "Noise Reduction"
+msgstr "Støjreduktion"
+
+msgid "Off"
+msgstr "Slukket"
+
+msgid "On"
+msgstr "Til"
+
+msgid "Optimized"
+msgstr "Optimeret"
+
+msgid "Other"
+msgstr "Andet"
+
+msgid "Performance"
+msgstr "Ydelse"
+
+msgid "Picture"
+msgstr "Billede"
+
+msgid "Picture / Gif"
+msgstr "Billede / Gif"
+
+msgid "Play / Pause"
+msgstr "Afspil / Pause"
+
+msgid "Power"
+msgstr "Strøm"
+
+msgid "Power Limits"
+msgstr "Strømgrænser"
+
+msgid "Primary"
+msgstr "Primær"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Lydsignal"
+
+msgid "Quit"
+msgstr "Afslut"
+
+msgid "Rainbow"
+msgstr "Regnbue"
+
+msgid "Random"
+msgstr "Tilfældig"
+
+msgid "React"
+msgstr "Reager"
+
+msgid "Reset"
+msgstr "Nulstil"
+
+msgid "Right Stick Deadzones"
+msgstr "Højre stick dødzoner"
+
+msgid "Right Trigger Deadzones"
+msgstr "Højre udløser dødzoner"
+
+msgid "Rog Logo"
+msgstr "ROG logo"
+
+msgid "Rotate 180°"
+msgstr "Roter 180°"
+
+msgid "Run on Startup"
+msgstr "Kør ved opstart"
+
+msgid "Scaling Quality"
+msgstr "Skaleringskvalitet"
+
+msgid "Screen"
+msgstr "Skærm"
+
+msgid "Scrollwheel"
+msgstr "Scroll-hjul"
+
+msgid "Secondary"
+msgstr "Sekundær"
+
+msgid "Shutdown"
+msgstr "Luk ned"
+
+msgid "Silent"
+msgstr "Lydløs"
+
+msgid "Sleep"
+msgstr "Standby"
+
+msgid "Sleep animation"
+msgstr "Slumreanimation"
+
+msgid "Slow"
+msgstr "Langsom"
+
+msgid "Startup and shutdown animation"
+msgstr "Start- og lukningsanimation"
+
+msgid "Static"
+msgstr "Statisk"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Stop alle apps der bruger GPU når du skifter til Øko"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Stop/start NVIDIA-tjenester baseret på dGPU-tilstand"
+
+msgid "Strobe"
+msgstr "Strobelys"
+
+msgid "Sync with laptop"
+msgstr "Synkroniser med laptop"
+
+msgid "Synchronize with mouse"
+msgstr "Synkroniser med mus"
+
+msgid "System Default"
+msgstr "Systemstandard"
+
+msgid "Temperature Target"
+msgstr "Temperaturmål"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Tid til dvale i standby på batteriet"
+
+msgid "Toggle Aura"
+msgstr "Slå Aura til/fra"
+
+msgid "Toggle Fn-Lock"
+msgstr "Slå Fn-lås til/fra"
+
+msgid "Toggle Screen"
+msgstr "Slå skærmen til/fra"
+
+msgid "Ultimate"
+msgstr "Ultimativ"
+
+msgid "Underglow"
+msgstr "Underglød"
+
+msgid "Updates"
+msgstr "Opdateringer"
+
+msgid "Very High"
+msgstr "Meget høj"
+
+msgid "Very Low"
+msgstr "Meget lav"
+
+msgid "Vibration Strength"
+msgstr "Vibrationsstyrke"
+
+msgid "Visual Mode"
+msgstr "Visuel tilstand"
+
+msgid "Voice Prompt Language"
+msgstr "Sprog for stemmemeddelelser"
+
+msgid "Volume Down"
+msgstr "Lydstyrke ned"
+
+msgid "Volume Mute"
+msgstr "Lydløs"
+
+msgid "Volume Up"
+msgstr "Lydstyrke op"
+
+msgid "dGPU exclusive"
+msgstr "dGPU eksklusivt"
+
+msgid "iGPU only"
+msgstr "Kun iGPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Strøm"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "Tilstand"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Balanceret"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "Ydelse"

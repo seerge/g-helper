@@ -1,0 +1,619 @@
+msgid ""
+msgstr ""
+"Language: cs-CZ\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Zrychlení"
+
+msgid "Adaptive ANC"
+msgstr "Adaptivní ANC"
+
+msgid "All"
+msgstr "Vše"
+
+msgid "Ally Controller"
+msgstr "Ovladač Ally"
+
+msgid "Always"
+msgstr "Vždy"
+
+msgid "Ambient"
+msgstr "Ambientní"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Vyrovnání úhlu / Ladění"
+
+msgid "Animation"
+msgstr "Animace"
+
+msgid "Animation Direction"
+msgstr "Směr animace"
+
+msgid "Animation Pattern"
+msgstr "Vzor animace"
+
+msgid "Animation Speed"
+msgstr "Rychlost animace"
+
+msgid "Animations"
+msgstr "Animace"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Apply"
+msgstr "Použít"
+
+msgid "Apply Fan Curve"
+msgstr "Použít křivky vent."
+
+msgid "Apply Power Limits"
+msgstr "Použít výkonové limity"
+
+msgid "Asus Services Running"
+msgstr "Služeb Asus spuštěno"
+
+msgid "Audio"
+msgstr "Audiovizualizér"
+
+msgid "Auto Apply"
+msgstr "Použít automaticky"
+
+msgid "Auto Power Off After"
+msgstr "Automaticky vypnout po"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Automatické přepínání do režimu Clamshell"
+
+msgid "Awake"
+msgstr "Aktivní"
+
+msgid "BIOS and Driver Updates"
+msgstr "Aktualizace BIOSu a ovladačů"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Časový limit podsvícení: síť / baterie"
+
+msgid "Balanced"
+msgstr "Vyvážený"
+
+msgid "Battery"
+msgstr "Baterie"
+
+msgid "Battery Charge Limit"
+msgstr "Limit nabití baterie"
+
+msgid "Battery Level"
+msgstr "Úroveň baterie"
+
+msgid "Battery State"
+msgstr "Stav baterie"
+
+msgid "Battery level indicator"
+msgstr "Indikátor stavu baterie"
+
+msgid "Binary Banner"
+msgstr "Binární banner"
+
+msgid "Binding"
+msgstr "Zkratka"
+
+msgid "Bit Stream"
+msgstr "Bitový proud"
+
+msgid "Boom"
+msgstr "Raménko"
+
+msgid "Boot"
+msgstr "Spouštění"
+
+msgid "Boot Sound"
+msgstr "Přehrát zvuk při spuštění"
+
+msgid "Breathe"
+msgstr "Pulzující"
+
+msgid "Bright"
+msgstr "Jasné"
+
+msgid "Brightness"
+msgstr "Jas"
+
+msgid "Brightness Down"
+msgstr "Snížit jas"
+
+msgid "Brightness Up"
+msgstr "Zvýšit jas"
+
+msgid "Button Response"
+msgstr "Odezva tlačítek"
+
+msgid "Buzzer"
+msgstr "Bzučák"
+
+msgid "CPU Fan Profile"
+msgstr "Profil CPU ventilátoru"
+
+msgid "Calibrate"
+msgstr "Kalibrace"
+
+msgid "Can't check local version"
+msgstr "Chyba kontroly místní verze"
+
+msgid "Charge"
+msgstr "Nabito"
+
+msgid "Clamp to Grid"
+msgstr "Přichytit"
+
+msgid "Clock"
+msgstr "Hodiny"
+
+msgid "Clockwise"
+msgstr "Po směru"
+
+msgid "Color"
+msgstr "Barva"
+
+msgid "Color Cycle"
+msgstr "Barevný cyklus"
+
+msgid "Comet"
+msgstr "Kometa"
+
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgid "Controller"
+msgstr "Ovladač"
+
+msgid "Core Clock Offset"
+msgstr "Offset frekvence jádra"
+
+msgid "Counterclockwise"
+msgstr "Proti směru"
+
+msgid "Custom"
+msgstr "Vlastní"
+
+msgid "Deceleration"
+msgstr "Zpomalení"
+
+msgid "Default"
+msgstr "Výchozí"
+
+msgid "Dim"
+msgstr "Tlumené"
+
+msgid "Dim on low battery"
+msgstr "Ztlumit při slabé baterii"
+
+msgid "Disable Controller"
+msgstr "Vypnout ovladač"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Zakázat správu úsporného stavu PCIe (při napájení ze sítě)"
+
+msgid "Disable on battery"
+msgstr "Vypnout při provozu na baterii"
+
+msgid "Disable on lid close"
+msgstr "Vypnout při zavření víka"
+
+msgid "Dock"
+msgstr "Dok"
+
+msgid "Donate"
+msgstr "Podpořit"
+
+msgid "Drivers and Software"
+msgstr "Ovladače a Software"
+
+msgid "Dynamic Boost"
+msgstr "Dynamický Boost"
+
+msgid "Energy Settings"
+msgstr "Nastavení spotřeby"
+
+msgid "Equalizer"
+msgstr "Ekvalizér"
+
+msgid "Export Profile"
+msgstr "Export Profilu"
+
+msgid "External"
+msgstr "Externí"
+
+msgid "Extra Settings"
+msgstr "Extra nastavení"
+
+msgid "Factory Defaults"
+msgstr "Výchozí nastavení"
+
+msgid "Fans + Power"
+msgstr "Vent. + výkon"
+
+msgid "Fans and Power"
+msgstr "Ventilátory a výkon"
+
+msgid "Fast"
+msgstr "Vysoká"
+
+msgid "Fill All"
+msgstr "Vyplnit vše"
+
+msgid "Flow"
+msgstr "Tok"
+
+msgid "Flux"
+msgstr "Proud"
+
+msgid "GPU Fan Profile"
+msgstr "Profil GPU ventilátoru"
+
+msgid "GPU Mode"
+msgstr "Režim GPU"
+
+msgid "GPU Power"
+msgstr "Výkon GPU"
+
+msgid "GPU Settings"
+msgstr "Nastavení GPU"
+
+msgid "Game Over"
+msgstr "Konec hry"
+
+msgid "High"
+msgstr "Vysoký"
+
+msgid "Hysteresis Down"
+msgstr "Hystereze dolů"
+
+msgid "Hysteresis Up"
+msgstr "Hystereze nahoru"
+
+msgid "Image Rotation"
+msgstr "Otočení obrázku"
+
+msgid "Import Profile"
+msgstr "Import Profilu"
+
+msgid "Inline"
+msgstr "Na kabelu"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Nainstalovat ovladač PawnIO (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Propojení"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Ponechat GPU vypnutou při nabíjení přes USB-C v režimu Optimalizovaný"
+
+msgid "Keep app window always on top"
+msgstr "Nechat okno aplikace vždy nahoře"
+
+msgid "Key Bindings"
+msgstr "Klávesové zkratky"
+
+msgid "Keyboard"
+msgstr "Klávesnice"
+
+msgid "Keys"
+msgstr "Klávesy"
+
+msgid "Laptop Backlight"
+msgstr "Podsvícení notebooku"
+
+msgid "Laptop Keyboard"
+msgstr "Klávesnice notebooku"
+
+msgid "Left Stick Deadzones"
+msgstr "Mrtvé zóny levé páčky"
+
+msgid "Left Trigger Deadzones"
+msgstr "Mrtvé zóny levého tlačítka"
+
+msgid "Legend"
+msgstr "Nápověda"
+
+msgid "Lid"
+msgstr "Víko"
+
+msgid "Lift Off Distance"
+msgstr "Vzdálenost zvednutí (LOD)"
+
+msgid "Lightbar"
+msgstr "Světelná lišta"
+
+msgid "Lighting"
+msgstr "Osvětlení"
+
+msgid "Lighting Mode"
+msgstr "Režim osvětlení"
+
+msgid "Loading"
+msgstr "Načítání"
+
+msgid "Lock Screen"
+msgstr "Zamknout obrazovku"
+
+msgid "Low"
+msgstr "Nízké"
+
+msgid "Low Battery Warning at"
+msgstr "Upozornit na vybitou baterii při"
+
+msgid "Low battery alert"
+msgstr "Upozornění na slabou baterii"
+
+msgid "Medium"
+msgstr "Střední"
+
+msgid "Memory Clock Offset"
+msgstr "Offset frekvence paměti"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Mid Fan Profile"
+msgstr "Profil středního ventilátoru"
+
+msgid "Minute"
+msgstr "Minuta"
+
+msgid "Minutes"
+msgstr "Minut/y"
+
+msgid "Mode"
+msgstr "Režim"
+
+msgid "Motion Sync"
+msgstr "Synchronizace pohybu"
+
+msgid "Mute Mic"
+msgstr "Zap./vyp. mikrofon"
+
+msgid "Never"
+msgstr "Nikdy"
+
+msgid "New updates"
+msgstr "Nové aktualizace"
+
+msgid "No new updates"
+msgstr "Žádné nové aktualizace"
+
+msgid "Noise Reduction"
+msgstr "Potlačení šumu"
+
+msgid "Normal"
+msgstr "Normální"
+
+msgid "Off"
+msgstr "Vypnuto"
+
+msgid "On"
+msgstr "Zapnuto"
+
+msgid "Optimized"
+msgstr "Optimalizovaný"
+
+msgid "Other"
+msgstr "Ostatní"
+
+msgid "Performance"
+msgstr "Vlastnosti"
+
+msgid "Phantom"
+msgstr "Fantom"
+
+msgid "Picture"
+msgstr "Obrázek"
+
+msgid "Picture / Gif"
+msgstr "Obrázek / GIF"
+
+msgid "Play / Pause"
+msgstr "Přehrát / Pozastavit"
+
+msgid "Polling Rate"
+msgstr "Frekvence snímání"
+
+msgid "Power"
+msgstr "Napájení"
+
+msgid "Power Limits"
+msgstr "Výkonové limity"
+
+msgid "Primary"
+msgstr "Primární"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Zvuková výzva"
+
+msgid "Quit"
+msgstr "Ukončit"
+
+msgid "Rainbow"
+msgstr "Duha"
+
+msgid "Ramp"
+msgstr "Rampa"
+
+msgid "Random"
+msgstr "Náhodný"
+
+msgid "React"
+msgstr "Reaktivní"
+
+msgid "Reset"
+msgstr "Obnovit"
+
+msgid "Right Stick Deadzones"
+msgstr "Mrtvé zóny pravé páčky"
+
+msgid "Right Trigger Deadzones"
+msgstr "Mrtvé zóny pravého tlačítka"
+
+msgid "Rotate 180°"
+msgstr "Otočit o 180°"
+
+msgid "Run on Startup"
+msgstr "Spustit při spuštění systému"
+
+msgid "Scaling Quality"
+msgstr "Kvalita škálování"
+
+msgid "Screen"
+msgstr "Displej"
+
+msgid "Scrollwheel"
+msgstr "Kolečko"
+
+msgid "Secondary"
+msgstr "Sekundární"
+
+msgid "Shutdown"
+msgstr "Vypínání"
+
+msgid "Sidetone"
+msgstr "Odposlech"
+
+msgid "Silent"
+msgstr "Tichý"
+
+msgid "Sleep"
+msgstr "Spánek"
+
+msgid "Sleep animation"
+msgstr "Animace režimu spánku"
+
+msgid "Slow"
+msgstr "Nízká"
+
+msgid "Spectrum"
+msgstr "Spektrum"
+
+msgid "Standard"
+msgstr "Standardní"
+
+msgid "Start"
+msgstr "Spustit"
+
+msgid "Startup and shutdown animation"
+msgstr "Animace při spuštění a vypnutí"
+
+msgid "Static"
+msgstr "Statický"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Zastavit všechny aplikace využívající GPU při přepnutí do režimu Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Zastavit/spustit služby NVIDIA podle stavu dGPU"
+
+msgid "Strobe"
+msgstr "Stroboskop"
+
+msgid "Sync with laptop"
+msgstr "Synchronizovat s notebookem"
+
+msgid "Synchronize with mouse"
+msgstr "Synchronizovat s myší"
+
+msgid "System Default"
+msgstr "Výchozí systémové"
+
+msgid "Temperature Target"
+msgstr "Cílová teplota"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Čas přepnutí ze Spánku do Hibernace na baterii"
+
+msgid "Toggle Aura"
+msgstr "Přepnout Auru"
+
+msgid "Toggle Fn-Lock"
+msgstr "Přepnout Fn-Lock"
+
+msgid "Toggle Screen"
+msgstr "Přepnout obrazovku"
+
+msgid "Transmission"
+msgstr "Přenos"
+
+msgid "Ultimate"
+msgstr "Ultimátní"
+
+msgid "Underglow"
+msgstr "Podsvícení"
+
+msgid "Update Available"
+msgstr "Aktualizace k dispozici"
+
+msgid "Updated"
+msgstr "Aktualizováno"
+
+msgid "Updates"
+msgstr "Aktualizace"
+
+msgid "Version"
+msgstr "Verze"
+
+msgid "Very High"
+msgstr "Vysoký+"
+
+msgid "Very Low"
+msgstr "Nízký-"
+
+msgid "Vibration Strength"
+msgstr "Síla vibrací"
+
+msgid "Visual Mode"
+msgstr "Vizuální režim"
+
+msgid "Voice Prompt Language"
+msgstr "Jazyk hlasových výzev"
+
+msgid "Volume Down"
+msgstr "Snížit hlasitost"
+
+msgid "Volume Mute"
+msgstr "Zap./vyp. zvuk"
+
+msgid "Volume Up"
+msgstr "Zvýšit hlasitost"
+
+msgid "Zone Mode"
+msgstr "Režim zóny"
+
+msgid "dGPU exclusive"
+msgstr "Výhradně dGPU"
+
+msgid "iGPU only"
+msgstr "jen iGPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Napájení"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "Režim"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "Ambientní"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Vyvážený"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "Vlastnosti"

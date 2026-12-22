@@ -1,0 +1,193 @@
+// 游戏浮层。尺寸沿用 G-Helper `HardwareOverlay` 的基准值，再乘以 unit。
+
+export struct OverlayRow {
+    // 名称、温度等已经格式化；读不到时为空。
+    name: string,
+    temp: string,
+    fan: string,
+    power: string,
+    // 百分比；-1 为读不到。
+    usage: int,
+    clock: string,
+    memory: string,
+    memory-usage: int,
+}
+
+// 要显示的内容，已经合并了当前模式的默认值和用户的选择。
+export struct OverlayBlocks {
+    fps: bool,
+    temp: bool,
+    fans: bool,
+    chart: bool,
+    power: bool,
+    usage: bool,
+    clocks: bool,
+    memory: bool,
+    names: bool,
+    one-line: bool,
+    battery: bool,
+}
+
+global Ink {
+    out property <color> cpu: #3cdcff;
+    out property <color> gpu: #00ff50;
+    out property <color> neutral: #ebebeb;
+}
+
+component Mono inherits Text {
+    in property <length> unit;
+    font-family: "Consolas";
+    font-size: 13 * root.unit;
+    vertical-alignment: center;
+    height: 18 * root.unit;
+    horizontal-stretch: 0;
+}
+
+component Bar inherits Rectangle {
+    in property <length> unit;
+    in property <int> percent;
+    in property <color> tint;
+    width: 5 * root.unit;
+    Rectangle {
+        y: 1 * root.unit;
+        width: 100%;
+        height: 15 * root.unit;
+        background: root.tint.with-alpha(0.25);
+        Rectangle {
+            y: parent.height - self.height;
+            width: 100%;
+            height: parent.height * clamp(root.percent, 0, 100) / 100;
+            background: root.tint;
+        }
+    }
+}
+
+// 图表左侧的名称、温度和风扇。
+component Left inherits HorizontalLayout {
+    in property <length> unit;
+    in property <OverlayRow> data;
+    in property <OverlayBlocks> show;
+    in property <color> tint;
+    if root.show.names: Mono { unit: root.unit; width: 98 * root.unit; text: root.data.name; color: root.tint; overflow: elide; }
+    if root.show.temp: Mono { unit: root.unit; width: 64 * root.unit; text: root.data.temp; color: root.tint; }
+    if root.show.fans: Mono { unit: root.unit; width: 64 * root.unit; text: root.data.fan; color: root.tint; }
+}
+
+// 图表右侧的功耗、负载、频率和内存。
+component Right inherits HorizontalLayout {
+    in property <length> unit;
+    in property <OverlayRow> data;
+    in property <OverlayBlocks> show;
+    in property <color> tint;
+    if root.show.power: Mono { unit: root.unit; width: 50 * root.unit; horizontal-alignment: right; text: root.data.power; color: root.tint; }
+    if root.show.usage: HorizontalLayout {
+        padding-left: 11 * root.unit;
+        spacing: 4 * root.unit;
+        Mono { unit: root.unit; width: 30 * root.unit; horizontal-alignment: right; text: root.data.usage < 0 ? "" : root.data.usage + "%"; color: root.tint; }
+        Bar { unit: root.unit; percent: root.data.usage; tint: root.tint; }
+    }
+    if root.show.clocks: Mono { unit: root.unit; width: 62 * root.unit; horizontal-alignment: right; text: root.data.clock; color: root.tint; }
+    if root.show.memory: HorizontalLayout {
+        padding-left: 8 * root.unit;
+        spacing: 4 * root.unit;
+        Mono { unit: root.unit; width: 54 * root.unit; horizontal-alignment: right; text: root.data.memory; color: root.tint; }
+        Bar { unit: root.unit; percent: root.data.memory-usage; tint: root.tint; }
+    }
+}
+
+component Chart inherits Rectangle {
+    // SVG 路径，宽 120、高 rows（与图的像素比例相同，Path 才会填满）；GPU 叠在 CPU 上面。
+    in property <float> rows;
+    in property <string> cpu-area;
+    in property <string> gpu-area;
+    clip: true;
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.cpu-area; fill: Ink.cpu.with-alpha(0.45); }
+    Path { width: 100%; height: 100%; viewbox-width: 120; viewbox-height: root.rows; commands: root.gpu-area; fill: Ink.gpu.with-alpha(0.45); }
+}
+
+export component Overlay inherits Window {
+    in property <length> unit: 2px;
+    in property <OverlayBlocks> show;
+    in property <string> fps;
+    in property <OverlayRow> gpu;
+    in property <OverlayRow> cpu;
+    in property <string> cpu-area;
+    in property <string> gpu-area;
+    in property <string> battery-level;
+    in property <string> battery-rate;
+    // 按着 Ctrl+Shift+Alt 时可以拖动、点击和滚动。
+    in property <bool> movable;
+    callback drag();
+    callback next-mode();
+    callback resize(int);
+    callback reset-size();
+
+    title: "ASUS Laptop Control Overlay";
+    no-frame: true;
+    always-on-top: true;
+    background: #000000;
+    width: body.preferred-width;
+    height: body.preferred-height;
+
+    body := HorizontalLayout {
+        padding-left: 8 * root.unit;
+        padding-right: 8 * root.unit;
+        padding-top: 4 * root.unit;
+        padding-bottom: 4 * root.unit;
+        if root.show.fps: Mono {
+            unit: root.unit;
+            min-width: 60 * root.unit;
+            height: root.show.one-line ? 18 * root.unit : 37 * root.unit;
+            font-size: root.show.one-line ? 15 * root.unit : 30 * root.unit;
+            font-weight: 700;
+            horizontal-alignment: center;
+            color: Ink.gpu;
+            text: root.fps;
+        }
+        if root.show.one-line && root.show.chart: Chart { rows: 18; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; }
+        if root.show.one-line: HorizontalLayout {
+            padding-left: 8 * root.unit;
+            Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Rectangle { width: 12 * root.unit; }
+            Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+        }
+        if !root.show.one-line: VerticalLayout {
+            spacing: 1 * root.unit;
+            Left { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Left { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+        }
+        if !root.show.one-line && root.show.chart: Chart { rows: 37; width: 120 * root.unit; cpu-area: root.cpu-area; gpu-area: root.gpu-area; }
+        if !root.show.one-line: VerticalLayout {
+            spacing: 1 * root.unit;
+            Right { unit: root.unit; data: root.gpu; show: root.show; tint: Ink.gpu; }
+            Right { unit: root.unit; data: root.cpu; show: root.show; tint: Ink.cpu; }
+        }
+        if root.show.battery && root.show.one-line: Mono { unit: root.unit; width: 96 * root.unit; horizontal-alignment: right; text: root.battery-level + " " + root.battery-rate; color: Ink.neutral; }
+        if root.show.battery && !root.show.one-line: VerticalLayout {
+            spacing: 1 * root.unit;
+            Mono { unit: root.unit; width: 58 * root.unit; horizontal-alignment: right; text: root.battery-level; color: Ink.neutral; }
+            Mono { unit: root.unit; width: 58 * root.unit; horizontal-alignment: right; text: root.battery-rate; color: Ink.neutral; }
+        }
+    }
+    TouchArea {
+        enabled: root.movable;
+        mouse-cursor: move;
+        property <bool> dragged;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.dragged = false;
+                if (event.button == PointerEventButton.middle) { root.reset-size(); }
+            }
+        }
+        moved => {
+            if (!self.dragged && self.pressed && (abs(self.mouse-x - self.pressed-x) > 3px || abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.dragged = true;
+                root.drag();
+            }
+        }
+        clicked => { if (!self.dragged) { root.next-mode(); } }
+        scroll-event(event) => { root.resize(event.delta-y > 0 ? 10 : -10); return accept; }
+    }
+}

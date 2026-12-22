@@ -1,0 +1,473 @@
+//! Windows 电源模式（overlay）、CPU 睿频和内屏刷新率的读取与写入。
+//!
+//! 对应 `app/Mode/PowerNative.cs` 的 GetPowerMode / SetPowerMode、
+//! GetCPUBoost / SetCPUBoost，以及
+//! `app/Display/ScreenNative.cs` 的 FindLaptopScreen、GetRefreshRate、
+//! GetMaxRefreshRate、SetRefreshRate。不切换电源计划，也不改 HDR、overdrive。
+#![allow(unsafe_op_in_unsafe_fn)]
+
+use crate::setting_write::{SettingError, apply};
+use asus_planner::display::native::{DisplayPath, Target, find_laptop_screen};
+use asus_planner::power::{BALANCED, SILENT, TURBO};
+use std::mem::size_of;
+use std::ptr::{null, null_mut};
+use std::time::Duration;
+use windows_sys::Win32::Devices::Display::{
+    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+    DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+    DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes,
+    QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
+};
+use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Graphics::Gdi::{
+    CDS_TEST, CDS_UPDATEREGISTRY, ChangeDisplaySettingsExW, DEVMODEW, DISP_CHANGE_SUCCESSFUL,
+    ENUM_CURRENT_SETTINGS, EnumDisplaySettingsExW,
+};
+use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::Power::{
+    GetSystemPowerStatus, PowerGetActiveScheme, PowerReadACValueIndex, PowerReadDCValueIndex,
+    PowerSetActiveScheme, PowerWriteACValueIndex, PowerWriteDCValueIndex, SYSTEM_POWER_STATUS,
+};
+use windows_sys::core::GUID;
+
+type GetOverlayFn = unsafe extern "system" fn(*mut GUID) -> u32;
+/// C 声明按值传 GUID，由 `extern "system"` 处理 x64 的传参方式。
+type SetOverlayFn = unsafe extern "system" fn(GUID) -> u32;
+
+/// Windows 电源模式：`PowerNative.overlays` 中的三个值。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PowerMode {
+    Efficiency,
+    Balanced,
+    Performance,
+    /// `PLAN_HIGH_PERFORMANCE`：换整个电源计划。
+    HighPerformancePlan,
+    Other,
+}
+
+const PLAN_BALANCED: u128 = 0x381b4222_f694_41f0_9685_ff5bb260df2e;
+const PLAN_HIGH_PERFORMANCE: u128 = 0x8c5e7fda_e8bf_4a96_9a85_a6e23a8c635c;
+
+impl PowerMode {
+    fn guid(self) -> Option<u128> {
+        let text = match self {
+            Self::Efficiency => SILENT,
+            Self::Balanced => BALANCED,
+            Self::Performance => TURBO,
+            Self::HighPerformancePlan => return Some(PLAN_HIGH_PERFORMANCE),
+            Self::Other => return None,
+        };
+        u128::from_str_radix(&text.replace('-', ""), 16).ok()
+    }
+
+    /// 界面列表和设置文件中的编号。
+    const LIST: [Self; 4] = [
+        Self::Balanced,
+        Self::Performance,
+        Self::Efficiency,
+        Self::HighPerformancePlan,
+    ];
+
+    pub fn index(self) -> i32 {
+        let found = Self::LIST.iter().position(|mode| *mode == self);
+        found.map_or(-1, |index| index as i32)
+    }
+
+    pub fn from_index(index: i32) -> Self {
+        let mode = usize::try_from(index)
+            .ok()
+            .and_then(|index| Self::LIST.get(index));
+        mode.copied().unwrap_or(Self::Balanced)
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        let value = u128::from_str_radix(&text.replace('-', ""), 16).ok()?;
+        Self::LIST
+            .into_iter()
+            .find(|mode| mode.guid() == Some(value))
+    }
+
+    /// `GetDefaultPowerMode`。
+    pub fn default_for(mode: i32) -> Self {
+        match mode {
+            1 => Self::Performance,
+            2 => Self::Efficiency,
+            3 => Self::HighPerformancePlan,
+            _ => Self::Balanced,
+        }
+    }
+
+    fn from_guid(guid: &GUID) -> Self {
+        let value = guid_value(guid);
+        [Self::Efficiency, Self::Balanced, Self::Performance]
+            .into_iter()
+            .find(|mode| mode.guid() == Some(value))
+            .unwrap_or(Self::Other)
+    }
+}
+
+fn guid_value(guid: &GUID) -> u128 {
+    u128::from(guid.data1) << 96
+        | u128::from(guid.data2) << 80
+        | u128::from(guid.data3) << 64
+        | u128::from(u64::from_be_bytes(guid.data4))
+}
+
+/// overlay 函数没有公开头文件，按名称从 powrprof.dll 取。
+fn overlay_functions() -> Option<(GetOverlayFn, SetOverlayFn)> {
+    let name: Vec<u16> = "powrprof.dll\0".encode_utf16().collect();
+    unsafe {
+        let module = LoadLibraryW(name.as_ptr());
+        if module.is_null() {
+            return None;
+        }
+        let get = GetProcAddress(module, c"PowerGetEffectiveOverlayScheme".as_ptr().cast())?;
+        let set = GetProcAddress(module, c"PowerSetActiveOverlayScheme".as_ptr().cast())?;
+        Some((
+            std::mem::transmute::<unsafe extern "system" fn() -> isize, GetOverlayFn>(get),
+            std::mem::transmute::<unsafe extern "system" fn() -> isize, SetOverlayFn>(set),
+        ))
+    }
+}
+
+pub fn read_power_mode() -> Result<PowerMode, String> {
+    if guid_value(&active_scheme()?) == PLAN_HIGH_PERFORMANCE {
+        return Ok(PowerMode::HighPerformancePlan);
+    }
+    let (get, _) = overlay_functions().ok_or("the power mode API is unavailable")?;
+    let mut guid = GUID::from_u128(0);
+    match unsafe { get(&mut guid) } {
+        0 => Ok(PowerMode::from_guid(&guid)),
+        status => Err(format!("PowerGetEffectiveOverlayScheme returned {status}")),
+    }
+}
+
+fn write_power_mode(mode: PowerMode) -> Result<(), String> {
+    let guid = mode.guid().ok_or("this power mode cannot be written")?;
+    let (_, set) = overlay_functions().ok_or("the power mode API is unavailable")?;
+    match unsafe { set(GUID::from_u128(guid)) } {
+        0 => Ok(()),
+        status => Err(format!("PowerSetActiveOverlayScheme returned {status}")),
+    }
+}
+
+/// `GetBatterySaverStatus`：省电模式打开时源码不写。
+fn battery_saver_on() -> bool {
+    let mut status = SYSTEM_POWER_STATUS::default();
+    unsafe { GetSystemPowerStatus(&mut status) != 0 && status.SystemStatusFlag == 1 }
+}
+
+fn pause() {
+    std::thread::sleep(Duration::from_millis(200));
+}
+
+/// `SetPowerMode`：回到平衡计划再换电源模式；省电模式打开时不换。
+pub fn switch_power_mode(requested: PowerMode) -> Result<(), String> {
+    let plan = if requested == PowerMode::HighPerformancePlan {
+        PLAN_HIGH_PERFORMANCE
+    } else {
+        PLAN_BALANCED
+    };
+    if guid_value(&active_scheme()?) != plan {
+        let scheme = GUID::from_u128(plan);
+        power_status("PowerSetActiveScheme", unsafe {
+            PowerSetActiveScheme(null_mut(), &scheme)
+        })?;
+    }
+    if plan == PLAN_HIGH_PERFORMANCE || battery_saver_on() || read_power_mode() == Ok(requested) {
+        return Ok(());
+    }
+    write_power_mode(requested)
+}
+
+/// `PowerNative.GUID_CPU`、`GUID_BOOST`。
+const CPU_SUBGROUP: GUID = GUID::from_u128(0x54533251_82be_4824_96c1_47b60b740d00);
+const CPU_BOOST: GUID = GUID::from_u128(0xbe337238_0d82_4146_a960_4f3749d470c7);
+
+fn power_status(name: &str, status: u32) -> Result<(), String> {
+    match status {
+        0 => Ok(()),
+        status => Err(format!("{name} returned {status}")),
+    }
+}
+
+fn active_scheme() -> Result<GUID, String> {
+    let mut scheme = null_mut();
+    unsafe {
+        power_status(
+            "PowerGetActiveScheme",
+            PowerGetActiveScheme(null_mut(), &mut scheme),
+        )?;
+        let value = *scheme;
+        LocalFree(scheme.cast());
+        Ok(value)
+    }
+}
+
+/// 电源计划中的数值设置。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlanSetting {
+    /// `SetCPUBoost`：交流电和电池写同一个值。
+    Boost,
+    /// `SetASPM`：只改交流电。
+    PcieLinkState,
+    /// `SetConnectivityInStandby`：两种电源都改。
+    StandbyNetwork,
+    /// `SetHibernateAfter`：只改电池，单位秒。
+    HibernateAfter,
+    /// `SetLidAction(acOnly: true)`：只改交流电。
+    LidAction,
+}
+
+impl PlanSetting {
+    fn guids(self) -> (GUID, GUID) {
+        match self {
+            Self::Boost => (CPU_SUBGROUP, CPU_BOOST),
+            Self::PcieLinkState => (
+                GUID::from_u128(0x501a4d13_42af_4429_9fd1_a8218c268e20),
+                GUID::from_u128(0xee12f906_d277_404b_b6da_e5fa1a576df5),
+            ),
+            Self::StandbyNetwork => (
+                GUID::from_u128(0xfea3413e_7e05_4911_9a71_700331f1c294),
+                GUID::from_u128(0xf15576e8_98b7_4186_b944_eafa664402d9),
+            ),
+            Self::LidAction => (
+                GUID::from_u128(0x4f971e89_eebd_4455_a8de_9e59040e7347),
+                GUID::from_u128(0x5ca83367_6e45_459f_a27b_476b1d01c936),
+            ),
+            Self::HibernateAfter => (
+                GUID::from_u128(0x238c9fa8_0aad_41ed_83f4_97be242c8f20),
+                GUID::from_u128(0x9d7815a6_7ee4_497e_8888_515a05f02364),
+            ),
+        }
+    }
+
+    /// 只改源码会改的那一侧，另一侧保持原值。
+    pub fn target(self, value: u32, previous: (u32, u32)) -> (u32, u32) {
+        match self {
+            Self::Boost | Self::StandbyNetwork => (value, value),
+            Self::PcieLinkState | Self::LidAction => (value, previous.1),
+            Self::HibernateAfter => (previous.0, value),
+        }
+    }
+}
+
+fn read_plan(scheme: &GUID, setting: PlanSetting) -> Result<(u32, u32), String> {
+    let (group, id) = setting.guids();
+    let (mut ac, mut dc) = (0, 0);
+    unsafe {
+        power_status(
+            "PowerReadACValueIndex",
+            PowerReadACValueIndex(null_mut(), scheme, &group, &id, &mut ac),
+        )?;
+        power_status(
+            "PowerReadDCValueIndex",
+            PowerReadDCValueIndex(null_mut(), scheme, &group, &id, &mut dc),
+        )?;
+    }
+    Ok((ac, dc))
+}
+
+/// 当前电源计划的值（交流电, 电池）。
+pub fn read_plan_setting(setting: PlanSetting) -> Result<(u32, u32), String> {
+    read_plan(&active_scheme()?, setting)
+}
+
+/// 写入后重新激活计划使其生效。原值按两种电源分别恢复。源码不检查状态码，这里检查。
+pub fn set_plan_setting(
+    setting: PlanSetting,
+    requested: (u32, u32),
+) -> Result<(u32, u32), SettingError> {
+    let scheme = active_scheme().map_err(SettingError::Failed)?;
+    let (group, id) = setting.guids();
+    apply(
+        &requested,
+        &mut || read_plan(&scheme, setting),
+        &mut |(ac, dc)| unsafe {
+            power_status(
+                "PowerWriteACValueIndex",
+                PowerWriteACValueIndex(null_mut(), &scheme, &group, &id, *ac),
+            )?;
+            power_status(
+                "PowerWriteDCValueIndex",
+                PowerWriteDCValueIndex(null_mut(), &scheme, &group, &id, *dc),
+            )?;
+            power_status(
+                "PowerSetActiveScheme",
+                PowerSetActiveScheme(null_mut(), &scheme),
+            )
+        },
+        &mut pause,
+    )
+}
+
+/// 是否接着交流电；读不到时为 None。
+pub fn on_ac_power() -> Option<bool> {
+    let mut status = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut status) } == 0 {
+        return None;
+    }
+    match status.ACLineStatus {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
+}
+
+/// 剩余电量百分比。
+pub fn battery_percent() -> Option<u8> {
+    let mut status = SYSTEM_POWER_STATUS::default();
+    let read = unsafe { GetSystemPowerStatus(&mut status) } != 0;
+    (read && status.BatteryLifePercent <= 100).then_some(status.BatteryLifePercent)
+}
+
+fn utf16_text(buffer: &[u16]) -> String {
+    let end = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..end])
+}
+
+/// `ScreenNative.IsExternalDisplayConnected`：有任何非内置的活动输出。
+pub fn external_display() -> bool {
+    active_outputs().iter().any(|(technology, _)| {
+        technology.is_some_and(|technology| {
+            !Target {
+                technology,
+                friendly_name: None,
+            }
+            .is_internal(Some(""))
+        })
+    })
+}
+
+/// 每个活动输出的接口类型和 GDI 设备名。
+fn active_outputs() -> Vec<(Option<i32>, Option<String>)> {
+    let (mut path_count, mut mode_count) = (0u32, 0u32);
+    let mut paths;
+    unsafe {
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) != 0
+        {
+            return Vec::new();
+        }
+        paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
+        let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); mode_count as usize];
+        if QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            null_mut(),
+        ) != 0
+        {
+            return Vec::new();
+        }
+    }
+    paths.truncate(path_count as usize);
+    paths
+        .iter()
+        .map(|path| unsafe {
+            let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+            target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            target.header.size = size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
+            target.header.adapterId = path.targetInfo.adapterId;
+            target.header.id = path.targetInfo.id;
+            let technology = (DisplayConfigGetDeviceInfo(&mut target.header) == 0)
+                .then_some(target.outputTechnology);
+            let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
+            source.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            source.header.size = size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
+            source.header.adapterId = path.sourceInfo.adapterId;
+            source.header.id = path.sourceInfo.id;
+            let name = (DisplayConfigGetDeviceInfo(&mut source.header) == 0)
+                .then(|| utf16_text(&source.viewGdiDeviceName));
+            (technology, name)
+        })
+        .collect()
+}
+
+/// `ScreenNative.FindLaptopScreen`：内屏的 GDI 设备名。
+/// 不使用保存过的显示器名称，也不回退到主屏，只认内置输出类型。
+pub fn laptop_screen() -> Option<String> {
+    let names = active_outputs();
+    let paths: Vec<DisplayPath> = names
+        .iter()
+        .map(|(technology, name)| DisplayPath {
+            target: technology.map(|technology| Target {
+                technology,
+                friendly_name: None,
+            }),
+            source_name: name.as_deref(),
+        })
+        .collect();
+    // 传入不可能匹配的名称：`None == None` 会把每个输出都当成内屏。
+    find_laptop_screen(&paths, Some(""), None)?
+        .device_name
+        .map(str::to_owned)
+}
+
+fn display_mode(screen: &str, index: u32) -> Option<DEVMODEW> {
+    let name: Vec<u16> = screen.encode_utf16().chain([0]).collect();
+    let mut mode = DEVMODEW {
+        dmSize: size_of::<DEVMODEW>() as u16,
+        ..DEVMODEW::default()
+    };
+    (unsafe { EnumDisplaySettingsExW(name.as_ptr(), index, &mut mode, 0) } != 0).then_some(mode)
+}
+
+/// 内屏当前刷新率，以及当前分辨率和色深下可用的最高刷新率。
+pub fn read_refresh_rates() -> Option<(u32, u32)> {
+    let screen = laptop_screen()?;
+    let current = display_mode(&screen, ENUM_CURRENT_SETTINGS)?;
+    let max = supported_rates(&screen, &current).into_iter().max()?;
+    Some((current.dmDisplayFrequency, max))
+}
+
+fn supported_rates(screen: &str, current: &DEVMODEW) -> Vec<u32> {
+    (0..)
+        .map_while(|index| display_mode(screen, index))
+        .filter(|mode| {
+            (mode.dmPelsWidth, mode.dmPelsHeight, mode.dmBitsPerPel)
+                == (
+                    current.dmPelsWidth,
+                    current.dmPelsHeight,
+                    current.dmBitsPerPel,
+                )
+        })
+        .map(|mode| mode.dmDisplayFrequency)
+        .collect()
+}
+
+pub fn set_refresh_rate(requested: u32) -> Result<u32, SettingError> {
+    let failed = |text: &str| SettingError::Failed(text.to_owned());
+    let screen = laptop_screen().ok_or_else(|| failed("the built-in screen is off"))?;
+    let read_mode = || {
+        display_mode(&screen, ENUM_CURRENT_SETTINGS)
+            .ok_or_else(|| String::from("the current display mode is unreadable"))
+    };
+    let current = read_mode().map_err(SettingError::Failed)?;
+    if !supported_rates(&screen, &current).contains(&requested) {
+        return Err(SettingError::Failed(format!(
+            "{requested} Hz is not available at the current resolution"
+        )));
+    }
+    let name: Vec<u16> = screen.encode_utf16().chain([0]).collect();
+    apply(
+        &requested,
+        &mut || read_mode().map(|mode| mode.dmDisplayFrequency),
+        &mut |rate| {
+            let mut mode = read_mode()?;
+            mode.dmDisplayFrequency = *rate;
+            // 源码直接写注册表；这里先用 CDS_TEST 让驱动检查一次。
+            for flags in [CDS_TEST, CDS_UPDATEREGISTRY] {
+                let status = unsafe {
+                    ChangeDisplaySettingsExW(name.as_ptr(), &mode, null_mut(), flags, null())
+                };
+                if status != DISP_CHANGE_SUCCESSFUL {
+                    return Err(format!("ChangeDisplaySettingsExW returned {status}"));
+                }
+            }
+            Ok(())
+        },
+        &mut pause,
+    )
+}

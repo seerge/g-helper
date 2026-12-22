@@ -1,0 +1,637 @@
+msgid ""
+msgstr ""
+"Language: uk\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Прискорення"
+
+msgid "Adaptive ANC"
+msgstr "Адаптивний ANC"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Ally Controller"
+msgstr "Ally Контролер"
+
+msgid "Always"
+msgstr "Завжди"
+
+msgid "Ambient"
+msgstr "Зовнішні звуки"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Вирівнювання кута / Налаштування"
+
+msgid "Animation"
+msgstr "Анімація"
+
+msgid "Animation Direction"
+msgstr "Напрямок анімації"
+
+msgid "Animation Pattern"
+msgstr "Шаблон анімації"
+
+msgid "Animation Speed"
+msgstr "Швидкість Анімації"
+
+msgid "Animations"
+msgstr "Анімації"
+
+msgid "Anime Matrix"
+msgstr "Аніме Матриця"
+
+msgid "Apply"
+msgstr "Застосувати"
+
+msgid "Apply Fan Curve"
+msgstr "Застосувати профілі кулерів"
+
+msgid "Apply Power Limits"
+msgstr "Застосувати потужність"
+
+msgid "Asus Services Running"
+msgstr "Кількість запущених сервісів Asus"
+
+msgid "Audio"
+msgstr "Аудіо візуалізатор"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Auto Apply"
+msgstr "Автоматично"
+
+msgid "Auto Power Off After"
+msgstr "Авто-вимикання"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Автоматично вмикати режим Clamshell"
+
+msgid "Awake"
+msgstr "Робота"
+
+msgid "BIOS and Driver Updates"
+msgstr "Оновлення BIOS та драйверів"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Тайм-аут підсвічування: зарядка / батарея"
+
+msgid "Balanced"
+msgstr "Баланс"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "Battery Charge Limit"
+msgstr "Ліміт заряду батареї"
+
+msgid "Battery Level"
+msgstr "Заряд батареї"
+
+msgid "Battery State"
+msgstr "Стан батареї"
+
+msgid "Battery level indicator"
+msgstr "Індикатор рівня заряду"
+
+msgid "Binary Banner"
+msgstr "Бінарний банер"
+
+msgid "Binding"
+msgstr "Прив'язка"
+
+msgid "Bit Stream"
+msgstr "Бітовий потік"
+
+msgid "Boom"
+msgstr "На штанзі"
+
+msgid "Boot"
+msgstr "Старт"
+
+msgid "Boot Sound"
+msgstr "Звук завантаження"
+
+msgid "Bounce"
+msgstr "Відскок"
+
+msgid "Breathe"
+msgstr "Дихання"
+
+msgid "Bright"
+msgstr "Яскрава"
+
+msgid "Brightness"
+msgstr "Яскравість"
+
+msgid "Brightness Down"
+msgstr "Зменшити яскравість"
+
+msgid "Brightness Up"
+msgstr "Підвищити яскравість"
+
+msgid "Button Response"
+msgstr "Відповідь Кнопок"
+
+msgid "Buzzer"
+msgstr "Дзвінок"
+
+msgid "CPU Fan Profile"
+msgstr "Профіль кулеру CPU"
+
+msgid "Calibrate"
+msgstr "Калібр."
+
+msgid "Can't check local version"
+msgstr "Немає даних"
+
+msgid "Charge"
+msgstr "Заряд"
+
+msgid "Clamp to Grid"
+msgstr "До сітки"
+
+msgid "Clock"
+msgstr "Годинник"
+
+msgid "Clockwise"
+msgstr "Направо"
+
+msgid "Color"
+msgstr "Колір"
+
+msgid "Color Cycle"
+msgstr "Зміна Кольорів"
+
+msgid "Comet"
+msgstr "Комета"
+
+msgid "Contrast"
+msgstr "Контраст"
+
+msgid "Controller"
+msgstr "Контролер"
+
+msgid "Counterclockwise"
+msgstr "Наліво"
+
+msgid "Custom"
+msgstr "Своє"
+
+msgid "Deceleration"
+msgstr "Уповільнення"
+
+msgid "Default"
+msgstr "За замовчуванням"
+
+msgid "Dim"
+msgstr "Слабка"
+
+msgid "Dim on low battery"
+msgstr "Затемнення при низькому заряді"
+
+msgid "Disable Controller"
+msgstr "Вимкнути контролер"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Вимкнути керування станом каналу PCIe (від мережі)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Вимкнути мережу в режимі Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Вимкнути на батареї"
+
+msgid "Disable on lid close"
+msgstr "Вимкнути при закритті"
+
+msgid "Dock"
+msgstr "Док"
+
+msgid "Donate"
+msgstr "Донат"
+
+msgid "Drivers and Software"
+msgstr "Драйвери та програми"
+
+msgid "Eco"
+msgstr "Еко"
+
+msgid "Energy Settings"
+msgstr "Налаштування Енергії"
+
+msgid "Equalizer"
+msgstr "Еквалайзер"
+
+msgid "Export Profile"
+msgstr "Експортувати Профіль"
+
+msgid "External"
+msgstr "Зовнішній"
+
+msgid "Extra"
+msgstr "Додатково"
+
+msgid "Extra Settings"
+msgstr "Додаткові Налаштування"
+
+msgid "Factory Defaults"
+msgstr "Скинути"
+
+msgid "Fans + Power"
+msgstr "Кулери та Потужність"
+
+msgid "Fans and Power"
+msgstr "Кулери та Потужність"
+
+msgid "Fast"
+msgstr "Швидка"
+
+msgid "Fill All"
+msgstr "Заповнити все"
+
+msgid "Flow"
+msgstr "Потік"
+
+msgid "GPU Fan Profile"
+msgstr "Профіль кулеру GPU"
+
+msgid "GPU Mode"
+msgstr "Режим Графіки"
+
+msgid "GPU Power"
+msgstr "Потужність GPU"
+
+msgid "GPU Settings"
+msgstr "Параметри GPU"
+
+msgid "Game Over"
+msgstr "Кінець гри"
+
+msgid "Hazard"
+msgstr "Небезпека"
+
+msgid "High"
+msgstr "Висока"
+
+msgid "Hysteresis Down"
+msgstr "Гістерезис вниз"
+
+msgid "Hysteresis Up"
+msgstr "Гістерезис вгору"
+
+msgid "Image Rotation"
+msgstr "Поворот"
+
+msgid "Import Profile"
+msgstr "Імпорт Профілю"
+
+msgid "Inline"
+msgstr "На кабелі"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Встановити драйвер PawnIO (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Взаємодія"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Вимикати GPU на зарядці від USB-C в режимі Авто"
+
+msgid "Keep app window always on top"
+msgstr "Тримати вікно завжди зверху"
+
+msgid "Key Bindings"
+msgstr "Прив'язки клавіш"
+
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+msgid "Keys"
+msgstr "Клавіші"
+
+msgid "Laptop Backlight"
+msgstr "Підсвітка"
+
+msgid "Laptop Keyboard"
+msgstr "Клавіатура"
+
+msgid "Left Stick Deadzones"
+msgstr "Лівий стік - Deadzone"
+
+msgid "Left Trigger Deadzones"
+msgstr "Лівий тригер - Deadzone"
+
+msgid "Legend"
+msgstr "Легенда"
+
+msgid "Lid"
+msgstr "Кришка"
+
+msgid "Lift Off Distance"
+msgstr "Відстань підйому"
+
+msgid "Lightbar"
+msgstr "Лайтбар"
+
+msgid "Lighting"
+msgstr "Ілюмінація"
+
+msgid "Lighting Mode"
+msgstr "Підсвітка"
+
+msgid "Loading"
+msgstr "Завантаження"
+
+msgid "Lock Screen"
+msgstr "Блокування екрану"
+
+msgid "Logo"
+msgstr "Лого"
+
+msgid "Low"
+msgstr "Низька"
+
+msgid "Low Battery Warning at"
+msgstr "Попередження про низький заряд"
+
+msgid "Low battery alert"
+msgstr "Сповіщення про низький заряд"
+
+msgid "Medium"
+msgstr "Середня"
+
+msgid "Microphone"
+msgstr "Мікрофон"
+
+msgid "Mid Fan Profile"
+msgstr "Профіль додаткового кулеру"
+
+msgid "Minute"
+msgstr "Хвил."
+
+msgid "Minutes"
+msgstr "Хвилини"
+
+msgid "Mode"
+msgstr "Режим"
+
+msgid "Mute Mic"
+msgstr "Вимкнути мікрофон"
+
+msgid "Never"
+msgstr "Ніколи"
+
+msgid "New updates"
+msgstr "Є оновлення"
+
+msgid "No new updates"
+msgstr "Немає оновлень"
+
+msgid "Noise Reduction"
+msgstr "Шумозаглушення"
+
+msgid "Normal"
+msgstr "Нормальна"
+
+msgid "Off"
+msgstr "Вимкнена"
+
+msgid "On"
+msgstr "Увімк."
+
+msgid "Optimized"
+msgstr "Авто"
+
+msgid "Other"
+msgstr "Інше"
+
+msgid "Performance"
+msgstr "Режим Швидкодії"
+
+msgid "Phantom"
+msgstr "Фантом"
+
+msgid "Picture"
+msgstr "Картинка"
+
+msgid "Picture / Gif"
+msgstr "Картинка / GIF"
+
+msgid "Play / Pause"
+msgstr "Відтворення / Пауза"
+
+msgid "Polling Rate"
+msgstr "Частота опитування"
+
+msgid "Power"
+msgstr "Живлення"
+
+msgid "Power Limits"
+msgstr "Ліміти Потужності"
+
+msgid "Primary"
+msgstr "Первинна"
+
+msgid "PrintScreen"
+msgstr "Print Screen"
+
+msgid "Profile"
+msgstr "Профіль"
+
+msgid "Prompt Sound"
+msgstr "Звуковий сигнал"
+
+msgid "Quit"
+msgstr "Вихід"
+
+msgid "Rainbow"
+msgstr "Веселка"
+
+msgid "Ramp"
+msgstr "Рампа"
+
+msgid "Random"
+msgstr "Випадкова"
+
+msgid "React"
+msgstr "Реактивна"
+
+msgid "Reset"
+msgstr "Скинути"
+
+msgid "Right Stick Deadzones"
+msgstr "Правий стік - Deadzone"
+
+msgid "Right Trigger Deadzones"
+msgstr "Правий тригер - Deadzone"
+
+msgid "Rog Logo"
+msgstr "Логотип Rog"
+
+msgid "Rotate 180°"
+msgstr "Поворот на 180°"
+
+msgid "Run on Startup"
+msgstr "Запускати на старті"
+
+msgid "Scaling Quality"
+msgstr "Масштабування"
+
+msgid "Screen"
+msgstr "Дисплей"
+
+msgid "Scrollwheel"
+msgstr "Колесо"
+
+msgid "Secondary"
+msgstr "Додаткова"
+
+msgid "Shutdown"
+msgstr "Вимикання"
+
+msgid "Sidetone"
+msgstr "Самопрослуховування"
+
+msgid "Silent"
+msgstr "Тихий"
+
+msgid "Slash"
+msgstr "Слеш"
+
+msgid "Sleep"
+msgstr "Сон"
+
+msgid "Sleep animation"
+msgstr "Анімація режиму сну"
+
+msgid "Slow"
+msgstr "Повільна"
+
+msgid "Spectrum"
+msgstr "Спектр"
+
+msgid "Standard"
+msgstr "Стандартний"
+
+msgid "Start"
+msgstr "Запустити"
+
+msgid "Startup and shutdown animation"
+msgstr "Анімація ввімкнення та вимкнення"
+
+msgid "Static"
+msgstr "Статична"
+
+msgid "Stop"
+msgstr "Зупинити"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Закривати додатки, що використовують GPU, під час переходу в режим Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Зупиняти/запускати служби NVIDIA залежно від стану dGPU"
+
+msgid "Strobe"
+msgstr "Стробоскоп"
+
+msgid "Sync with laptop"
+msgstr "Синхронізувати з ноутбуком"
+
+msgid "Synchronize with mouse"
+msgstr "Синхронізувати з мишею"
+
+msgid "System Default"
+msgstr "За замовчуванням"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Час до режиму глибокого сну на акумуляторі"
+
+msgid "Toggle Aura"
+msgstr "Аура"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lock"
+
+msgid "Toggle Screen"
+msgstr "Вимкнути екран"
+
+msgid "Transmission"
+msgstr "Трансмісія"
+
+msgid "Turbo"
+msgstr "Турбо"
+
+msgid "Ultimate"
+msgstr "Ультімейт"
+
+msgid "Underglow"
+msgstr "Низ"
+
+msgid "Update Available"
+msgstr "Є оновлення"
+
+msgid "Updated"
+msgstr "Оновлено"
+
+msgid "Updates"
+msgstr "Оновлення"
+
+msgid "Version"
+msgstr "Версія"
+
+msgid "Very High"
+msgstr "Висока+"
+
+msgid "Very Low"
+msgstr "Низька-"
+
+msgid "Vibration Strength"
+msgstr "Сила вібрації"
+
+msgid "Visual Mode"
+msgstr "Візуальний режим"
+
+msgid "Voice Prompt Language"
+msgstr "Мова голосових підказок"
+
+msgid "Volume Down"
+msgstr "Зменшення гучності"
+
+msgid "Volume Mute"
+msgstr "Вимкнення звуку"
+
+msgid "Volume Up"
+msgstr "Збільшення гучності"
+
+msgid "Zoom"
+msgstr "Зум"
+
+msgid "dGPU exclusive"
+msgstr "Ексклюзивний dGPU"
+
+msgid "iGPU only"
+msgstr "Тільки iGPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Живлення"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "Режим"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "Зовнішні звуки"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Баланс"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "Режим Швидкодії"

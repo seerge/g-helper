@@ -1,0 +1,72 @@
+// 构建入口：Rust 使用的窗口、托盘和共用类型。
+import { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, Extra, Light, Words, Field, KeyCap, Gadget, Gear } from "state.slint";
+import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay } from "classic.slint";
+import { ModernWindow, ModernPanel } from "modern.slint";
+import { DeviceWindow } from "device.slint";
+import { Overlay, OverlayRow, OverlayBlocks } from "overlay.slint";
+
+export { Overlay, OverlayRow, OverlayBlocks }
+
+export { App, Status, Dialog, CurvePoint, Change, Reading, UpdateRow, Binding, Extra, Light, Words, Field, KeyCap, Gadget, Gear }
+export { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay, ModernWindow, ModernPanel, DeviceWindow }
+
+// 屏幕下方的短暂提示。
+export component Toast inherits Window {
+    in property <string> message;
+    in property <string> font;
+    title: "ASUS Laptop Control";
+    no-frame: true;
+    always-on-top: true;
+    background: #202020;
+    default-font-family: root.font != "" ? root.font : "Segoe UI";
+    height: 52px;
+    width: max(200px, label.preferred-width + 48px);
+    label := Text {
+        text: root.message;
+        color: #ffffff;
+        font-size: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Tray inherits SystemTrayIcon {
+    in property <bool> classic;
+    in property <bool> eco;
+    // 在 modes 中的位置。
+    in property <int> mode;
+    in property <[string]> modes;
+    in property <int> gpu;
+    in property <bool> gpu-auto;
+    in property <bool> gpu-supported;
+    in property <bool> mux-supported;
+    in property <bool> writable;
+    in property <bool> switching;
+    in property <bool> overlay;
+    in property <bool> overlay-games;
+    in property <string> summary;
+    callback open();
+    callback act(string, int);
+    callback look(string);
+    callback quit();
+
+    icon: root.classic ? (root.gpu == 2 ? @image-url("icons/tray-ultimate.png") : root.eco ? @image-url("icons/tray-eco.png") : @image-url("icons/tray-standard.png")) : root.eco ? @image-url("icons/app-eco.png") : @image-url("icons/app.png");
+    title: "ASUS Laptop Control";
+    tooltip: root.summary;
+    clicked => { root.open(); }
+
+    Menu {
+        for name[i] in root.modes: MenuItem { title: name; checkable: true; checked: root.mode == i; enabled: root.writable; activated => { root.act("mode-pick", i); } }
+        MenuSeparator { }
+        MenuItem { title: @tr("Eco"); checkable: true; checked: root.gpu == 1 && !root.gpu-auto; enabled: root.writable && root.gpu-supported && !root.switching; activated => { root.act("gpu", 1); } }
+        MenuItem { title: @tr("Standard"); checkable: true; checked: root.gpu == 0 && !(root.gpu-auto && root.gpu-supported); enabled: root.writable && (root.gpu-supported || root.mux-supported) && !root.switching; activated => { root.act("gpu", 0); } }
+        if root.mux-supported: MenuItem { title: @tr("Ultimate"); checkable: true; checked: root.gpu == 2; enabled: root.writable && !root.switching; activated => { root.act("gpu", 2); } }
+        MenuItem { title: @tr("Optimized"); checkable: true; checked: root.gpu-auto && root.gpu != 2; enabled: root.writable && root.gpu-supported && !root.switching; activated => { root.act("gpu-auto", 1); } }
+        MenuSeparator { }
+        MenuItem { title: @tr("Overlay"); checkable: true; checked: root.overlay; activated => { root.act("overlay", root.overlay ? 0 : 1); } }
+        MenuItem { title: @tr("Only in games"); checkable: true; checked: root.overlay-games; enabled: root.overlay; activated => { root.act("overlay-games", root.overlay-games ? 0 : 1); } }
+        MenuItem { title: @tr("Classic view"); checkable: true; checked: root.classic; activated => { root.look(root.classic ? "modern" : "classic"); } }
+        MenuItem { title: @tr("Open"); activated => { root.open(); } }
+        MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
+    }
+}

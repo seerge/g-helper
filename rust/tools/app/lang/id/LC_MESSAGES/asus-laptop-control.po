@@ -1,0 +1,473 @@
+msgid ""
+msgstr ""
+"Language: id\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Akselerasi"
+
+msgid "Adaptive ANC"
+msgstr "ANC Adaptif"
+
+msgid "All"
+msgstr "Semua"
+
+msgid "Always"
+msgstr "Selalu"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Angle Snapping / Penyetelan"
+
+msgid "Animation"
+msgstr "Animasi"
+
+msgid "Animation Direction"
+msgstr "Arah Animasi"
+
+msgid "Animation Pattern"
+msgstr "Pola animasi"
+
+msgid "Animation Speed"
+msgstr "Kecepatan Animasi"
+
+msgid "Animations"
+msgstr "Animasi"
+
+msgid "Apply"
+msgstr "Terapkan"
+
+msgid "Apply Fan Curve"
+msgstr "Terapkan Fan Curve"
+
+msgid "Apply Power Limits"
+msgstr "Terapkan Batas Daya"
+
+msgid "Asus Services Running"
+msgstr "Layanan Asus Berjalan"
+
+msgid "Audio"
+msgstr "Visualisasi Audio"
+
+msgid "Auto"
+msgstr "Otomatis"
+
+msgid "Auto Apply"
+msgstr "Terapkan Secara Otomatis"
+
+msgid "Auto Power Off After"
+msgstr "Mati Otomatis Setelah"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Otomatis Hidupkan/Matikan Mode Clamshell"
+
+msgid "Awake"
+msgstr "Bangun"
+
+msgid "BIOS and Driver Updates"
+msgstr "Pembaruan BIOS dan Driver"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Waktu lampu latar dicolokan / baterai"
+
+msgid "Balanced"
+msgstr "Seimbang"
+
+msgid "Battery"
+msgstr "Baterai"
+
+msgid "Battery Charge Limit"
+msgstr "Batas Pengisian Baterai"
+
+msgid "Battery State"
+msgstr "Status Baterai"
+
+msgid "Battery level indicator"
+msgstr "Indikator level baterai"
+
+msgid "Boot Sound"
+msgstr "Suara Boot"
+
+msgid "Breathe"
+msgstr "Bernapas"
+
+msgid "Bright"
+msgstr "Terang"
+
+msgid "Brightness"
+msgstr "Kecerahan"
+
+msgid "Brightness Down"
+msgstr "Kurangi Kecerahan"
+
+msgid "Brightness Up"
+msgstr "Tingkatkan Kecerahan"
+
+msgid "Button Response"
+msgstr "Respon Tombol"
+
+msgid "CPU Fan Profile"
+msgstr "Profil Kipas CPU"
+
+msgid "Calibrate"
+msgstr "Kalibrasi"
+
+msgid "Charge"
+msgstr "Baterai"
+
+msgid "Clamp to Grid"
+msgstr "Lekatkan ke Grid"
+
+msgid "Clock"
+msgstr "Jam"
+
+msgid "Clockwise"
+msgstr "Searah Jarum Jam"
+
+msgid "Color"
+msgstr "Warna"
+
+msgid "Color Cycle"
+msgstr "Siklus Warna"
+
+msgid "Comet"
+msgstr "Komet"
+
+msgid "Contrast"
+msgstr "Kontras"
+
+msgid "Counterclockwise"
+msgstr "Berlawanan Jarum Jam"
+
+msgid "Custom"
+msgstr "Kustom"
+
+msgid "Deceleration"
+msgstr "Perlambatan"
+
+msgid "Default"
+msgstr "Standar"
+
+msgid "Dim"
+msgstr "Redup"
+
+msgid "Dim on low battery"
+msgstr "Redupkan saat baterai lemah"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Nonaktifkan PCIe Link State Management (saat tersambung daya)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Nonaktifkan jaringan saat Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Matikan saat menggunakan baterai"
+
+msgid "Dock"
+msgstr "Dok"
+
+msgid "Drivers and Software"
+msgstr "Driver dan Software"
+
+msgid "Energy Settings"
+msgstr "Pengaturan Energi"
+
+msgid "Export Profile"
+msgstr "Ekspor Profil"
+
+msgid "External"
+msgstr "Eksternal"
+
+msgid "Extra"
+msgstr "Ekstra"
+
+msgid "Extra Settings"
+msgstr "Pengaturan Ekstra"
+
+msgid "Factory Defaults"
+msgstr "Setelan Pabrik"
+
+msgid "Fans + Power"
+msgstr "Kipas + Daya"
+
+msgid "Fans and Power"
+msgstr "Kipas dan Daya"
+
+msgid "Fast"
+msgstr "Cepat"
+
+msgid "Fill All"
+msgstr "Isi Semua"
+
+msgid "GPU Fan Profile"
+msgstr "Profil Kipas GPU"
+
+msgid "GPU Mode"
+msgstr "Mode GPU"
+
+msgid "GPU Settings"
+msgstr "Pengaturan GPU"
+
+msgid "High"
+msgstr "Tinggi"
+
+msgid "Hysteresis Down"
+msgstr "Histeresis Turun"
+
+msgid "Hysteresis Up"
+msgstr "Histeresis Naik"
+
+msgid "Image Rotation"
+msgstr "Rotasi Gambar"
+
+msgid "Import Profile"
+msgstr "Impor Profil"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Instal Driver PawnIO (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Tetap matikan GPU pada pengisi daya USB-C dalam mode Dioptimalkan"
+
+msgid "Keep app window always on top"
+msgstr "Jaga agar jendela aplikasi selalu di atas"
+
+msgid "Key Bindings"
+msgstr "Pintasan Keyboard"
+
+msgid "Keys"
+msgstr "Tombol"
+
+msgid "Lift Off Distance"
+msgstr "Jarak Angkat"
+
+msgid "Lighting Mode"
+msgstr "Mode Pencahayaan"
+
+msgid "Lock Screen"
+msgstr "Layar Kunci"
+
+msgid "Low"
+msgstr "Lemah"
+
+msgid "Low Battery Warning at"
+msgstr "Peringatan Baterai Rendah pada"
+
+msgid "Low battery alert"
+msgstr "Peringatan baterai lemah"
+
+msgid "Medium"
+msgstr "Sedang"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Mid Fan Profile"
+msgstr "Profil Kipas Sedang"
+
+msgid "Minute"
+msgstr "Menit"
+
+msgid "Minutes"
+msgstr "Menit"
+
+msgid "Mute Mic"
+msgstr "Bisukan Mic"
+
+msgid "Never"
+msgstr "Jangan Pernah"
+
+msgid "New updates"
+msgstr "Pembaruan Terbaru"
+
+msgid "No new updates"
+msgstr "Tidak ada pembaruan"
+
+msgid "Noise Reduction"
+msgstr "Pengurangan Kebisingan"
+
+msgid "Off"
+msgstr "Mati"
+
+msgid "On"
+msgstr "Hidup"
+
+msgid "Optimized"
+msgstr "Dioptimalkan"
+
+msgid "Other"
+msgstr "Lainnya"
+
+msgid "Performance"
+msgstr "Performa"
+
+msgid "Picture"
+msgstr "Gambar"
+
+msgid "Picture / Gif"
+msgstr "Gambar / Gif"
+
+msgid "Play / Pause"
+msgstr "Putar / Jeda"
+
+msgid "Power"
+msgstr "Daya"
+
+msgid "Power Limits"
+msgstr "Batas Daya"
+
+msgid "Primary"
+msgstr "Utama"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Nada Petunjuk"
+
+msgid "Quit"
+msgstr "Keluar"
+
+msgid "Rainbow"
+msgstr "Pelangi"
+
+msgid "Random"
+msgstr "Acak"
+
+msgid "React"
+msgstr "Reaksi"
+
+msgid "Rog Logo"
+msgstr "Logo Rog"
+
+msgid "Rotate 180°"
+msgstr "Putar 180°"
+
+msgid "Run on Startup"
+msgstr "Jalankan di Startup"
+
+msgid "Screen"
+msgstr "Layar"
+
+msgid "Scrollwheel"
+msgstr "Roda Gulir"
+
+msgid "Secondary"
+msgstr "Sekunder"
+
+msgid "Shutdown"
+msgstr "Matikan"
+
+msgid "Silent"
+msgstr "Diam"
+
+msgid "Sleep"
+msgstr "Tidur"
+
+msgid "Sleep animation"
+msgstr "Animasi mode tidur"
+
+msgid "Slow"
+msgstr "Pelan"
+
+msgid "Standard"
+msgstr "Standar"
+
+msgid "Start"
+msgstr "Mulai"
+
+msgid "Startup and shutdown animation"
+msgstr "Animasi saat menyala dan mati"
+
+msgid "Static"
+msgstr "Statis"
+
+msgid "Stop"
+msgstr "Berhenti"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Hentikan semua aplikasi yang menggunakan GPU saat beralih ke mode Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Hentikan/jalankan layanan NVIDIA berdasarkan status dGPU"
+
+msgid "Strobe"
+msgstr "Berkedip"
+
+msgid "Sync with laptop"
+msgstr "Sinkronkan dengan laptop"
+
+msgid "Synchronize with mouse"
+msgstr "Sinkronkan dengan mouse"
+
+msgid "System Default"
+msgstr "Bawaan sistem"
+
+msgid "Temperature Target"
+msgstr "Target Suhu"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Waktu hingga Hibernasi dalam mode tidur saat menggunakan baterai"
+
+msgid "Toggle Aura"
+msgstr "Hidupkan/Matikan Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "Hidupkan/Matikan Fn-Lock"
+
+msgid "Toggle Screen"
+msgstr "Hidupkan/Matikan Layar"
+
+msgid "Underglow"
+msgstr "Cahaya Bawah"
+
+msgid "Updates"
+msgstr "Pembaruan"
+
+msgid "Version"
+msgstr "Versi"
+
+msgid "Very High"
+msgstr "Tinggi+"
+
+msgid "Very Low"
+msgstr "Rendah-"
+
+msgid "Vibration Strength"
+msgstr "Kekuatan Getaran"
+
+msgid "Visual Mode"
+msgstr "Mode Visual"
+
+msgid "Voice Prompt Language"
+msgstr "Bahasa Petunjuk Suara"
+
+msgid "Volume Down"
+msgstr "Volume Turun"
+
+msgid "Volume Mute"
+msgstr "Volume Bisu"
+
+msgid "Volume Up"
+msgstr "Volume Naik"
+
+msgid "Zoom"
+msgstr "Perbesar"
+
+msgid "dGPU exclusive"
+msgstr "dGPU eksklusif"
+
+msgid "iGPU only"
+msgstr "Hanya iGPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Daya"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Seimbang"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "Performa"

@@ -1,0 +1,16 @@
+ASUS Laptop Control
+
+This is an independent Rust port of G-Helper. It is not an official ASUS product
+and not an official version of G-Helper. "ASUS" and "ROG" are trademarks of
+ASUSTeK Computer Inc.
+
+Parts taken from other projects:
+
+- G-Helper, https://github.com/seerge/g-helper, GPL-3.0
+  Hardware protocols, model rules, behaviour, interface layout, translations and
+  the icons in tools/app/ui/icons, from commit
+  ddece35f5cb3b19b46ad88db1e06d3db036f511f.
+
+- PawnIO Modules, https://github.com/namazso/PawnIO.Modules, LGPL-2.1-or-later
+  tools/app/assets/RyzenSMU.bin, an unmodified signed module copied from
+  app/Pawn/RyzenSMU.bin in G-Helper. Its source is RyzenSMU.p.

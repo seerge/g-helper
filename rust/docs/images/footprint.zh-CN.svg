@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" width="820" height="500" role="img" aria-label="资源占用：Rust 版与 G-Helper">
+<style>text{font:14px "Segoe UI","Noto Sans","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#191919}.m{fill:#666666}.b{font-weight:600}.t{font-size:19px;font-weight:600}</style>
+<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fbd3bd"/><path d="M0 0v7" stroke="#f47230" stroke-width="3"/></pattern></defs>
+<rect width="100%" height="100%" rx="8" fill="#ffffff"/>
+<text x="24" y="34" class="t">资源占用：Rust 版与 G-Helper</text>
+<text x="24" y="58" class="m">只在托盘，没有打开过窗口。一台 GA401QM，Windows 11。越短越好。</text>
+<text x="24" y="92" class="b">60 秒内的 CPU 时间</text>
+<text x="180" y="119" text-anchor="end" class="m">Rust 版</text>
+<path d="M190.0 104h51.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-51.7z" fill="#257de0"/>
+<text x="253.7" y="119">47 ms</text>
+<text x="180" y="149" text-anchor="end" class="m">G-Helper</text>
+<path d="M190.0 134h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
+<text x="698.0" y="149">422 ms</text>
+<path d="M190 100v58" stroke="#d9d9d9"/>
+<text x="24" y="190" class="b">内存：工作集</text>
+<text x="180" y="217" text-anchor="end" class="m">Rust 版</text>
+<path d="M190.0 202h177.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-177.4z" fill="#257de0"/>
+<text x="379.4" y="217">41.1 MB</text>
+<text x="180" y="247" text-anchor="end" class="m">G-Helper</text>
+<path d="M190.0 232h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
+<text x="698.0" y="247">113.3 MB</text>
+<path d="M190 198v58" stroke="#d9d9d9"/>
+<text x="24" y="288" class="b">内存：私有内存</text>
+<text x="180" y="315" text-anchor="end" class="m">Rust 版</text>
+<path d="M190.0 300h294.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-294.4z" fill="#257de0"/>
+<text x="496.4" y="315">22.2 MB</text>
+<text x="180" y="345" text-anchor="end" class="m">G-Helper</text>
+<path d="M190.0 330h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
+<text x="698.0" y="345">37.2 MB</text>
+<path d="M190 296v58" stroke="#d9d9d9"/>
+<text x="24" y="386" class="b">磁盘占用</text>
+<text x="180" y="413" text-anchor="end" class="m">Rust 版</text>
+<path d="M190.0 398h44.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-44.0z" fill="#257de0"/>
+<text x="246.0" y="413">19 MB</text>
+<text x="180" y="443" text-anchor="end" class="m">G-Helper</text>
+<rect x="190" y="428" width="15.7" height="20" fill="#f47230"/>
+<path d="M207.7 428h446.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-446.0z" fill="url(#hatch)"/>
+<text x="665.7" y="443">6.2 + 179 MB</text>
+<path d="M190 394v58" stroke="#d9d9d9"/>
+<text x="24" y="480" class="m">斜线：.NET 10 桌面运行时，可与其他程序共用；Rust 版不需要。</text>
+</svg>

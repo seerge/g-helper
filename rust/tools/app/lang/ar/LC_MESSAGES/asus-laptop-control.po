@@ -1,0 +1,658 @@
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "تسارع"
+
+msgid "Adaptive ANC"
+msgstr "ANC التكيفي"
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Ally Controller"
+msgstr "وحدة تحكم ألي"
+
+msgid "Always"
+msgstr "دائمًا"
+
+msgid "Ambient"
+msgstr "محيطي"
+
+msgid "Angle Snapping / Tuning"
+msgstr "محاذاة الزاوية / ضبط"
+
+msgid "Animation"
+msgstr "الرسوم المتحركة"
+
+msgid "Animation Direction"
+msgstr "اتجاه الحركة"
+
+msgid "Animation Pattern"
+msgstr "نمط الرسوم المتحركة"
+
+msgid "Animation Speed"
+msgstr "سرعة الحركة"
+
+msgid "Animations"
+msgstr "الرسوم المتحركة"
+
+msgid "Anime Matrix"
+msgstr "أنمي ماتريكس"
+
+msgid "Apply"
+msgstr "تطبيق"
+
+msgid "Apply Fan Curve"
+msgstr "تطبيق منحنى المروحة"
+
+msgid "Apply Power Limits"
+msgstr "تطبيق حدود الطاقة"
+
+msgid "Asus Services Running"
+msgstr "خدمات أسوس قيد التشغيل"
+
+msgid "Audio"
+msgstr "مؤثرات الصوت المرئية"
+
+msgid "Auto"
+msgstr "تلقائي"
+
+msgid "Auto Apply"
+msgstr "تطبيق تلقائي"
+
+msgid "Auto Power Off After"
+msgstr "إيقاف تشغيل الماوس تلقائيًا بعد"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "تبديل وضع الحاسوب المغلق تلقائيًا"
+
+msgid "Awake"
+msgstr "نشط"
+
+msgid "BIOS and Driver Updates"
+msgstr "تحديثات البيوس والتعريفات"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "مهلة الإضاءة الخلفية عند التوصيل / على البطارية"
+
+msgid "Balanced"
+msgstr "متوازن"
+
+msgid "Battery"
+msgstr "البطارية"
+
+msgid "Battery Charge Limit"
+msgstr "حد شحن البطارية"
+
+msgid "Battery Level"
+msgstr "مستوى البطارية"
+
+msgid "Battery State"
+msgstr "حالة البطارية"
+
+msgid "Battery level indicator"
+msgstr "مؤشر مستوى البطارية"
+
+msgid "Binary Banner"
+msgstr "لافتة ثنائية"
+
+msgid "Binding"
+msgstr "ربط"
+
+msgid "Bit Stream"
+msgstr "تدفق"
+
+msgid "Boom"
+msgstr "ذراع"
+
+msgid "Boot"
+msgstr "إقلاع"
+
+msgid "Boot Sound"
+msgstr "صوت الإقلاع"
+
+msgid "Bounce"
+msgstr "ارتداد"
+
+msgid "Breathe"
+msgstr "تنفس"
+
+msgid "Bright"
+msgstr "ساطع"
+
+msgid "Brightness"
+msgstr "السطوع"
+
+msgid "Brightness Down"
+msgstr "تخفيض السطوع"
+
+msgid "Brightness Up"
+msgstr "رفع السطوع"
+
+msgid "Button Response"
+msgstr "استجابة أزرار الماوس"
+
+msgid "Buzzer"
+msgstr "إنذار"
+
+msgid "CPU Boost"
+msgstr "تعزيز وحدة المعالجة المركزية"
+
+msgid "CPU Fan Profile"
+msgstr "ملف تعريف مروحة وحدة المعالجة المركزية"
+
+msgid "Calibrate"
+msgstr "معايرة"
+
+msgid "Can't check local version"
+msgstr "لا يمكن التحقق من الإصدار المحلي"
+
+msgid "Charge"
+msgstr "شحن"
+
+msgid "Clamp to Grid"
+msgstr "تثبيت على الشبكة"
+
+msgid "Clock"
+msgstr "ساعة"
+
+msgid "Clockwise"
+msgstr "باتجاه عقارب الساعة"
+
+msgid "Color"
+msgstr "اللون"
+
+msgid "Color Cycle"
+msgstr "دورة الألوان"
+
+msgid "Comet"
+msgstr "مذنب"
+
+msgid "Contrast"
+msgstr "التباين"
+
+msgid "Controller"
+msgstr "وحدة التحكم"
+
+msgid "Core Clock Offset"
+msgstr "إزاحة تردد النواة"
+
+msgid "Counterclockwise"
+msgstr "عكس عقارب الساعة"
+
+msgid "Custom"
+msgstr "مخصص"
+
+msgid "Deceleration"
+msgstr "إبطاء"
+
+msgid "Default"
+msgstr "افتراضي"
+
+msgid "Dim"
+msgstr "خافت"
+
+msgid "Dim on low battery"
+msgstr "تخفيت الإضاءة عند انخفاض البطارية"
+
+msgid "Disable Controller"
+msgstr "تعطيل وحدة التحكم"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "تعطيل إدارة حالة وصلة PCIe (عند توصيل الشاحن)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "تعطيل الشبكة في وضع Modern Standby"
+
+msgid "Disable on battery"
+msgstr "تعطيل على البطارية"
+
+msgid "Disable on lid close"
+msgstr "تعطيل عند إغلاق الغطاء"
+
+msgid "Dock"
+msgstr "القاعدة"
+
+msgid "Donate"
+msgstr "تبرع"
+
+msgid "Drivers and Software"
+msgstr "التعريفات والبرامج"
+
+msgid "Dynamic Boost"
+msgstr "تعزيز ديناميكي"
+
+msgid "Eco"
+msgstr "توفير الطاقة"
+
+msgid "Energy Settings"
+msgstr "إعدادات الطاقة"
+
+msgid "Equalizer"
+msgstr "معادل الصوت"
+
+msgid "Export Profile"
+msgstr "تصدير الملف الشخصي"
+
+msgid "External"
+msgstr "خارجي"
+
+msgid "Extra"
+msgstr "إضافي"
+
+msgid "Extra Settings"
+msgstr "إعدادات إضافية"
+
+msgid "Factory Defaults"
+msgstr "إعدادات المصنع الافتراضية"
+
+msgid "Fans + Power"
+msgstr "المراوح + الطاقة"
+
+msgid "Fans and Power"
+msgstr "المراوح والطاقة"
+
+msgid "Fast"
+msgstr "سريع"
+
+msgid "Fill All"
+msgstr "ملء الكل"
+
+msgid "Flow"
+msgstr "تدفق"
+
+msgid "Flux"
+msgstr "انسياب"
+
+msgid "GPU Fan Profile"
+msgstr "ملف تعريف مروحة وحدة معالجة الرسومات"
+
+msgid "GPU Mode"
+msgstr "وضع وحدة معالجة الرسومات"
+
+msgid "GPU Power"
+msgstr "طاقة وحدة معالجة الرسومات"
+
+msgid "GPU Settings"
+msgstr "إعدادات وحدة معالجة الرسومات"
+
+msgid "Game Over"
+msgstr "انتهت اللعبة"
+
+msgid "Hazard"
+msgstr "خطر"
+
+msgid "High"
+msgstr "مرتفع"
+
+msgid "Hysteresis Down"
+msgstr "التباطؤ نزولاً"
+
+msgid "Hysteresis Up"
+msgstr "التباطؤ صعوداً"
+
+msgid "Image Rotation"
+msgstr "تدوير الصورة"
+
+msgid "Import Profile"
+msgstr "استيراد الملف الشخصي"
+
+msgid "Inline"
+msgstr "مدمج"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "تثبيت محرك PawnIO ‏(pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "توصيل"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "الحفاظ على وحدة معالجة الرسومات معطلة عند استخدام شاحن USB-C في الوضع المحسّن"
+
+msgid "Keep app window always on top"
+msgstr "إبقاء نافذة التطبيق دائمًا في المقدمة"
+
+msgid "Key Bindings"
+msgstr "تعيينات المفاتيح"
+
+msgid "Keyboard"
+msgstr "لوحة المفاتيح"
+
+msgid "Keys"
+msgstr "المفاتيح"
+
+msgid "Laptop Backlight"
+msgstr "إضاءة خلفية للحاسوب المحمول"
+
+msgid "Laptop Keyboard"
+msgstr "لوحة مفاتيح الحاسوب المحمول"
+
+msgid "Left Stick Deadzones"
+msgstr "مناطق الخمول للعصا اليسرى"
+
+msgid "Left Trigger Deadzones"
+msgstr "مناطق الخمول للزناد الأيسر"
+
+msgid "Legend"
+msgstr "مفتاح الرموز"
+
+msgid "Lid"
+msgstr "غطاء"
+
+msgid "Lift Off Distance"
+msgstr "مسافة رفع الماوس"
+
+msgid "Lightbar"
+msgstr "شريط الإضاءة"
+
+msgid "Lighting"
+msgstr "الإضاءة"
+
+msgid "Lighting Mode"
+msgstr "وضع الإضاءة"
+
+msgid "Loading"
+msgstr "تحميل"
+
+msgid "Lock Screen"
+msgstr "قفل الشاشة"
+
+msgid "Logo"
+msgstr "الشعار"
+
+msgid "Low"
+msgstr "منخفض"
+
+msgid "Low Battery Warning at"
+msgstr "تحذير بطارية الماوس المنخفضة عند"
+
+msgid "Low battery alert"
+msgstr "تنبيه انخفاض البطارية"
+
+msgid "Medium"
+msgstr "متوسط"
+
+msgid "Memory Clock Offset"
+msgstr "إزاحة تردد الذاكرة"
+
+msgid "Microphone"
+msgstr "الميكروفون"
+
+msgid "Mid Fan Profile"
+msgstr "ملف تعريف المروحة المتوسطة"
+
+msgid "Minute"
+msgstr "دقيقة"
+
+msgid "Minutes"
+msgstr "دقائق"
+
+msgid "Mode"
+msgstr "وضع"
+
+msgid "Mute Mic"
+msgstr "كتم الميكروفون"
+
+msgid "Never"
+msgstr "أبدًا"
+
+msgid "New updates"
+msgstr "تحديثات جديدة"
+
+msgid "No new updates"
+msgstr "لا توجد تحديثات جديدة"
+
+msgid "Noise Reduction"
+msgstr "تقليل الضوضاء"
+
+msgid "Normal"
+msgstr "عادي"
+
+msgid "Off"
+msgstr "إيقاف"
+
+msgid "On"
+msgstr "تشغيل"
+
+msgid "Optimized"
+msgstr "محسّن"
+
+msgid "Other"
+msgstr "أخرى"
+
+msgid "Performance"
+msgstr "أداء"
+
+msgid "Phantom"
+msgstr "شبح"
+
+msgid "Picture"
+msgstr "صورة"
+
+msgid "Picture / Gif"
+msgstr "صورة / Gif"
+
+msgid "Play / Pause"
+msgstr "تشغيل / إيقاف مؤقت"
+
+msgid "Polling Rate"
+msgstr "معدل الاستطلاع"
+
+msgid "Power"
+msgstr "الطاقة"
+
+msgid "Power Limits"
+msgstr "حدود الطاقة"
+
+msgid "Primary"
+msgstr "أساسي"
+
+msgid "PrintScreen"
+msgstr "طباعة الشاشة"
+
+msgid "Profile"
+msgstr "ملف التعريف"
+
+msgid "Prompt Sound"
+msgstr "نغمة التنبيه"
+
+msgid "Quit"
+msgstr "خروج"
+
+msgid "Rainbow"
+msgstr "قوس قزح"
+
+msgid "Ramp"
+msgstr "منحدر"
+
+msgid "Random"
+msgstr "عشوائي"
+
+msgid "React"
+msgstr "تفاعل"
+
+msgid "Reset"
+msgstr "إعادة ضبط"
+
+msgid "Right Stick Deadzones"
+msgstr "مناطق الخمول للعصا اليمنى"
+
+msgid "Right Trigger Deadzones"
+msgstr "مناطق الخمول للزناد الأيمن"
+
+msgid "Rog Logo"
+msgstr "شعار ROG"
+
+msgid "Rotate 180°"
+msgstr "تدوير 180°"
+
+msgid "Run on Startup"
+msgstr "تشغيل عند بدء النظام"
+
+msgid "Scaling Quality"
+msgstr "جودة التحجيم"
+
+msgid "Screen"
+msgstr "الشاشة"
+
+msgid "Scrollwheel"
+msgstr "عجلة التمرير"
+
+msgid "Secondary"
+msgstr "ثانوي"
+
+msgid "Shutdown"
+msgstr "إيقاف التشغيل"
+
+msgid "Sidetone"
+msgstr "الصوت الجانبي"
+
+msgid "Silent"
+msgstr "هادئ"
+
+msgid "Slash"
+msgstr "سلاش"
+
+msgid "Sleep"
+msgstr "سكون"
+
+msgid "Sleep animation"
+msgstr "رسوم وضع السكون"
+
+msgid "Slow"
+msgstr "بطيء"
+
+msgid "Spectrum"
+msgstr "نطاق"
+
+msgid "Standard"
+msgstr "قياسي"
+
+msgid "Start"
+msgstr "بدء"
+
+msgid "Startup and shutdown animation"
+msgstr "رسوم بدء التشغيل وإيقاف التشغيل"
+
+msgid "Static"
+msgstr "ثابت"
+
+msgid "Stop"
+msgstr "إيقاف"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "إيقاف جميع التطبيقات التي تستخدم وحدة معالجة الرسومات عند التبديل إلى وضع التوفير"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "إيقاف/تشغيل خدمات NVIDIA حسب حالة بطاقة الرسومات المنفصلة"
+
+msgid "Strobe"
+msgstr "وميض"
+
+msgid "Sync with laptop"
+msgstr "مزامنة مع اللاب توب"
+
+msgid "Synchronize with mouse"
+msgstr "مزامنة مع الماوس"
+
+msgid "System Default"
+msgstr "افتراضي النظام"
+
+msgid "Temperature Target"
+msgstr "هدف درجة الحرارة"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "زمن الانتقال إلى السبات أثناء النوم على البطارية"
+
+msgid "Toggle Aura"
+msgstr "تبديل Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "تبديل قفل Fn"
+
+msgid "Toggle Screen"
+msgstr "تبديل الشاشة"
+
+msgid "Transmission"
+msgstr "إرسال"
+
+msgid "Turbo"
+msgstr "توربو"
+
+msgid "Ultimate"
+msgstr "مستوى عالي"
+
+msgid "Underglow"
+msgstr "الإضاءة السفلية"
+
+msgid "Update Available"
+msgstr "يتوفر تحديث"
+
+msgid "Updated"
+msgstr "محدّث"
+
+msgid "Updates"
+msgstr "التحديثات"
+
+msgid "Version"
+msgstr "الإصدار"
+
+msgid "Very High"
+msgstr "مرتفع جداً"
+
+msgid "Very Low"
+msgstr "منخفض جداً"
+
+msgid "Vibration Strength"
+msgstr "قوة الاهتزاز"
+
+msgid "Visual Mode"
+msgstr "وضع العرض"
+
+msgid "Voice Prompt Language"
+msgstr "لغة التنبيهات الصوتية"
+
+msgid "Volume Down"
+msgstr "خفض الصوت"
+
+msgid "Volume Mute"
+msgstr "كتم الصوت"
+
+msgid "Volume Up"
+msgstr "رفع الصوت"
+
+msgid "Zoom"
+msgstr "تكبير"
+
+msgid "dGPU exclusive"
+msgstr "وحدة معالجة الرسومات المنفصلة حصرًا"
+
+msgid "iGPU + dGPU"
+msgstr "وحدة معالجة الرسومات المدمجة + المنفصلة"
+
+msgid "iGPU only"
+msgstr "وحدة معالجة الرسومات المدمجة فقط"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "الطاقة"
+
+msgctxt "key"
+msgid "Mode"
+msgstr "وضع"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "محيطي"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "متوازن"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "أداء"

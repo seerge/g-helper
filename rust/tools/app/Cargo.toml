@@ -1,0 +1,63 @@
+[package]
+name = "asus-laptop-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+asus-acpi = { path = "../../crates/asus-acpi" }
+asus-model = { path = "../../crates/asus-model" }
+asus-planner = { path = "../../crates/asus-planner" }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+asus-hid = { path = "../../crates/asus-hid" }
+config-compat = { path = "../../crates/config-compat" }
+raw-window-handle = "0.6"
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+    "system-tray",
+    "raw-window-handle-06",
+    "unstable-fontique-012",
+] }
+windows = { version = "0.62.2", features = [
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+# `implement` 展开后直接引用这个 crate。
+windows-core = "0.62.2"
+windows-sys = { workspace = true, features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_AppLocker",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_IO",
+    "Win32_System_Time",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemInformation",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls_Dialogs",
+] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1.34"
