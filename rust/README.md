@@ -50,7 +50,7 @@ The new one opens from the tray and keeps a list of changes that you can undo. A
 the firmware's answers decide which features are shown, and a change takes effect at once.
 
 The [list of differences](docs/differences.md) covers what is missing, what behaves differently
-and what has been tested.
+and what has been tested. Changes in each version are in the [changelog](CHANGELOG.md).
 
 ## Download
 
