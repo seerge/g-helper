@@ -1,5 +1,7 @@
 # G-Helper-Rust
 
+![G-Helper-Rust：从托盘打开的面板和风扇窗口](docs/images/hero.png)
+
 [G-Helper](https://github.com/seerge/g-helper) 的 Rust 移植版，用于 ASUS 笔记本。只有一个可执行文件，不需要
 .NET 运行时，逻辑与 G-Helper 一致。它不是 ASUS 官方产品，也不是 G-Helper 的官方版本。[English](README.md)
 
@@ -23,6 +25,12 @@ CPU 和内存在 GA401QM 上测量，NVIDIA 显卡开着。G-Helper 量了一次
 经典版窗口打开再关闭后，私有内存是 12 MB。浮层或“所有读数”页要显示显卡功耗时会加载 NVIDIA 的 NVML，
 约多占 12 MB，重启程序后才释放。磁盘大小取自 G-Helper 0.295 和 .NET 10.0.16。
 安装脚本还会保留 Rust 版的上一个版本，另占 19 MB。
+
+## 新版界面
+
+| 风扇和功耗 | 设置 |
+| --- | --- |
+| ![风扇曲线、功耗上限、显卡频率和降压](docs/images/fans.png) | ![自动化和按键绑定](docs/images/settings.png) |
 
 ## 功能
 

@@ -1,5 +1,7 @@
 # G-Helper-Rust
 
+![G-Helper-Rust: the panel that opens from the tray, and the fan window](docs/images/hero.png)
+
 A Rust port of [G-Helper](https://github.com/seerge/g-helper) for ASUS laptops. It is one
 executable, needs no .NET runtime and follows G-Helper's logic. It is not an official ASUS
 product or an official version of G-Helper. [简体中文](README.zh-CN.md)
@@ -27,6 +29,12 @@ opened and closed, it used 12 MB of private memory. Showing GPU power, in the ov
 All readings, loads NVIDIA's NVML, which adds about 12 MB until the port restarts. Disk sizes are for
 G-Helper 0.295 and .NET 10.0.16. The updater script also keeps the previous version of the port,
 which takes another 19 MB.
+
+## The new interface
+
+| Fans and power | Settings |
+| --- | --- |
+| ![Fan curve, power limits, GPU clocks and undervolt](docs/images/fans.png) | ![Automation and key bindings](docs/images/settings.png) |
 
 ## What it does
 
