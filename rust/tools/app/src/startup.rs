@@ -205,7 +205,8 @@ mod tests {
     #[test]
     fn reads_file_versions() {
         let root = std::env::var("SystemRoot").unwrap();
-        assert!(file_version(&Path::new(&root).join("explorer.exe")) > Some(10 << 48));
+        // 没有兼容清单的程序读到的系统文件版本是 6.2。
+        assert!(file_version(&Path::new(&root).join("explorer.exe")) >= Some(6 << 48));
         assert_eq!(file_version(Path::new("missing.exe")), None);
     }
 }
