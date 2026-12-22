@@ -936,6 +936,12 @@ public class AsusACPI
 
     }
 
+    public int GetKeyboardBrightness()
+    {
+        int status = DeviceGet(TUF_KB_BRIGHTNESS);
+        return status < 0 ? -1 : status & 0x7F;
+    }
+
     public void TUFKeyboardRGB(AuraMode mode, Color color, int speed, string? log = "TUF RGB")
     {
 

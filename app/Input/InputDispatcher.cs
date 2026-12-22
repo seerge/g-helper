@@ -984,13 +984,13 @@ namespace GHelper.Input
                         AutoKeyboard();
                         return;
                     case 197: // FN+F2
-                        SetBacklight(-1);
+                        SetBacklight(-1, !AsusService.IsAsusOptimizationRunning());
                         return;
                     case 196: // FN+F3
-                        SetBacklight(1);
+                        SetBacklight(1, !AsusService.IsAsusOptimizationRunning());
                         return;
                     case 199: // ON Z13 - FN+F11 - cycles backlight
-                        SetBacklight(4);
+                        SetBacklight(4, !AsusService.IsAsusOptimizationRunning());
                         return;
                     case 46: // Fn + F4 Vivobook Brightness down
                         if (Control.ModifierKeys == Keys.Control && AppConfig.IsOLED())
@@ -1099,18 +1099,20 @@ namespace GHelper.Input
         }
 
 
-        public static int GetBacklight()
+        // Levels are stored separately, "_ac" is the one for battery. If one was never set it follows the other
+        private static (string config, int level) StoredBacklight()
         {
-            int backlight_power = AppConfig.Get("keyboard_brightness", 1);
-            int backlight_battery = AppConfig.Get("keyboard_brightness_ac", 1);
             bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
 
-            int backlight;
+            string config = onBattery ? "keyboard_brightness_ac" : "keyboard_brightness";
+            string other = onBattery ? "keyboard_brightness" : "keyboard_brightness_ac";
 
-            //backlight = onBattery ? Math.Min(backlight_battery, backlight_power) : Math.Max(backlight_battery, backlight_power);
-            backlight = onBattery ? backlight_battery : backlight_power;
+            return (config, AppConfig.Get(config, AppConfig.Get(other, 1)));
+        }
 
-            return Math.Max(Math.Min(3, backlight), 0);
+        public static int GetBacklight()
+        {
+            return Math.Max(Math.Min(3, StoredBacklight().level), 0);
         }
 
         public static void AutoKeyboard()
@@ -1160,13 +1162,10 @@ namespace GHelper.Input
             Aura.DirectBrightness(GetBacklight(), "Startup");
         }
 
-        public static void SetBacklight(int delta, bool force = false)
+        // Use apply = false only for keys that Asus Optimization handles itself
+        public static void SetBacklight(int delta, bool apply = true)
         {
-            int backlight_power = AppConfig.Get("keyboard_brightness", 1);
-            int backlight_battery = AppConfig.Get("keyboard_brightness_ac", 1);
-            bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
-
-            int backlight = onBattery ? backlight_battery : backlight_power;
+            (string config, int backlight) = StoredBacklight();
             int backlightMax = AppConfig.Get("max_brightness", 3);
 
             if (delta > backlightMax)
@@ -1174,18 +1173,22 @@ namespace GHelper.Input
             else
                 backlight = Math.Max(Math.Min(backlightMax, backlight + delta), 0);
 
-            if (onBattery)
-                AppConfig.Set("keyboard_brightness_ac", backlight);
-            else
-                AppConfig.Set("keyboard_brightness", backlight);
+            AppConfig.Set(config, backlight);
 
+            if (!apply)
+            {
+                BacklightSync.KeyPressed(config, delta);
+                return;
+            }
+
+            Aura.ApplyBrightness(backlight, "HotKey");
+            VisualiseBacklight(backlight, delta);
+        }
+
+        public static void VisualiseBacklight(int backlight, int delta)
+        {
             var extraForm = Program.settingsForm.extraForm;
             if (extraForm != null && extraForm.Text != "") extraForm.VisualiseBacklight(backlight);
-
-            if (force || !AsusService.IsAsusOptimizationRunning())
-            {
-                Aura.ApplyBrightness(backlight, "HotKey");
-            }
 
             if (!AsusService.IsOSDRunning())
             {
