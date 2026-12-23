@@ -47,6 +47,26 @@ namespace GHelper.Helpers
             _ => "Unknown problem",
         };
 
+        public static bool IsDgpuPresent()
+        {
+            bool present = false;
+
+            uint flags = CM_GETIDLIST_FILTER_CLASS | CM_GETIDLIST_FILTER_PRESENT;
+            if (CM_Get_Device_ID_List_SizeW(out uint len, GUID_DEVCLASS_DISPLAY, flags) == 0 && len > 1)
+            {
+                var buffer = new char[len];
+                if (CM_Get_Device_ID_ListW(GUID_DEVCLASS_DISPLAY, buffer, len, flags) == 0)
+                    foreach (var id in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+                        if (id.StartsWith("PCI\\VEN_10DE", StringComparison.OrdinalIgnoreCase) &&
+                            CM_Locate_DevNodeW(out uint devInst, id, 0) == 0 &&
+                            CM_Get_DevNode_Status(out uint status, out uint problem, devInst, 0) == 0 &&
+                            (status & DN_HAS_PROBLEM) == 0)
+                            present = true;
+            }
+
+            return present;
+        }
+
         public static string? GetGpuError()
         {
             string? error = null;
