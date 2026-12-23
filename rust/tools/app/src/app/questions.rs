@@ -178,13 +178,10 @@ impl Core {
         self.dialog.open = false;
         match self.asked.take() {
             Some((_, Some((request, _)))) if !yes => self.declined(request),
-            Some((_, Some((request, proposal)))) if self.busy.is_none() => {
+            Some((_, Some((request, proposal)))) if self.queue.writing().is_none() => {
                 self.start(request, proposal);
             }
-            Some((_, Some((request, _)))) => self.queue.push(Request {
-                asks: None,
-                ..request
-            }),
+            Some((_, Some((request, _)))) => self.queue.answered(request),
             Some((Question::Update, None)) if yes => self.install_release(),
             Some((Question::Update, None)) => {
                 self.prefs.skip_version = self.release.as_ref().map(|found| found.version.clone());
@@ -196,6 +193,8 @@ impl Core {
             _ => {}
         }
         self.push();
+        // 排着的里面可能还有要问的，等的就是这个问题。
+        self.next();
     }
 }
 

@@ -14,7 +14,7 @@ exclude = ["spikes"]
 [workspace.package]
 edition = "2024"
 license = "GPL-3.0-only"
-version = "0.295.3"
+version = "0.295.4"
 rust-version = "1.100.1"
 
 [workspace.dependencies]

@@ -73,12 +73,14 @@ mod changes;
 mod gadgets;
 mod options;
 mod questions;
+mod queue;
 mod toast;
 use crate::ally::manager::{Ally, Command as AllyCommand, fps_text};
 use crate::matrix::manager::{Command as MatrixCommand, Matrix};
 use changes::Changes;
 use gadgets::{Gadgets, parse_color};
 use questions::Question;
+use queue::{Queue, Request, Turn};
 
 pub mod ui {
     #![allow(clippy::all, unsafe_op_in_unsafe_fn, unused_qualifications)]
@@ -142,59 +144,6 @@ enum View {
     Modern,
     /// 外设设置。
     Device,
-}
-
-/// 一次改动请求。
-#[derive(Clone, Copy)]
-struct Request {
-    /// 从哪个窗口点的；None 为快捷键或自动套用，失败只记日志。
-    view: Option<View>,
-    action: Action,
-    /// 提出时的模式。开始写以后才删掉那个模式时变回 None。
-    mode: Option<i32>,
-    /// 用户手动选择了固定值，同时关闭对应的自动切换。
-    ends_auto: Option<Auto>,
-    /// 成功后标记为已撤销的记录。
-    undoes: Option<usize>,
-    /// 写入之前要先问的问题。
-    asks: Option<Question>,
-}
-
-impl Request {
-    fn new(view: Option<View>, action: Action) -> Self {
-        Self {
-            view,
-            action,
-            mode: None,
-            ends_auto: None,
-            undoes: None,
-            asks: Question::before(action),
-        }
-    }
-
-    /// 改的是同一项设置：后来的取代还在排队的。
-    fn replaces(&self, other: &Self) -> bool {
-        use std::mem::discriminant;
-        match (self.action, other.action) {
-            (Action::Plan(one, _), Action::Plan(two, _)) => one == two,
-            (Action::Extra(one, _), Action::Extra(two, _)) => one == two,
-            (Action::Keyboard(one), Action::Keyboard(two)) => {
-                discriminant(&one) == discriminant(&two)
-            }
-            (Action::Option(one), Action::Option(two)) => discriminant(&one) == discriminant(&two),
-            (one, two) => discriminant(&one) == discriminant(&two),
-        }
-    }
-
-    /// 要等几秒以上的写入在哪一处显示进度；那里的按钮这时停用。
-    fn busy(&self) -> Busy {
-        match self.action {
-            Action::GpuEco(_) | Action::GpuMux(_) | Action::XgMobile(_) => Busy::Gpu,
-            Action::CalibrateFans => Busy::Fans,
-            Action::AsusServices(_) => Busy::Services,
-            _ => Busy::None,
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -290,12 +239,11 @@ struct Core {
     dialog_view: View,
     /// 窗口上还没回答的问题，和回答“是”之后执行的写入。
     asked: Option<(Question, Option<(Request, Proposal)>)>,
-    busy: Option<Request>,
     /// 写过几次充电上限；界面上的滑杆每次都换成真正的值。
     charge_writes: i32,
     /// 有几项改动没有写成。
     refused: i32,
-    queue: Vec<Request>,
+    queue: Queue,
     quitting: bool,
     classic: Option<ClassicWindow>,
     fans: Option<ClassicFans>,
@@ -505,10 +453,9 @@ pub fn run() -> Result<(), String> {
         dialog: Dialog::default(),
         dialog_view: View::Panel,
         asked: None,
-        busy: None,
         charge_writes: 0,
         refused: 0,
-        queue: Vec::new(),
+        queue: Queue::default(),
         quitting: false,
         classic: None,
         fans: None,
@@ -630,7 +577,7 @@ pub fn run() -> Result<(), String> {
                 if core.main_visible() {
                     core.gadgets.refresh(false);
                 }
-                if core.busy() != Busy::None {
+                if core.queue.busy() != Busy::None {
                     core.push();
                 }
                 // `TrayIcon_MouseMove`：托盘提示在指向托盘时更新，至少隔两秒。
@@ -1335,6 +1282,7 @@ impl Core {
         if self.dialog.open && self.dialog_view == view {
             self.withdraw();
             self.push();
+            self.next();
         }
         if matches!(view, View::Classic | View::Panel) {
             self.hide_all();
@@ -1640,7 +1588,7 @@ impl Core {
         let _ = self.tray.hide();
         self.quitting = true;
         self.queue.clear();
-        if self.busy.is_none() {
+        if self.queue.writing().is_none() {
             let control = Arc::clone(&self.control);
             std::thread::spawn(move || {
                 control.wait_for_mode();
@@ -1826,12 +1774,7 @@ impl Core {
         self.control.remove_mode(mode);
         self.control.select_mode(0);
         self.changes.forget_mode(mode);
-        self.queue
-            .retain(|waiting| waiting.mode != Some(mode) || !waiting.action.of_mode());
-        // 编号会给下一个新模式用，正在写的这一项不能再撤销。
-        if let Some(writing) = &mut self.busy {
-            writing.mode = writing.mode.filter(|asked| *asked != mode);
-        }
+        self.queue.forget_mode(mode);
         self.mode_asked = true;
         self.switch_mode(name, Undo::Never);
     }
@@ -2302,7 +2245,7 @@ impl Core {
             self.fan_percent(1, gpu),
             self.fan_percent(2, mid),
         );
-        let busy = self.busy();
+        let busy = self.queue.busy();
         let waits = Waits {
             power: self.waits(|action| matches!(action, Action::PowerLimits(..))),
             // 界面上是驱动的读数，写完以后要等下一次。
@@ -2399,10 +2342,6 @@ impl Core {
         self.tray.set_summary(tip.into());
     }
 
-    fn busy(&self) -> Busy {
-        self.busy.as_ref().map_or(Busy::None, Request::busy)
-    }
-
     /// 这样的改动还在写，或者排着队。
     fn waits(&self, kind: impl Fn(Action) -> bool) -> bool {
         self.waiting(|action| kind(action).then_some(())).is_some()
@@ -2410,11 +2349,7 @@ impl Core {
 
     /// 同类改动里最新的、还没写完的值；给别的模式的不算。
     fn waiting<T>(&self, pick: impl Fn(Action) -> Option<T>) -> Option<T> {
-        let mode = Some(self.control.mode());
-        let asked = self.queue.iter().rev().chain(&self.busy);
-        asked
-            .filter(|request| request.mode == mode || !request.action.of_mode())
-            .find_map(|request| pick(request.action))
+        self.queue.newest(self.control.mode(), pick)
     }
 
     /// 写过显卡频率，手上的读数还是写之前读的。
@@ -2425,14 +2360,14 @@ impl Core {
 
     /// 进行中的文字，与源码换掉的标签相同（`LockGPUModes`、`ServiesToggle`）。
     fn busy_text(&self) -> String {
-        match self.busy.as_ref().map(|request| request.action) {
+        match self.queue.writing() {
             Some(Action::AsusServices(true)) => {
                 t!("Starting Services", "正在啟動服務", "正在启动服务") + " ..."
             }
             Some(Action::AsusServices(false)) => {
                 t!("Stopping Services", "正在停止服務", "正在停止服务") + " ..."
             }
-            _ if self.busy() != Busy::Gpu => String::new(),
+            _ if self.queue.busy() != Busy::Gpu => String::new(),
             _ if self.control.nvidia_restarting.load(Ordering::Acquire) => t!(
                 "Restarting NV Services...",
                 "正在重新啟動 NV 服務...",
@@ -2866,7 +2801,7 @@ impl Core {
             ..Request::new(view, Action::XgMobile(enable))
         };
         let control = Arc::clone(&self.control);
-        if self.busy.is_some() || !control.writable() {
+        if self.queue.writing().is_some() || !control.writable() {
             return;
         }
         std::thread::spawn(move || match control.xgm_state() {
@@ -2907,13 +2842,12 @@ impl Core {
         );
     }
 
-    fn propose(&mut self, mut request: Request) {
+    fn propose(&mut self, request: Request) {
         if let Action::PerformanceMode(mode) = request.action {
             return self.set_mode(request.view, mode, request.undoes);
         }
-        let mode = self.control.mode();
-        if *request.mode.get_or_insert(mode) != mode && request.action.of_mode() {
-            // 排队时换了模式：这是给原来那个模式的，不能写进现在的。
+        let turn = self.queue.place(request, self.control.mode());
+        if matches!(turn, Turn::Stale) {
             journal::write(&format!("{:?}: the mode has changed", request.action));
             self.refused += 1;
             return self.next();
@@ -2921,11 +2855,7 @@ impl Core {
         if let Some(auto) = request.ends_auto {
             self.end_auto(auto);
         }
-        if self.busy.is_some() {
-            self.queue.retain(|waiting| !request.replaces(waiting));
-            self.queue.push(request);
-            return;
-        }
+        let Turn::Now(request) = turn else { return };
         match self.control.prepare(request.action) {
             Ok(proposal) => match request.asks {
                 Some(question) => {
@@ -2936,6 +2866,7 @@ impl Core {
                     let view = request.view.unwrap_or_else(|| self.main_view());
                     self.ask(question, view, Some((request, proposal)));
                     self.push();
+                    self.next();
                 }
                 None => self.start(request, proposal),
             },
@@ -2957,8 +2888,7 @@ impl Core {
 
     /// 执行排在后面的请求。
     fn next(&mut self) {
-        if self.busy.is_none() && !self.queue.is_empty() {
-            let request = self.queue.remove(0);
+        if let Some(request) = self.queue.next(self.asked.is_some()) {
             self.propose(request);
         }
     }
@@ -3066,7 +2996,7 @@ impl Core {
 
     /// 在工作线程上执行一项写入。
     fn start(&mut self, request: Request, proposal: Proposal) {
-        self.busy = Some(request);
+        self.queue.start(request);
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
             let Proposal {
@@ -3097,7 +3027,7 @@ impl Core {
 
     fn finish(&mut self, change: Change, undo: Undo) {
         // 写入途中 `remove_mode` 可能改过它，所以不另外带一份。
-        let Some(request) = self.busy.take() else {
+        let Some(request) = self.queue.finish() else {
             return;
         };
         let failed = change.state != 0;

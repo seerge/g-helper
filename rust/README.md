@@ -20,8 +20,8 @@ product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 | CPU time in 60 seconds, soon after start | 16 ms | 422 ms |
 | RAM, working set, soon after start | 26.0 MB | 113.3 MB |
 | RAM, working set, later | 4.3 MB | 16.8 MB |
-| RAM, private memory, soon after start | 7.4 MB | 37.2 MB |
-| RAM, private memory, later | 13.0 MB | 35.3 MB |
+| RAM, private memory, soon after start | 7.3 MB | 37.2 MB |
+| RAM, private memory, later | 12.6 MB | 35.3 MB |
 | Disk, program | 21.9 MB | 5.9 MB |
 | Disk, .NET 10 Desktop Runtime | not needed | 170.8 MB, shared with other apps |
 

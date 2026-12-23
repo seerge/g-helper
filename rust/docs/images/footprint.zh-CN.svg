@@ -14,16 +14,16 @@
 <path d="M190 100v58" stroke="#d9d9d9"/>
 <text x="24" y="190" class="b">内存：私有内存，刚启动后</text>
 <text x="180" y="217" text-anchor="end" class="m">Rust 版</text>
-<path d="M190.0 202h95.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-95.5z" fill="#257de0"/>
-<text x="297.5" y="217">7.4 MB</text>
+<path d="M190.0 202h94.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-94.1z" fill="#257de0"/>
+<text x="296.1" y="217">7.3 MB</text>
 <text x="180" y="247" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 232h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="247">37.2 MB</text>
 <path d="M190 198v58" stroke="#d9d9d9"/>
 <text x="24" y="288" class="b">内存：私有内存，过一段时间</text>
 <text x="180" y="315" text-anchor="end" class="m">Rust 版</text>
-<path d="M190.0 300h180.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-180.1z" fill="#257de0"/>
-<text x="382.1" y="315">13 MB</text>
+<path d="M190.0 300h174.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-174.5z" fill="#257de0"/>
+<text x="376.5" y="315">12.6 MB</text>
 <text x="180" y="345" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 330h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="345">35.3 MB</text>

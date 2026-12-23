@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "asus-acpi"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "asus-hid"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "hidapi",
  "thiserror 2.0.21",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-control"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "asus-acpi",
  "asus-hid",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-probe"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -314,14 +314,14 @@ dependencies = [
 
 [[package]]
 name = "asus-model"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "asus-planner"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "config-compat"
-version = "0.295.3"
+version = "0.295.4"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.295.4 (2026-12-23)
+
+Fixed:
+
+- While a question such as "restart now?" was open, changes that were waiting for their turn were not written.
+  If you then changed the same setting again, the old value could be written last.
+
+### 中文
+
+修正：
+
+- “现在重启吗？”这类问题还没回答时，排着队的改动不会写入。这时再改同一项设置，最后写下的可能是旧值。
+
 ## 0.295.3 (2026-12-23)
 
 Fixed:
