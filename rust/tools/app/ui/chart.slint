@@ -1,0 +1,187 @@
+import { App, CurvePoint } from "state.slint";
+
+// 横轴 20 至 110 °C，纵轴 0 至 100%。拖动规则在 Rust 侧（curve_edit.rs）。
+export component Plot inherits Rectangle {
+    in property <int> fan;
+    in property <[CurvePoint]> points;
+    // 固件的转速下限，固定 8 点。
+    in property <[CurvePoint]> floor-points;
+    in property <[CurvePoint]> trail;
+    in property <int> live-temp: -1;
+    in property <int> live-percent: -1;
+    in property <color> accent;
+    in property <color> grid-color;
+    in property <color> knob-fill: root.accent;
+    in property <length> knob: 10px;
+    in property <length> stroke: 0.5px;
+    in property <float> floor-alpha: 0.35;
+    // `clampFanDots`：每个点只在自己的 10 °C 一格里移动。
+    in property <bool> snap;
+    in property <color> ground;
+    in property <string> floor-label;
+    in property <color> floor-ink;
+    in property <bool> enabled: true;
+    // 托盘面板的小图只有曲线和当前工作点。
+    in property <bool> knobs: true;
+    in property <bool> framed: true;
+    in property <int> vertical-lines: 8;
+    in property <int> horizontal-lines: 9;
+    out property <int> held: -1;
+    out property <int> hovered: -1;
+    // 键盘选中的点；用鼠标点过的不算。
+    out property <int> focused: -1;
+    // 要显示数值的点，和 `labelTip` 一样。
+    out property <int> tip: root.held >= 0 ? root.held : root.hovered >= 0 ? root.hovered : root.focused;
+    property <string> name: root.fan == 0 ? "CPU fan curve" : root.fan == 1 ? "GPU fan curve" : root.fan == 2 ? "Mid fan curve" : "XG Mobile fan curve";
+    // Home、End 要去的点。
+    property <int> wanted: -1;
+
+    pure function to-x(temp: float) -> length { root.width * (temp - 20) / 90 }
+    pure function to-y(percent: float) -> length { root.height * (1 - percent / 100) }
+
+    // Path 会保持视口宽高比，所以视口取实际像素。不透明混色：局部重绘时不会叠深。
+    // 坐标不能拼成 `commands`：Slint 把数字接进字符串时用所选语言的小数点，德文的 `35,8` 会被读成两个数。
+    if root.floor-points.length == 8: Path {
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        clip: true;
+        fill: root.accent.mix(root.ground, root.floor-alpha);
+        MoveTo { x: root.to-x(root.floor-points[0].temp) / 1px; y: root.height / 1px; }
+        LineTo { x: root.to-x(root.floor-points[0].temp) / 1px; y: root.to-y(root.floor-points[0].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[1].temp) / 1px; y: root.to-y(root.floor-points[1].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[2].temp) / 1px; y: root.to-y(root.floor-points[2].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[3].temp) / 1px; y: root.to-y(root.floor-points[3].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[4].temp) / 1px; y: root.to-y(root.floor-points[4].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[5].temp) / 1px; y: root.to-y(root.floor-points[5].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[6].temp) / 1px; y: root.to-y(root.floor-points[6].percent) / 1px; }
+        LineTo { x: root.to-x(root.floor-points[7].temp) / 1px; y: root.to-y(root.floor-points[7].percent) / 1px; }
+        LineTo { x: root.width / 1px; y: root.to-y(root.floor-points[7].percent) / 1px; }
+        LineTo { x: root.width / 1px; y: root.height / 1px; }
+        Close { }
+    }
+    for i in root.framed ? root.vertical-lines : 0: Rectangle {
+        x: root.width * (i + 1) / (root.vertical-lines + 1);
+        width: 0.5px;
+        height: 100%;
+        background: root.grid-color;
+    }
+    for i in root.framed ? root.horizontal-lines : 0: Rectangle {
+        y: root.height * (i + 1) / (root.horizontal-lines + 1);
+        height: 0.5px;
+        width: 100%;
+        background: root.grid-color;
+    }
+    if root.framed: Rectangle { border-width: 0.5px; border-color: root.grid-color; }
+    if root.points.length == 8: Path {
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        stroke: root.accent;
+        stroke-width: root.stroke;
+        MoveTo { x: root.to-x(root.points[0].temp) / 1px; y: root.to-y(root.points[0].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[1].temp) / 1px; y: root.to-y(root.points[1].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[2].temp) / 1px; y: root.to-y(root.points[2].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[3].temp) / 1px; y: root.to-y(root.points[3].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[4].temp) / 1px; y: root.to-y(root.points[4].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[5].temp) / 1px; y: root.to-y(root.points[5].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[6].temp) / 1px; y: root.to-y(root.points[6].percent) / 1px; }
+        LineTo { x: root.to-x(root.points[7].temp) / 1px; y: root.to-y(root.points[7].percent) / 1px; }
+    }
+    if root.floor-label != "" && root.floor-points.length == 8 && root.floor-points[7].percent >= 12: Text {
+        x: root.width - self.width - 8px;
+        y: root.height - self.height - 6px;
+        text: root.floor-label;
+        color: root.floor-ink;
+        font-size: 11px;
+    }
+    for spot[i] in root.trail: Rectangle {
+        x: root.to-x(spot.temp) - 2px;
+        y: root.to-y(spot.percent) - 2px;
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: root.accent.mix(root.ground, 0.2 + 0.5 * i / max(1, root.trail.length));
+    }
+    for point[i] in root.knobs ? root.points : []: knob := Rectangle {
+        property <length> size: touch.pressed || touch.has-hover || focus.has-focus ? root.knob * 1.3 : root.knob;
+        x: root.to-x(point.temp) - self.width / 2;
+        y: root.to-y(point.percent) - self.height / 2;
+        width: size;
+        height: size;
+        border-radius: self.width / 2;
+        background: root.knob-fill;
+        border-color: root.accent;
+        border-width: root.knob-fill == root.accent ? 0px : root.stroke;
+        accessible-role: slider;
+        accessible-label: root.name + " " + (i + 1) + ", " + point.temp + " °C";
+        accessible-value: point.percent;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value-step: 1;
+        accessible-enabled: root.enabled;
+        accessible-action-set-value(v) => {
+            if (v.is-float()) { App.move-point(root.fan, i, point.temp, v.to-float(), false, false); App.commit-curve(); }
+        }
+        focus := FocusScope {
+            enabled: root.enabled;
+            function shift(temp: int, percent: int) {
+                root.focused = i;
+                App.move-point(root.fan, i, point.temp + temp, point.percent + percent, root.snap, false);
+                App.commit-curve();
+            }
+            changed has-focus => {
+                if (self.has-focus && !touch.pressed) { root.focused = i; }
+                else if (!self.has-focus && root.focused == i) { root.focused = -1; }
+            }
+            key-pressed(event) => {
+                if (event.text == Key.UpArrow) { self.shift(0, event.modifiers.shift ? 5 : 1); return accept; }
+                if (event.text == Key.DownArrow) { self.shift(0, event.modifiers.shift ? -5 : -1); return accept; }
+                if (event.text == Key.LeftArrow) { self.shift(event.modifiers.shift ? -5 : -1, 0); return accept; }
+                if (event.text == Key.RightArrow) { self.shift(event.modifiers.shift ? 5 : 1, 0); return accept; }
+                if (event.text == Key.Home) { root.wanted = 0; return accept; }
+                if (event.text == Key.End) { root.wanted = root.points.length - 1; return accept; }
+                reject
+            }
+        }
+        property <bool> called: root.wanted == i;
+        changed called => { if (self.called) { focus.focus(); root.wanted = -1; } }
+        touch := TouchArea {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 22px;
+            height: 22px;
+            enabled: root.enabled;
+            mouse-cursor: grab;
+            changed has-hover => { root.hovered = self.has-hover ? i : -1; }
+            changed pressed => { root.held = self.pressed ? i : -1; }
+            // 只按着 Shift：拖一个点，全部点一起上下移动。
+            property <bool> together;
+            pointer-event(event) => {
+                self.together = event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt;
+                if (event.kind == PointerEventKind.down) { root.focused = -1; focus.focus(); }
+                else if (event.kind != PointerEventKind.move) { App.commit-curve(); }
+            }
+            moved => {
+                if (self.pressed) {
+                    App.move-point(root.fan, i,
+                        (20 + 90 * ((self.absolute-position.x + self.mouse-x - root.absolute-position.x) / root.width)).round(),
+                        (100 - 100 * ((self.absolute-position.y + self.mouse-y - root.absolute-position.y) / root.height)).round(), root.snap, self.together);
+                }
+            }
+        }
+    }
+    if root.live-temp >= 20 && root.live-percent >= 0: Rectangle {
+        x: root.to-x(root.live-temp) - self.width / 2;
+        y: root.to-y(root.live-percent) - self.height / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: root.accent;
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: root.accent;
+        }
+    }
+}

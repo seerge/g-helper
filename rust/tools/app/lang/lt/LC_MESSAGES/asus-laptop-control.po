@@ -1,0 +1,892 @@
+msgid ""
+msgstr ""
+"Language: lt\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Greitėjimas"
+
+msgid "Adaptive ANC"
+msgstr "Adaptyvus ANC"
+
+msgid "All"
+msgstr "Visi"
+
+msgid "Ally Controller"
+msgstr "„Ally“ valdiklis"
+
+msgid "Always"
+msgstr "Visada"
+
+msgid "Ambient"
+msgstr "Aplinkos garsai"
+
+msgid "Ambient light sensor"
+msgstr "Aplinkos šviesos jutiklis"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "„Ambient“ režimas gali padidinti energijos suvartojimą"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Kampų lygiavimas / Derinimas"
+
+msgid "Animation"
+msgstr "Animacija"
+
+msgid "Animation Direction"
+msgstr "Animacijos kryptis"
+
+msgid "Animation Pattern"
+msgstr "Animacijos raštas"
+
+msgid "Animation Speed"
+msgstr "Animacijos greitis"
+
+msgid "Animations"
+msgstr "Animacijos"
+
+msgid "Anime Matrix"
+msgstr "Anime matrica"
+
+msgid "Apply"
+msgstr "Taikyti"
+
+msgid "Apply Fan Curve"
+msgstr "Taikyti kreivę"
+
+msgid "Apply Power Limits"
+msgstr "Taikyti galios ribas"
+
+msgid "Asus Services Running"
+msgstr "Veikiančios Asus tarnybos"
+
+msgid "Audio"
+msgstr "Garso vizualizatorius"
+
+msgid "Auto"
+msgstr "Automatinis"
+
+msgid "Auto Apply"
+msgstr "Taikyti automatiškai"
+
+msgid "Auto Power Off After"
+msgstr "Automatiškai išjungti po"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Automatiškai perjungti Clamshell režimą"
+
+msgid "Awake"
+msgstr "Pabudus"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS ir tvarkyklių naujinimai"
+
+msgid "Back"
+msgstr "Fonas"
+
+msgid "Backlight Down"
+msgstr "Sumažinti apšvietimą"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Foninio apšvietimo laikas akumuliatoriaus režimu"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Foninio apšvietimo laikas įkraunant"
+
+msgid "Backlight Up"
+msgstr "Padidinti apšvietimą"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Apšvietimo laikas: įkraunant / baterijoje"
+
+msgid "Balanced"
+msgstr "Balansuotas"
+
+msgid "Battery"
+msgstr "Baterija"
+
+msgid "Battery Charge Limit"
+msgstr "Įkrovos riba"
+
+msgid "Battery Health"
+msgstr "Baterijos būklė"
+
+msgid "Battery Level"
+msgstr "Baterijos įkrovos lygis"
+
+msgid "Battery State"
+msgstr "Būsena"
+
+msgid "Battery level indicator"
+msgstr "Baterijos lygio indikatorius"
+
+msgid "Binary Banner"
+msgstr "Dvejetainė vėliava"
+
+msgid "Binding"
+msgstr "Saistymas"
+
+msgid "Bit Stream"
+msgstr "Bitų srautas"
+
+msgid "Black and white tray icon"
+msgstr "Naudoti juodai baltą piktogramą"
+
+msgid "Boom"
+msgstr "Ant laikiklio"
+
+msgid "Boot"
+msgstr "Paleidžiant"
+
+msgid "Boot Sound"
+msgstr "Paleidimo garsas"
+
+msgid "Bounce"
+msgstr "Atšokimas"
+
+msgid "Breathe"
+msgstr "Kvėpavimas"
+
+msgid "Bright"
+msgstr "Šviesi"
+
+msgid "Brightness"
+msgstr "Ryškumas"
+
+msgid "Brightness Down"
+msgstr "Ryškumo mažinimas"
+
+msgid "Brightness Up"
+msgstr "Ryškumo didinimas"
+
+msgid "Button Response"
+msgstr "Klavišo atsakas"
+
+msgid "Buzzer"
+msgstr "„Buzzer“"
+
+msgid "CPU Boost"
+msgstr "CPU spartinimas"
+
+msgid "CPU Cores Configuration"
+msgstr "Procesoriaus branduolių konfigūracija"
+
+msgid "CPU Fan Profile"
+msgstr "CPU aušintuvo profilis"
+
+msgid "Calibrate"
+msgstr "Kalibruoti"
+
+msgid "Can't check local version"
+msgstr "Nepavyko patikrinti vietinės versijos"
+
+msgid "Charge"
+msgstr "Įkrova"
+
+msgid "Chart"
+msgstr "Diagrama"
+
+msgid "Clamp to Grid"
+msgstr "Prie tinklelio"
+
+msgid "Clock"
+msgstr "Laikrodis"
+
+msgid "Clockwise"
+msgstr "Pagal laikrodžio rodyklę"
+
+msgid "Color"
+msgstr "Spalva"
+
+msgid "Color Cycle"
+msgstr "Spalvų ciklas"
+
+msgid "Comet"
+msgstr "Kometa"
+
+msgid "Contrast"
+msgstr "Kontrastas"
+
+msgid "Controller"
+msgstr "Valdiklis"
+
+msgid "Core Clock Offset"
+msgstr "Branduolių taktų poslinkis"
+
+msgid "Counterclockwise"
+msgstr "Prieš laikrodžio rodyklę"
+
+msgid "Custom"
+msgstr "Tinkintas"
+
+msgid "Date Format"
+msgstr "Datos formatas"
+
+msgid "Deceleration"
+msgstr "Lėtėjimas"
+
+msgid "Default"
+msgstr "Numatytas"
+
+msgid "Dim"
+msgstr "Temdymas"
+
+msgid "Dim on low battery"
+msgstr "Pritemdyti senkant baterijai"
+
+msgid "Disable Controller"
+msgstr "Išjungti valdiklį"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Išjungti PCIe Link State Management (prijungus prie tinklo)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Išjungti tinklą Modern Standby režimu"
+
+msgid "Disable on battery"
+msgstr "Išjungti naudojant akumuliatorių"
+
+msgid "Disable on lid close"
+msgstr "Išjungti uždarius gaubtą"
+
+msgid "Disable screen overdrive"
+msgstr "Išjungti ekrano pikselių spartinimą"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Išjungti miego režimą uždarius dangtį, kai prijungtas prie tinklo ir prijungtas išorinis monitorius"
+
+msgid "Disables dGPU to save battery"
+msgstr "Išjungiamas dGPU (tausojama baterija)"
+
+msgid "Dock"
+msgstr "Jungčių stotelė"
+
+msgid "Donate"
+msgstr "Paremti"
+
+msgid "Download"
+msgstr "Atsisiųsti"
+
+msgid "Download Color Profiles"
+msgstr "Atsisiųsti spalvų profilius"
+
+msgid "Drivers and Software"
+msgstr "Tvarkyklės ir programinė įranga"
+
+msgid "Dynamic Boost"
+msgstr "Dinaminis spartinimas"
+
+msgid "Eco"
+msgstr "Ekonomiškas"
+
+msgid "Enables dGPU for standard use"
+msgstr "Įjungiamas dGPU (įprastam naudojimui)"
+
+msgid "Energy Settings"
+msgstr "Energijos nustatymai"
+
+msgid "Enhanced Vibration"
+msgstr "Padidinta vibracija"
+
+msgid "Equalizer"
+msgstr "Ekvalaizeris"
+
+msgid "Export Profile"
+msgstr "Eksportuoti profilį"
+
+msgid "External"
+msgstr "Išorinis"
+
+msgid "Extra"
+msgstr "Išplėstiniai"
+
+msgid "Extra Settings"
+msgstr "Išplėstiniai nustatymai"
+
+msgid "Extreme Low Motion Blur"
+msgstr "Judesio suliejimo sumažinimas"
+
+msgid "Factory Defaults"
+msgstr "Numatytieji"
+
+msgid "Fan"
+msgstr "Aušintuvas"
+
+msgid "Fan Curves"
+msgstr "Aušintuvų kreivės"
+
+msgid "Fans + Power"
+msgstr "Aušintuvai + galia"
+
+msgid "Fans and Power"
+msgstr "Aušintuvai ir galia"
+
+msgid "Fast"
+msgstr "Greitas"
+
+msgid "Fill All"
+msgstr "Užpildyti visus"
+
+msgid "Flicker-free Dimming"
+msgstr "Užtamsinimas be mirgėjimo"
+
+msgid "Flow"
+msgstr "Srautas"
+
+msgid "Flux"
+msgstr "„Flux“"
+
+msgid "GPU Fan Profile"
+msgstr "GPU aušintuvo profilis"
+
+msgid "GPU Mode"
+msgstr "GPU režimas"
+
+msgid "GPU Power"
+msgstr "GPU galia"
+
+msgid "GPU Settings"
+msgstr "GPU nustatymai"
+
+msgid "Game Over"
+msgstr "Žaidimo pabaiga"
+
+msgid "Hazard"
+msgstr "Grėsmė"
+
+msgid "High"
+msgstr "Aukštas"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Laikykite SHIFT, kad vilktumėte visus taškus kartu"
+
+msgid "Hysteresis Down"
+msgstr "Histerezė į apačią"
+
+msgid "Hysteresis Up"
+msgstr "Histerezė į viršų"
+
+msgid "Image Rotation"
+msgstr "Atvaizdo pasukimas"
+
+msgid "Import Profile"
+msgstr "Importuoti profilį"
+
+msgid "Inline"
+msgstr "Ant laido"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Įdiegti PawnIO tvarkyklę (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Sąveika"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Išjungti GPU optimizuotame režime, kai naudojamas USB-C įkroviklis"
+
+msgid "Keep app window always on top"
+msgstr "Visada rodyti programėlės langą viršuje"
+
+msgid "Key Bindings"
+msgstr "Klavišų priskyrimas"
+
+msgid "Keyboard"
+msgstr "Klaviatūra"
+
+msgid "Keys"
+msgstr "Klavišai"
+
+msgid "Keystone Sound"
+msgstr "Keystone garsas"
+
+msgid "LED Status Indicators"
+msgstr "LED būsenos indikatoriai"
+
+msgid "Labels"
+msgstr "Etiketės"
+
+msgid "Laptop Backlight"
+msgstr "Apšvietimas"
+
+msgid "Laptop Keyboard"
+msgstr "Klaviatūra"
+
+msgid "Left Stick Deadzones"
+msgstr "Kairiojo jungiklio nejautrumo zonos"
+
+msgid "Left Trigger Deadzones"
+msgstr "Kairiojo jungiklio nejautrumo zonos"
+
+msgid "Legend"
+msgstr "Legenda"
+
+msgid "Lid"
+msgstr "Dangtis"
+
+msgid "Lift Off Distance"
+msgstr "Pakilimo atstumas"
+
+msgid "Lightbar"
+msgstr "LED juosta"
+
+msgid "Lighting"
+msgstr "Apšvietimas"
+
+msgid "Lighting Mode"
+msgstr "Apšvietimo režimas"
+
+msgid "Load"
+msgstr "Apkrova"
+
+msgid "Loading"
+msgstr "Įkėlimas"
+
+msgid "Lock Screen"
+msgstr "Užrakinimo ekranas"
+
+msgid "Logo"
+msgstr "Logotipas"
+
+msgid "Low"
+msgstr "Žemas"
+
+msgid "Low Battery Warning at"
+msgstr "Senkančio akumuliatoriaus įspėjimas"
+
+msgid "Low battery alert"
+msgstr "Įspėjimas apie senkančią bateriją"
+
+msgid "Max"
+msgstr "Maks."
+
+msgid "Max refresh rate for lower latency"
+msgstr "Maksimalus kadrų dažnis (mažesnė delsa)"
+
+msgid "Medium"
+msgstr "Vidutinis"
+
+msgid "Memory Clock Offset"
+msgstr "Atminties taktų poslinkis"
+
+msgid "Memory assigned to iGPU"
+msgstr "Atmintis priskirta integruotai vaizdo plokštei"
+
+msgid "Microphone"
+msgstr "Mikrofonas"
+
+msgid "Mid"
+msgstr "Vid."
+
+msgid "Mid Fan Profile"
+msgstr "Vidurinio aušintuvo profilis"
+
+msgid "Minute"
+msgstr "min."
+
+msgid "Minutes"
+msgstr "min."
+
+msgid "Mode"
+msgstr "Režimas"
+
+msgid "Motion Sync"
+msgstr "Judesio sinch."
+
+msgid "Multi Zone"
+msgstr "Kelios zonos"
+
+msgid "Multi Zone Strong"
+msgstr "Kelių zonų stiprumas"
+
+msgid "Mute Mic"
+msgstr "Mikrofono nutildymas"
+
+msgid "Never"
+msgstr "Niekada"
+
+msgid "New updates"
+msgstr "Naujinimai"
+
+msgid "No"
+msgstr "Ne"
+
+msgid "No new updates"
+msgstr "Nėra naujinimų"
+
+msgid "Noise Reduction"
+msgstr "Triukšmo slopinimas"
+
+msgid "Normal"
+msgstr "Įprastas"
+
+msgid "Off"
+msgstr "Išjungta"
+
+msgid "On"
+msgstr "Įjungta"
+
+msgid "On Always"
+msgstr "Visada įjungta"
+
+msgid "On Battery"
+msgstr "Veikiant iš baterijos"
+
+msgid "One Zone"
+msgstr "Viena zona"
+
+msgid "One time charge to 100%"
+msgstr "Vienkartinė įkrova iki 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Atidaryti GHelper_Rust langą"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimalus ekrano ryškumas"
+
+msgid "Optimized"
+msgstr "Optimizuotas"
+
+msgid "Other"
+msgstr "Kita"
+
+msgid "Overdrive"
+msgstr "Pikselių spartinimas"
+
+msgid "Overlay"
+msgstr "Perdanga"
+
+msgid "Overlay only in games"
+msgstr "Perdanga (tik žaidimuose)"
+
+msgid "Performance"
+msgstr "Našumas"
+
+msgid "Phantom"
+msgstr "Fantomas"
+
+msgid "Picture"
+msgstr "Paveikslėlis"
+
+msgid "Picture / Gif"
+msgstr "Paveikslėlis / GIF"
+
+msgid "Play / Pause"
+msgstr "Paleisti / Pristabdyti"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Išjunkite „Windows“ > „Dinaminis apšvietimas“"
+
+msgid "Polling Rate"
+msgstr "Iškvietų dažnis"
+
+msgid "Power"
+msgstr "Maitinimas"
+
+msgid "Power Limits"
+msgstr "Galios ribos"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Neleidžia PCIe įrenginiams pereiti į mažo energijos suvartojimo budėjimo būsenas.\nRekomenduojama, jei pastebėjote atsitiktinius užstrigimus ar nereaguojančią aparatinę įrangą."
+
+msgid "Primary"
+msgstr "Pirminis"
+
+msgid "PrintScreen"
+msgstr "Ekrano kopija"
+
+msgid "Profile"
+msgstr "Profilis"
+
+msgid "Prompt Sound"
+msgstr "Garsinis signalas"
+
+msgid "Quit"
+msgstr "Išeiti"
+
+msgid "Rainbow"
+msgstr "Vaivorykštė"
+
+msgid "Ramp"
+msgstr "Rampa"
+
+msgid "Random"
+msgstr "Atsitiktinė"
+
+msgid "React"
+msgstr "Reaktyvinis"
+
+msgid "Read Limits"
+msgstr "Skaityti ribas"
+
+msgid "Rear Light"
+msgstr "Galinis apšvietimas"
+
+msgid "Reset"
+msgstr "Atstatyti"
+
+msgid "Right Stick Deadzones"
+msgstr "Dešiniojo jungiklio nejautrumo zonos"
+
+msgid "Right Trigger Deadzones"
+msgstr "Dešiniojo jungiklio nejautrumo zonos"
+
+msgid "Rog Logo"
+msgstr "Rog logotipas"
+
+msgid "Rotate 180°"
+msgstr "Pasukti 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Nukreipiama į dGPU (maksimaliai padidinamas kadrų kiekis)"
+
+msgid "Run on Startup"
+msgstr "Paleisti įjungus sistemą"
+
+msgid "Running Text"
+msgstr "Slenkamas tekstas"
+
+msgid "Scaling Quality"
+msgstr "Mastelio kokybė"
+
+msgid "Screen"
+msgstr "Ekranas"
+
+msgid "Screenpad Brightness Down"
+msgstr "Ekrano skydelio ryškumo mažinimas"
+
+msgid "Screenpad Brightness Up"
+msgstr "Ekrano skydelio ryškumo didinimas"
+
+msgid "Scrollwheel"
+msgstr "Ratukas"
+
+msgid "Secondary"
+msgstr "Antrinis"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Baterijos režimu nustatomas {0}Hz dažn., atstatoma įkraunant"
+
+msgid "Shutdown"
+msgstr "Išjungus"
+
+msgid "Sidetone"
+msgstr "Šoninis tonas"
+
+msgid "Silent"
+msgstr "Tylus"
+
+msgid "Size"
+msgstr "Dydis"
+
+msgid "Slash"
+msgstr "Kirtis"
+
+msgid "Sleep"
+msgstr "Miegant"
+
+msgid "Sleep animation"
+msgstr "Miego režimo animacija"
+
+msgid "Slow"
+msgstr "Lėtas"
+
+msgid "Spectrum"
+msgstr "Spektras"
+
+msgid "Standard"
+msgstr "Įprastas"
+
+msgid "Start"
+msgstr "Paleisti"
+
+msgid "Startup and shutdown animation"
+msgstr "Įjungimo ir išjungimo animacija"
+
+msgid "Static"
+msgstr "Statinis"
+
+msgid "Stop"
+msgstr "Stabdyti"
+
+msgid "Stop GPU Applications"
+msgstr "Stabdyti GPU programėles"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Sustabdyti visas GPU naudojančias programėles, kai perjungiama į ekon. režimą"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Stabdyti/paleisti NVIDIA paslaugas pagal dGPU būseną"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Sustabdo NVIDIA paslaugas, kai diskretinis GPU yra išjungtas,\nir automatiškai jas paleidžia, kai GPU yra įjungtas"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Neleidžia fono užduotims, tokioms kaip „Windows Update“,\nkaitinti miegančio kompiuterio ir eikvoti akumuliatoriaus."
+
+msgid "Strobe"
+msgstr "Blyksniai"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Įkraunant - įprastas režimas; naudojant bateriją - ekonomiškas režimas"
+
+msgid "Sync with laptop"
+msgstr "Sinchronizuoti su nešiojamuoju"
+
+msgid "Synchronize with mouse"
+msgstr "Sinchronizuoti su pele"
+
+msgid "System Default"
+msgstr "Sistemos numatytasis"
+
+msgid "Temperature Target"
+msgstr "Temperatūros tikslas"
+
+msgid "Temperatures"
+msgstr "Temperatūros"
+
+msgid "Test Layout"
+msgstr "Bandomasis išdėstymas"
+
+msgid "Text"
+msgstr "Tekstas"
+
+msgid "Thank You"
+msgstr "Ačiū"
+
+msgid "Time Format"
+msgstr "Laiko formatas"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Užmigimo laikas akumuliatoriaus režimu"
+
+msgid "Toggle Aura"
+msgstr "Perjungti Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "Perjungti Fn-Lock"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Perjungti Miniled (jei palaikoma)"
+
+msgid "Toggle Screen"
+msgstr "Perjungti ekraną"
+
+msgid "Toggle Touchpad"
+msgstr "Valdyti liečiamąjį jutiklį (Touchpad)"
+
+msgid "Toggle Touchscreen"
+msgstr "Valdyti jutiklinį ekraną"
+
+msgid "Transmission"
+msgstr "Perdavimas"
+
+msgid "Transparency"
+msgstr "Skaidrumas"
+
+msgid "Turned off"
+msgstr "Išjungta"
+
+msgid "Ultimate"
+msgstr "Maksimalus"
+
+msgid "Underglow"
+msgstr "Apatinis apšvietimas"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Įtampos mažinimas yra eksperimentinė ir pavojinga funkcija. Jei pritaikytos reikšmės yra per mažos jūsų aparatinei įrangai, ji gali tapti nestabili, išsijungti arba pažeisti duomenų vientisumą. Jei norite pabandyti, iš pirmo pradėkite nuo mažų reikšmių, spustelėkite „Taikyti“ ir išbandykite, kas jums tinka."
+
+msgid "Update Available"
+msgstr "Išleista nauja versija"
+
+msgid "Updated"
+msgstr "Atnaujinta"
+
+msgid "Updates"
+msgstr "Naujinimai"
+
+msgid "Version"
+msgstr "Versija"
+
+msgid "Very High"
+msgstr "Aukštas+"
+
+msgid "Very Low"
+msgstr "Žemas-"
+
+msgid "Vibration Strength"
+msgstr "Vibracijos stiprumas"
+
+msgid "Visual Mode"
+msgstr "Vizualinis režimas"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Vizualiniai režimai nepasiekiami, kuomet įjungtas HDR"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Vizualiniai režimai nepasiekiami, kuomet kompiuterio ekranas išjungtas"
+
+msgid "Visualizer Mode"
+msgstr "Vizualizatoriaus režimas"
+
+msgid "Voice Prompt Language"
+msgstr "Balso pranešimų kalba"
+
+msgid "Volume Down"
+msgstr "Garsumo mažinimas"
+
+msgid "Volume Mute"
+msgstr "Garsumo nutildymas"
+
+msgid "Volume Up"
+msgstr "Garsumo didinimas"
+
+msgid "Yes"
+msgstr "Taip"
+
+msgid "Zone Mode"
+msgstr "„Zone“ režimas"
+
+msgid "Zoom"
+msgstr "Mastelis"
+
+msgid "dGPU exclusive"
+msgstr "Tik dGPU"
+
+msgid "iGPU only"
+msgstr "Tik iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Nustatomas {0}Hz kadrų dažnis (tausojama baterija)"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Vidutinis"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Išjungta"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "Išsamus"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "Papildytas"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "Minimalus"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Režimas"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "Pradėti"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statinis"

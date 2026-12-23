@@ -1,0 +1,408 @@
+// 外设设置窗口：鼠标、键盘和耳机共用，内容由 Rust 逐行给出（`AsusMouseSettings`、
+// `AsusKeyboardSettings`、`AsusHeadsetSettings`）。经典和新版只是控件外观不同。
+import { ScrollView } from "std-widgets.slint";
+import { App, Field, Gear, KeyCap, Words } from "state.slint";
+import { Classic, RButton, Combo, Check, Slider, Tip } from "classic-kit.slint";
+import { Tone, Act, Range, Switch, ModeBox } from "modern.slint";
+import { ColorPicker } from "color.slint";
+import { Count, FocusHome, Grip, Hit } from "input.slint";
+
+global Skin {
+    in-out property <bool> classic;
+    out property <color> ink: classic ? Classic.fore : Tone.ink;
+    out property <color> quiet: classic ? Classic.muted : Tone.quiet;
+    out property <color> line: classic ? Classic.gray : Tone.line;
+    out property <color> ground: classic ? Classic.back : Tone.panel;
+    out property <color> raised: classic ? Classic.button : Tone.raised;
+    out property <color> mark: classic ? Classic.standard : Tone.cpu;
+    out property <length> size: classic ? 12px : 13px;
+}
+
+component Word inherits Text {
+    color: Skin.ink;
+    font-size: Skin.size;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Press inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 28px;
+    min-width: self.preferred-width;
+    preferred-width: Skin.classic ? 60px : 40px;
+    if Skin.classic: RButton { text: root.text; active: root.active; enabled: root.enabled; secondary: true; width: 100%; height: 100%; clicked => { root.clicked(); } }
+    if !Skin.classic: Act { text: root.text; primary: root.active; enabled: root.enabled; width: 100%; height: 100%; clicked => { root.clicked(); } }
+}
+
+component Paint inherits Rectangle {
+    in property <int> value;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    border-radius: 4px;
+    border-width: touch.has-hover || focus.has-focus ? 2px : 1px;
+    border-color: focus.has-focus ? Skin.mark : Skin.line;
+    background: Words.paint(root.value);
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := Hit { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Ink inherits TextInput {
+    single-line: true;
+    color: Skin.ink;
+    font-size: Skin.size;
+    vertical-alignment: center;
+}
+
+component Entry inherits Rectangle {
+    in-out property <string> value;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback edited(string);
+    height: 24px;
+    border-width: 1px;
+    border-radius: Skin.classic ? 2px : 5px;
+    border-color: input.has-focus ? Skin.ink : Skin.line;
+    background: Skin.raised;
+    input := Ink {
+        x: 6px; width: parent.width - 12px; height: 100%;
+        text <=> root.value;
+        enabled: root.enabled;
+        accessible-label: root.label;
+        edited => { root.edited(self.text); }
+    }
+}
+
+// `numericUpDownDPI`
+component Number inherits Count {
+    in property <string> label;
+    height: 24px;
+    border-width: 1px;
+    border-radius: Skin.classic ? 2px : 5px;
+    border-color: input.has-focus ? Skin.ink : Skin.line;
+    background: Skin.raised;
+    input := Ink {
+        x: 6px; width: parent.width - 12px; height: 100%;
+        text <=> root.text;
+        enabled: root.enabled;
+        input-type: number;
+        horizontal-alignment: right;
+        accessible-label: root.label;
+        edited => { root.edited(); }
+        accepted => { root.take(); self.select-all(); }
+        key-pressed(event) => { root.key(event) }
+        changed has-focus => { root.focus-changed(self.has-focus); }
+    }
+}
+
+component Track inherits Rectangle {
+    in property <Field> field;
+    in-out property <float> value: root.field.value;
+    property <bool> exponential: root.field.exponential && root.field.minimum > 0;
+    height: 24px;
+    if Skin.classic: Slider {
+        label: Words.text(root.field.label);
+        width: 100%;
+        minimum: root.field.minimum;
+        maximum: root.field.maximum;
+        step: root.field.step;
+        exponential: root.exponential;
+        actual: root.field.value;
+        value <=> root.value;
+        of: root.field.id;
+        enabled: root.field.enabled;
+        property <int> turn: Gear.turn;
+        changed turn => { self.settle(); }
+        committed(v) => { Gear.change(root.field.id, v); }
+    }
+    if !Skin.classic: Range {
+        label: Words.text(root.field.label);
+        width: 100%;
+        minimum: root.field.minimum;
+        maximum: root.field.maximum;
+        step: root.field.step;
+        exponential: root.exponential;
+        actual: root.field.value;
+        value <=> root.value;
+        of: root.field.id;
+        enabled: root.field.enabled;
+        property <int> turn: Gear.turn;
+        changed turn => { self.settle(); }
+        committed(v) => { Gear.change(root.field.id, v); }
+    }
+}
+
+component Line inherits VerticalLayout {
+    in-out property <Field> field;
+    in property <length> name-width: 190px;
+    callback pick(Field);
+    // 0 标题
+    if root.field.kind == 0: HorizontalLayout {
+        padding-top: 8px;
+        height: 32px;
+        Word { text: root.field.label; font-weight: Skin.classic ? 700 : 600; }
+    }
+    // 1 下拉列表、2 滑杆、4 颜色、8 文字：左边名称，右边控件。
+    if root.field.kind == 1 || root.field.kind == 2 || root.field.kind == 4 || root.field.kind == 8: HorizontalLayout {
+        height: 30px;
+        spacing: 8px;
+        if root.field.label != "": Word { width: root.name-width; text: root.field.label; color: root.field.enabled ? Skin.ink : Skin.quiet; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            if root.field.kind == 1 && Skin.classic: Combo {
+                label: root.field.label;
+                model: root.field.options;
+                index: root.field.value;
+                enabled: root.field.enabled;
+                selected(i) => { Gear.change(root.field.id, i); }
+            }
+            if root.field.kind == 1 && !Skin.classic: box := ModeBox {
+                height: 28px;
+                accessible-label: root.field.label;
+                model: root.field.options;
+                actual: root.field.value;
+                enabled: root.field.enabled;
+                property <int> turn: Gear.turn;
+                changed turn => { self.current-index = self.actual; }
+                chosen(i) => { Gear.change(root.field.id, i); }
+            }
+            if root.field.kind == 2: HorizontalLayout {
+                spacing: 8px;
+                track := Track { horizontal-stretch: 1; field: root.field; }
+                if !root.field.exponential: Word {
+                    width: 62px;
+                    horizontal-alignment: right;
+                    text: track.value == 0 && root.field.zero != "" ? root.field.zero : track.value * root.field.scale + root.field.base + root.field.text;
+                }
+                if root.field.exponential: Number {
+                    width: 62px;
+                    label: root.field.label;
+                    minimum: root.field.minimum;
+                    maximum: root.field.maximum;
+                    step: root.field.step;
+                    actual: track.value;
+                    of: root.field.id;
+                    enabled: root.field.enabled;
+                    committed(to) => { Gear.change(root.field.id, to); }
+                }
+            }
+            if root.field.kind == 4: Paint {
+                height: 22px;
+                value: root.field.value;
+                label: root.field.label;
+                enabled: root.field.enabled;
+                clicked => { root.pick(root.field); }
+            }
+            if root.field.kind == 8: Entry {
+                label: root.field.label;
+                value <=> root.field.text;
+                enabled: root.field.enabled;
+                edited(text) => { Gear.write(root.field.id, text); }
+            }
+        }
+    }
+    // 3 开关
+    if root.field.kind == 3: HorizontalLayout {
+        height: 30px;
+        VerticalLayout {
+            alignment: center;
+            if Skin.classic: Check { text: root.field.label; checked: root.field.value != 0; enabled: root.field.enabled; toggled(v) => { Gear.change(root.field.id, v ? 1 : 0); } }
+            if !Skin.classic: Switch { text: root.field.label; checked: root.field.value != 0; enabled: root.field.enabled; toggled(v) => { Gear.change(root.field.id, v ? 1 : 0); } }
+        }
+    }
+    // 5 互斥按钮、6 执行按钮
+    if root.field.kind == 5 || root.field.kind == 6: HorizontalLayout {
+        property <bool> tall: root.field.colors.length > 0;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        spacing: 6px;
+        for text[i] in root.field.options: Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            height: parent.tall ? 44px : 28px;
+            Press {
+                width: 100%;
+                height: 100%;
+                text: text;
+                active: root.field.kind == 5 && root.field.value == i;
+                enabled: root.field.enabled;
+                clicked => { Gear.change(root.field.id, i); }
+            }
+            if i < root.field.colors.length: Rectangle { x: 4px; y: parent.height - 6px; width: parent.width - 8px; height: 3px; border-radius: 1.5px; background: Words.paint(root.field.colors[i]); }
+            if root.field.removable && i < root.field.colors.length: Rectangle {
+                x: parent.width - 16px; y: 2px; width: 14px; height: 14px;
+                accessible-role: button;
+                accessible-label: @tr("Remove") + " " + text;
+                accessible-action-default => { Gear.change(root.field.id + "-delete", i); }
+                Text { text: "×"; color: remove.has-hover ? Classic.turbo : Skin.quiet; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+                remove := Hit { clicked => { Gear.change(root.field.id + "-delete", i); } }
+            }
+        }
+    }
+    // 7 色块
+    if root.field.kind == 7: HorizontalLayout {
+        height: 30px;
+        spacing: 5px;
+        alignment: start;
+        for color[i] in root.field.colors: VerticalLayout {
+            alignment: center;
+            Paint { width: 22px; height: 22px; value: color; label: @tr("Color") + " " + (i + 1); enabled: root.field.enabled; clicked => { Gear.change(root.field.id, i); } }
+        }
+    }
+}
+
+component Cap inherits Rectangle {
+    in property <KeyCap> key;
+    in property <int> index;
+    property <color> paint: Words.paint(root.index < Gear.frame.length ? Gear.frame[root.index] : root.key.paint);
+    property <bool> selected: Gear.selected-key == root.index;
+    background: root.paint;
+    border-radius: 3px;
+    border-width: root.selected ? 3px : touch.has-hover ? 2px : 1px;
+    border-color: root.selected ? Skin.mark : Skin.line;
+    accessible-role: button;
+    accessible-label: root.key.legend;
+    accessible-action-default => { Gear.change("key", root.index); }
+    Text {
+        text: root.key.legend;
+        font-size: 10px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        color: root.paint.red * 0.299 + root.paint.green * 0.587 + root.paint.blue * 0.114 > 140 ? black : white;
+        font-weight: root.key.bound ? 700 : 400;
+    }
+    if root.key.bound: Rectangle { x: parent.width * 0.25; y: parent.height - 7px; width: 50%; height: 2px; background: root.paint.red * 0.299 + root.paint.green * 0.587 + root.paint.blue * 0.114 > 140 ? black : white; }
+    touch := Hit { clicked => { Gear.change("key", root.index); } }
+    if root.key.tip != "": Tooltip { Tip { text: root.key.tip; } }
+}
+
+export component DeviceWindow inherits Window {
+    in property <bool> classic;
+    // 按键图的大小，单位是键宽。
+    in property <float> columns;
+    in property <float> lines;
+    title: Gear.title;
+    icon: @image-url("icons/app.png");
+    background: Skin.ground;
+    default-font-family: App.status.font != "" ? App.status.font : root.classic ? "Segoe UI" : "Bahnschrift";
+    default-font-size: Skin.size;
+    always-on-top: App.status.topmost;
+    forward-focus: keys;
+    property <bool> dark: Classic.dark;
+    changed dark => { App.themed(self.dark); }
+    changed classic => { Skin.classic = self.classic; }
+    init => { Skin.classic = self.classic; }
+    property <Field> picking;
+    property <bool> picker-open;
+    property <length> unit: 42px;
+    property <length> main: max(450px, Gear.has-keys ? root.columns * root.unit + 28px : 0px);
+    width: root.main + (Gear.side.length > 0 ? 290px : 0px);
+    height: min(Gear.limit, max(left.preferred-height, body.preferred-height, root.picker-open ? picker.needed : 0px));
+    changed height => { App.resized(); }
+    keys := FocusHome {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { if (root.picker-open) { picker.cancel(); } else { App.open-gadget(0); } return accept; }
+            reject
+        }
+    }
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: root.width;
+        content-height: max(left.preferred-height, body.preferred-height);
+        left := VerticalLayout {
+            x: 0; y: 0; width: 290px;
+            height: self.preferred-height;
+            visible: Gear.side.length > 0;
+            padding: 14px;
+            padding-right: 0px;
+            // `pictureMouseLayout`
+            if Gear.side.length > 0 && !Gear.has-keys: Rectangle {
+                height: 160px;
+                Image { height: 148px; width: 76px; source: @image-url("icons/mouse-layout.png"); colorize: Skin.ink; }
+            }
+            for row in Gear.side: Line { field <=> row; name-width: 104px; pick(row) => { root.picking = row; root.picker-open = true; } }
+        }
+        body := VerticalLayout {
+            x: Gear.side.length > 0 ? 290px : 0px; y: 0; width: root.main;
+            height: self.preferred-height;
+            padding: 14px;
+            if Gear.battery != "": HorizontalLayout {
+                height: 26px;
+                spacing: 6px;
+                alignment: start;
+                VerticalLayout { alignment: center; Image { width: 16px; height: 16px; source: @image-url("icons/battery.png"); colorize: Skin.ink; } }
+                Word { text: @tr("Battery State") + ": " + Gear.battery; }
+            }
+            for row in Gear.rows: Line { field <=> row; pick(row) => { root.picking = row; root.picker-open = true; } }
+            if Gear.has-keys: Rectangle {
+                height: root.lines * root.unit + 8px;
+                // `pictureAlly`：只有手柄同时有左栏和按键图。
+                if Gear.side.length > 0: Image {
+                    y: 1 * root.unit;
+                    width: parent.width - 3.8 * root.unit;
+                    height: parent.height - 1.2 * root.unit;
+                    source: @image-url("icons/ally.png");
+                    image-fit: contain;
+                }
+                for key[i] in Gear.keys: Cap {
+                    key: key;
+                    index: i;
+                    x: key.x * root.unit + 1px;
+                    y: key.y * root.unit + 5px;
+                    width: key.width * root.unit - 2px;
+                    height: key.height * root.unit - 2px;
+                }
+            }
+            // 灯板上现在的画面，图片、时钟和文字可以拖动。
+            if Gear.picture-shape > 0: Rectangle {
+                height: root.main * Gear.picture-shape;
+                Image {
+                    x: -14px;
+                    width: root.main;
+                    height: 100%;
+                    source: Gear.picture;
+                    image-fit: fill;
+                    accessible-role: image;
+                    accessible-label: Words.text("Anime Matrix");
+                    Grip {
+                        takes-focus: false;
+                        mouse-cursor: move;
+                        function send(phase: int) { Gear.drag(phase, self.mouse-x / self.width, self.mouse-y / self.height); }
+                        grabbed => { self.send(0); }
+                        moved => { self.send(1); }
+                        released => { self.send(2); }
+                        dropped => { self.send(2); }
+                    }
+                }
+            }
+            for row in Gear.below: Line { field <=> row; pick(row) => { root.picking = row; root.picker-open = true; } }
+        }
+    }
+    picker := ColorPicker {
+        x: 0; y: 0; width: 100%; height: 100%;
+        open: root.picker-open;
+        paint: root.picking.value;
+        back: Skin.ground;
+        fore: Skin.ink;
+        line: Skin.line;
+        picked(value) => { Gear.change(root.picking.id, value); }
+        closed => { root.picker-open = false; keys.focus(); }
+    }
+}

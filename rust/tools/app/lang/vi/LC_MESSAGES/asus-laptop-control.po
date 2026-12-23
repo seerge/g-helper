@@ -1,0 +1,644 @@
+msgid ""
+msgstr ""
+"Language: vi\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Gia tốc"
+
+msgid "Adaptive ANC"
+msgstr "ANC thích ứng"
+
+msgid "All"
+msgstr "Tất cả"
+
+msgid "Ally Controller"
+msgstr "Bộ điều khiển Ally"
+
+msgid "Always"
+msgstr "Luôn luôn"
+
+msgid "Ambient"
+msgstr "Âm thanh ngoài"
+
+msgid "Ambient light sensor"
+msgstr "Cảm biến ánh sáng môi trường"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Khóa góc / Tinh chỉnh"
+
+msgid "Animation"
+msgstr "Hoạt ảnh"
+
+msgid "Animation Direction"
+msgstr "Hướng hoạt ảnh"
+
+msgid "Animation Pattern"
+msgstr "Kiểu hiệu ứng"
+
+msgid "Animation Speed"
+msgstr "Tốc độ"
+
+msgid "Animations"
+msgstr "Hiệu ứng động"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Apply"
+msgstr "Áp dụng"
+
+msgid "Apply Fan Curve"
+msgstr "Áp dụng Đường cong quạt"
+
+msgid "Apply Power Limits"
+msgstr "Áp dụng Giới hạn công suất"
+
+msgid "Asus Services Running"
+msgstr "Dịch vụ Asus đang chạy"
+
+msgid "Audio"
+msgstr "Sóng nhạc"
+
+msgid "Auto"
+msgstr "Tự động"
+
+msgid "Auto Apply"
+msgstr "Áp dụng tự động"
+
+msgid "Auto Power Off After"
+msgstr "Tự động tắt nguồn sau"
+
+msgid "Awake"
+msgstr "Đang bật"
+
+msgid "BIOS and Driver Updates"
+msgstr "Cập nhật BIOS và driver"
+
+msgid "Back"
+msgstr "Nền"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Số giây để tắt đèn nền bàn phím(khi dùng pin)"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Số giây để tắt đèn bàn phím (khi cắm dây)"
+
+msgid "Balanced"
+msgstr "Cân bằng"
+
+msgid "Battery"
+msgstr "Pin"
+
+msgid "Battery Charge Limit"
+msgstr "Giới hạn sạc"
+
+msgid "Battery Health"
+msgstr "Sức khoẻ pin"
+
+msgid "Battery State"
+msgstr "Trạng thái pin"
+
+msgid "Battery level indicator"
+msgstr "Chỉ báo mức pin"
+
+msgid "Binary Banner"
+msgstr "Nhị phân"
+
+msgid "Black and white tray icon"
+msgstr "Logo đen trắng ở thanh tác vụ"
+
+msgid "Boom"
+msgstr "Cần"
+
+msgid "Boot"
+msgstr "Khởi động"
+
+msgid "Boot Sound"
+msgstr "Tiếng ROG khi bật máy"
+
+msgid "Breathe"
+msgstr "Hơi thở"
+
+msgid "Bright"
+msgstr "Sáng"
+
+msgid "Brightness"
+msgstr "Độ sáng"
+
+msgid "Brightness Down"
+msgstr "Giảm độ sáng"
+
+msgid "Brightness Up"
+msgstr "Tăng độ sáng"
+
+msgid "CPU Boost"
+msgstr "Tăng tốc CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Cấu hình lõi CPU"
+
+msgid "CPU Fan Profile"
+msgstr "Cấu hình Quạt CPU"
+
+msgid "Calibrate"
+msgstr "Cân chỉnh"
+
+msgid "Charge"
+msgstr "Sạc"
+
+msgid "Clamp to Grid"
+msgstr "Bám lưới"
+
+msgid "Clock"
+msgstr "Đồng hồ"
+
+msgid "Clockwise"
+msgstr "Chiều kim đồng hồ"
+
+msgid "Color"
+msgstr "Màu"
+
+msgid "Color Cycle"
+msgstr "Chuyển màu"
+
+msgid "Comet"
+msgstr "Sao chổi"
+
+msgid "Contrast"
+msgstr "Độ tương phản"
+
+msgid "Controller"
+msgstr "Bộ điều khiển"
+
+msgid "Core Clock Offset"
+msgstr "Bù trừ Tốc độ Nhân GPU"
+
+msgid "Counterclockwise"
+msgstr "Ngược chiều kim đồng hồ"
+
+msgid "Custom"
+msgstr "Tuỳ chỉnh"
+
+msgid "Deceleration"
+msgstr "Giảm tốc"
+
+msgid "Default"
+msgstr "Mặc định"
+
+msgid "Dim"
+msgstr "Sáng mờ"
+
+msgid "Dim on low battery"
+msgstr "Giảm sáng khi pin yếu"
+
+msgid "Disable Controller"
+msgstr "Tắt điều khiển"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Tắt PCIe Link State Management (khi cắm sạc)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Tắt mạng khi ở Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Tắt khi không cắm sạc"
+
+msgid "Disable on lid close"
+msgstr "Tắt khi gập máy xuống"
+
+msgid "Disable screen overdrive"
+msgstr "Tắt Overdrive"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Tắt chế độ ngủ khi đóng nắp lúc đang cắm sạc và có màn hình ngoài kết nối"
+
+msgid "Disables dGPU to save battery"
+msgstr "Tắt GPU rời để tiết kiệm pin"
+
+msgid "Dock"
+msgstr "Dock kết nối"
+
+msgid "Download"
+msgstr "Tải xuống"
+
+msgid "Drivers and Software"
+msgstr "Driver và phần mềm"
+
+msgid "Dynamic Boost"
+msgstr "Tăng tốc năng động"
+
+msgid "Eco"
+msgstr "Tiết kiệm"
+
+msgid "Enables dGPU for standard use"
+msgstr "Bật GPU rời song song với GPU tích hợp"
+
+msgid "Energy Settings"
+msgstr "Các chế độ năng lượng"
+
+msgid "Equalizer"
+msgstr "Bộ chỉnh âm"
+
+msgid "Export Profile"
+msgstr "Xuất cấu hình ra file"
+
+msgid "External"
+msgstr "Gắn ngoài"
+
+msgid "Extra"
+msgstr "Thêm"
+
+msgid "Extra Settings"
+msgstr "Cài đặt bổ sung"
+
+msgid "Factory Defaults"
+msgstr "Đặt về mặc định"
+
+msgid "Fan"
+msgstr "Quạt"
+
+msgid "Fan Curves"
+msgstr "Chế độ Quạt"
+
+msgid "Fans + Power"
+msgstr "Quạt + Công suất"
+
+msgid "Fans and Power"
+msgstr "Quạt và Công suất"
+
+msgid "Fast"
+msgstr "Nhanh"
+
+msgid "Fill All"
+msgstr "Tô tất cả"
+
+msgid "GPU Fan Profile"
+msgstr "Cấu hình Quạt GPU"
+
+msgid "GPU Mode"
+msgstr "Chế độ GPU"
+
+msgid "GPU Power"
+msgstr "Chế độ điện GPU"
+
+msgid "GPU Settings"
+msgstr "Cài đặt GPU"
+
+msgid "High"
+msgstr "Cao"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Giữ SHIFT để kéo tất cả các điểm cùng lúc"
+
+msgid "Hysteresis Down"
+msgstr "Trễ giảm"
+
+msgid "Hysteresis Up"
+msgstr "Trễ tăng"
+
+msgid "Image Rotation"
+msgstr "Xoay Hình Ảnh"
+
+msgid "Import Profile"
+msgstr "Nhập cấu hình từ file"
+
+msgid "Inline"
+msgstr "Trên dây"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Cài đặt driver PawnIO (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Tắt GPU khi dùng sạc Type-C ở Chế độ Tối ưu"
+
+msgid "Keep app window always on top"
+msgstr "Giữ cửa sổ ở trên cùng"
+
+msgid "Key Bindings"
+msgstr "Tổ hợp phím"
+
+msgid "Keyboard"
+msgstr "Bàn phím"
+
+msgid "Keys"
+msgstr "Phím"
+
+msgid "Keystone Sound"
+msgstr "Âm thanh Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Đèn báo LED"
+
+msgid "Laptop Backlight"
+msgstr "Độ sáng đèn nền"
+
+msgid "Laptop Keyboard"
+msgstr "Bàn phím Laptop"
+
+msgid "Left Stick Deadzones"
+msgstr "Deadzone stick trái"
+
+msgid "Left Trigger Deadzones"
+msgstr "Deadzone trigger trái"
+
+msgid "Lid"
+msgstr "Màn gập"
+
+msgid "Lightbar"
+msgstr "Thanh sáng"
+
+msgid "Lighting"
+msgstr "Ánh sáng"
+
+msgid "Lighting Mode"
+msgstr "Chế độ sáng"
+
+msgid "Lock Screen"
+msgstr "Màn hình khoá"
+
+msgid "Logo"
+msgstr "Biểu tượng"
+
+msgid "Low"
+msgstr "Thấp"
+
+msgid "Low Battery Warning at"
+msgstr "Cảnh báo pin yếu ở"
+
+msgid "Low battery alert"
+msgstr "Cảnh báo pin yếu"
+
+msgid "Max"
+msgstr "Cao"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Tần số quét tối đa để có độ trễ thấp"
+
+msgid "Medium"
+msgstr "Vừa"
+
+msgid "Memory Clock Offset"
+msgstr "Bù trừ Tốc độ RAM GPU"
+
+msgid "Memory assigned to iGPU"
+msgstr "Bộ nhớ chuyển cho iGPU"
+
+msgid "Microphone"
+msgstr "Micro"
+
+msgid "Mid"
+msgstr "Trung bình"
+
+msgid "Mid Fan Profile"
+msgstr "Cấu hình Quạt giữa"
+
+msgid "Minute"
+msgstr "Phút"
+
+msgid "Minutes"
+msgstr "Phút"
+
+msgid "Mode"
+msgstr "Chế độ Hiệu suất"
+
+msgid "Mute Mic"
+msgstr "Tắt Mic"
+
+msgid "Never"
+msgstr "Không bao giờ"
+
+msgid "No"
+msgstr "Không"
+
+msgid "Noise Reduction"
+msgstr "Giảm ồn"
+
+msgid "Normal"
+msgstr "Bình thường"
+
+msgid "Off"
+msgstr "Tắt"
+
+msgid "On"
+msgstr "Bật"
+
+msgid "On Always"
+msgstr "Luôn bật"
+
+msgid "On Battery"
+msgstr "Khi dùng pin"
+
+msgid "One time charge to 100%"
+msgstr "Sạc 1 lần đến 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Mở cửa sổ GHelper_Rust"
+
+msgid "Optimal Display Brightness"
+msgstr "Độ sáng màn hình tối ưu"
+
+msgid "Optimized"
+msgstr "Tối ưu"
+
+msgid "Other"
+msgstr "Khác"
+
+msgid "Picture"
+msgstr "Hình ảnh"
+
+msgid "Picture / Gif"
+msgstr "Ảnh tĩnh / Ảnh động"
+
+msgid "Play / Pause"
+msgstr "Phát / Dừng"
+
+msgid "Power"
+msgstr "Nguồn"
+
+msgid "Power Limits"
+msgstr "Giới hạn công suất"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Ngăn các thiết bị PCIe vào trạng thái nhàn rỗi tiết kiệm điện.\nKhuyến nghị nếu bạn gặp tình trạng treo ngẫu nhiên hoặc phần cứng không phản hồi."
+
+msgid "Primary"
+msgstr "Chính"
+
+msgid "PrintScreen"
+msgstr "Chụp màn hình"
+
+msgid "Profile"
+msgstr "Hồ sơ"
+
+msgid "Prompt Sound"
+msgstr "Âm báo"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Rainbow"
+msgstr "Cầu vồng"
+
+msgid "Random"
+msgstr "Ngẫu nhiên"
+
+msgid "React"
+msgstr "Phản ứng"
+
+msgid "Read Limits"
+msgstr "Đọc giới hạn"
+
+msgid "Rear Light"
+msgstr "Đèn mặt sau"
+
+msgid "Reset"
+msgstr "Đặt lại"
+
+msgid "Rog Logo"
+msgstr "Logo ROG"
+
+msgid "Rotate 180°"
+msgstr "Xoay 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Chỉ dùng GPU rời, tối đa hóa FPS"
+
+msgid "Run on Startup"
+msgstr "Chạy khi khởi động"
+
+msgid "Screen"
+msgstr "Màn hình"
+
+msgid "Scrollwheel"
+msgstr "Con lăn chuột"
+
+msgid "Secondary"
+msgstr "Phụ"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Chuyển về {0}Hz khi không cắm sạc và 120Hz khi cắm sạc"
+
+msgid "Shutdown"
+msgstr "Tắt nguồn"
+
+msgid "Sidetone"
+msgstr "Âm phản hồi"
+
+msgid "Silent"
+msgstr "Im lặng"
+
+msgid "Sleep"
+msgstr "Ngủ"
+
+msgid "Sleep animation"
+msgstr "Hiệu ứng khi ngủ"
+
+msgid "Slow"
+msgstr "Chậm"
+
+msgid "Standard"
+msgstr "Tiêu chuẩn"
+
+msgid "Startup and shutdown animation"
+msgstr "Hiệu ứng khi khởi động và tắt máy"
+
+msgid "Static"
+msgstr "Tĩnh"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Ngưng tất cả app dùng GPU khi đổi sang chế độ Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Dừng/khởi động dịch vụ NVIDIA theo trạng thái dGPU"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Dừng các dịch vụ NVIDIA khi GPU rời bị tắt\nvà tự khởi động lại khi GPU được bật"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Ngăn các tác vụ nền như Windows Update\nlàm nóng máy khi ngủ và làm cạn pin."
+
+msgid "Strobe"
+msgstr "Nhấp nháy"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Chuyển về Tiết kiệm khi dùng pin và Tiêu chuẩn khi cắm sạc"
+
+msgid "Sync with laptop"
+msgstr "Đồng bộ với laptop"
+
+msgid "System Default"
+msgstr "Mặc định hệ thống"
+
+msgid "Temperature Target"
+msgstr "Nhiệt độ đích"
+
+msgid "Test Layout"
+msgstr "Bố cục thử"
+
+msgid "Thank You"
+msgstr "Cảm ơn"
+
+msgid "Toggle Aura"
+msgstr "Bật tắt Aura"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Bật tắt Miniled(Nếu có hỗ trợ)"
+
+msgid "Toggle Screen"
+msgstr "Bật tắt màn hình"
+
+msgid "Turned off"
+msgstr "Đã tắt"
+
+msgid "Ultimate"
+msgstr "Tối thượng"
+
+msgid "Version"
+msgstr "Phiên bản"
+
+msgid "Very High"
+msgstr "Rất cao"
+
+msgid "Very Low"
+msgstr "Rất thấp"
+
+msgid "Voice Prompt Language"
+msgstr "Ngôn ngữ thông báo giọng nói"
+
+msgid "Volume Down"
+msgstr "Giảm âm lượng"
+
+msgid "Volume Mute"
+msgstr "Tắt âm lượng"
+
+msgid "Volume Up"
+msgstr "Tăng âm lượng"
+
+msgid "Yes"
+msgstr "Có"
+
+msgid "dGPU exclusive"
+msgstr "Chỉ dùng GPU rời"
+
+msgid "iGPU + dGPU"
+msgstr "GPU tích hợp + GPU rời"
+
+msgid "iGPU only"
+msgstr "Chỉ dùng GPU tích hợp"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Tần số quét {0}Hz để tiết kiệm pin"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Vừa phải"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Tắt"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Chế độ Hiệu suất"

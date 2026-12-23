@@ -1,0 +1,584 @@
+msgid ""
+msgstr ""
+"Language: ro\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Accelerare"
+
+msgid "Adaptive ANC"
+msgstr "ANC adaptiv"
+
+msgid "All"
+msgstr "Toate"
+
+msgid "Always"
+msgstr "Întotdeauna"
+
+msgid "Ambient"
+msgstr "Ambiental"
+
+msgid "Ambient light sensor"
+msgstr "Senzor de lumină ambientală"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Aliniere unghi / Reglare"
+
+msgid "Animation"
+msgstr "Animație"
+
+msgid "Animation Direction"
+msgstr "Direcție animație"
+
+msgid "Animation Pattern"
+msgstr "Model de animație"
+
+msgid "Animation Speed"
+msgstr "Viteza animației"
+
+msgid "Animations"
+msgstr "Animații"
+
+msgid "Anime Matrix"
+msgstr "Matricea Anime"
+
+msgid "Apply"
+msgstr "Aplică"
+
+msgid "Apply Fan Curve"
+msgstr "Aplicați curba"
+
+msgid "Apply Power Limits"
+msgstr "Aplică limitele de putere"
+
+msgid "Asus Services Running"
+msgstr "Servicii Asus în derulare"
+
+msgid "Audio"
+msgstr "Vizualizator audio"
+
+msgid "Auto"
+msgstr "Automat"
+
+msgid "Auto Apply"
+msgstr "Aplicare automată"
+
+msgid "Auto Power Off After"
+msgstr "Oprire automată după"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Auto Toggle Mod Clamshell"
+
+msgid "Awake"
+msgstr "Treaz"
+
+msgid "BIOS and Driver Updates"
+msgstr "Actualizări BIOS și Driver"
+
+msgid "Back"
+msgstr "Fundal"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Timp oprire iluminare pe baterie"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Timp oprire iluminare când e conectat"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Timeout iluminare conectat / bateria"
+
+msgid "Balanced"
+msgstr "Echilibrat"
+
+msgid "Battery"
+msgstr "Baterie"
+
+msgid "Battery Charge Limit"
+msgstr "Limita de încărcare a bateriei"
+
+msgid "Battery Health"
+msgstr "Sănătatea bateriei"
+
+msgid "Battery State"
+msgstr "Starea bateriei"
+
+msgid "Battery level indicator"
+msgstr "Indicator nivel baterie"
+
+msgid "Boom"
+msgstr "Pe braț"
+
+msgid "Boot"
+msgstr "Pornire"
+
+msgid "Boot Sound"
+msgstr "Sunet la pornire"
+
+msgid "Breathe"
+msgstr "Respirație"
+
+msgid "Bright"
+msgstr "Luminos"
+
+msgid "Brightness"
+msgstr "Luminozitate"
+
+msgid "Brightness Down"
+msgstr "Scăderea luminozității"
+
+msgid "Brightness Up"
+msgstr "Mărirea luminozității"
+
+msgid "Button Response"
+msgstr "Răspuns buton"
+
+msgid "CPU Boost"
+msgstr "Accelerare CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Configurare nuclee CPU"
+
+msgid "CPU Fan Profile"
+msgstr "Profil ventilator CPU"
+
+msgid "Calibrate"
+msgstr "Calibrează"
+
+msgid "Charge"
+msgstr "Încărcare"
+
+msgid "Clamp to Grid"
+msgstr "La grilă"
+
+msgid "Clock"
+msgstr "Ceas"
+
+msgid "Clockwise"
+msgstr "În sensul acelor de ceas"
+
+msgid "Color"
+msgstr "Culoare"
+
+msgid "Color Cycle"
+msgstr "Ciclu de culori"
+
+msgid "Comet"
+msgstr "Cometă"
+
+msgid "Counterclockwise"
+msgstr "În sens invers acelor de ceas"
+
+msgid "Custom"
+msgstr "Personalizat"
+
+msgid "Deceleration"
+msgstr "Decelerare"
+
+msgid "Default"
+msgstr "Implicit"
+
+msgid "Dim on low battery"
+msgstr "Estompare la baterie descărcată"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Dezactivează gestionarea stării legăturii PCIe (la priză)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Dezactivează rețeaua în Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Dezactivează când bateria e folosită"
+
+msgid "Disable screen overdrive"
+msgstr "Dezactivează screen overdrive"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Dezactivează somnul la închiderea capacului când este la priză și monitorul extern este conectat"
+
+msgid "Disables dGPU to save battery"
+msgstr "Dezactivează dGPU pentru a economisi bateria"
+
+msgid "Download"
+msgstr "Descarcă"
+
+msgid "Drivers and Software"
+msgstr "Drivers și Aplicații"
+
+msgid "Enables dGPU for standard use"
+msgstr "Activează dGPU pentru uz standard"
+
+msgid "Energy Settings"
+msgstr "Setări energie"
+
+msgid "Equalizer"
+msgstr "Egalizator"
+
+msgid "External"
+msgstr "Extern"
+
+msgid "Extra Settings"
+msgstr "Setări suplimentare"
+
+msgid "Factory Defaults"
+msgstr "Setările implicite ale fabricii"
+
+msgid "Fan"
+msgstr "Vent"
+
+msgid "Fan Curves"
+msgstr "Curbe ventilator"
+
+msgid "Fans and Power"
+msgstr "Vent. și putere"
+
+msgid "Fast"
+msgstr "Rapid"
+
+msgid "Fill All"
+msgstr "Umple tot"
+
+msgid "GPU Fan Profile"
+msgstr "Profil ventilator GPU"
+
+msgid "GPU Mode"
+msgstr "Modul GPU"
+
+msgid "GPU Settings"
+msgstr "Setări GPU"
+
+msgid "High"
+msgstr "Ridicat"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Țineți apăsat SHIFT pentru a trage toate punctele împreună"
+
+msgid "Hysteresis Down"
+msgstr "Histerezis jos"
+
+msgid "Hysteresis Up"
+msgstr "Histerezis sus"
+
+msgid "Inline"
+msgstr "Pe cablu"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Instalează driver PawnIO (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Păstraţi GPU dezactivat când încărcătorul USB-C e folosit în modul Optimized"
+
+msgid "Keep app window always on top"
+msgstr "Păstrează aplicația mereu deasupra"
+
+msgid "Key Bindings"
+msgstr "Asocieri taste"
+
+msgid "Keyboard"
+msgstr "Tastatură"
+
+msgid "Keys"
+msgstr "Taste"
+
+msgid "Keystone Sound"
+msgstr "Sunet Keystone"
+
+msgid "Laptop Backlight"
+msgstr "Lumina de fundal"
+
+msgid "Laptop Keyboard"
+msgstr "Tastatură Laptop"
+
+msgid "Lid"
+msgstr "Capac"
+
+msgid "Lift Off Distance"
+msgstr "Distanța de oprire"
+
+msgid "Lighting"
+msgstr "Iluminare"
+
+msgid "Lighting Mode"
+msgstr "Mod iluminare"
+
+msgid "Logo"
+msgstr "Logo-ul"
+
+msgid "Low"
+msgstr "Scăzut"
+
+msgid "Low Battery Warning at"
+msgstr "Avertizare baterie scăzută la"
+
+msgid "Low battery alert"
+msgstr "Alertă baterie descărcată"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Rata maximă de reîmprospătare pentru latență mai mică"
+
+msgid "Medium"
+msgstr "Mediu"
+
+msgid "Memory assigned to iGPU"
+msgstr "Memorie alocată iGPU-ului"
+
+msgid "Microphone"
+msgstr "Microfon"
+
+msgid "Mid Fan Profile"
+msgstr "Profil mediu ventilator"
+
+msgid "Minute"
+msgstr "Minut"
+
+msgid "Minutes"
+msgstr "Minute"
+
+msgid "Mode"
+msgstr "Mod"
+
+msgid "Mute Mic"
+msgstr "Oprire microfon"
+
+msgid "Never"
+msgstr "Niciodată"
+
+msgid "New updates"
+msgstr "Actualizări noi"
+
+msgid "No"
+msgstr "Nu"
+
+msgid "No new updates"
+msgstr "Nu există actualizări noi"
+
+msgid "Noise Reduction"
+msgstr "Reducerea zgomotului"
+
+msgid "Off"
+msgstr "Oprit"
+
+msgid "On"
+msgstr "Pornit"
+
+msgid "On Always"
+msgstr "Mereu activat"
+
+msgid "On Battery"
+msgstr "Pe baterie"
+
+msgid "One time charge to 100%"
+msgstr "Încarcă o dată la 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Deschide fereastra GHelper_Rust"
+
+msgid "Optimal Display Brightness"
+msgstr "Luminozitate optimă a ecranului"
+
+msgid "Optimized"
+msgstr "Optimizat"
+
+msgid "Other"
+msgstr "Altele"
+
+msgid "Performance"
+msgstr "Performanță"
+
+msgid "Picture"
+msgstr "Imagine"
+
+msgid "Picture / Gif"
+msgstr "Poză / Gif"
+
+msgid "Play / Pause"
+msgstr "Redare / Pauză"
+
+msgid "Polling Rate"
+msgstr "Rată sondaj"
+
+msgid "Power"
+msgstr "Alimentare"
+
+msgid "Power Limits"
+msgstr "Limite de putere"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Împiedică dispozitivele PCIe să intre în stări inactive cu consum redus.\nRecomandat dacă întâmpinați blocaje aleatorii sau hardware care nu răspunde."
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Ton de avertizare"
+
+msgid "Quit"
+msgstr "Închide"
+
+msgid "Rainbow"
+msgstr "Curcubeu"
+
+msgid "Random"
+msgstr "Aleatoriu"
+
+msgid "React"
+msgstr "Reacție"
+
+msgid "Read Limits"
+msgstr "Citește limite"
+
+msgid "Rear Light"
+msgstr "Iluminare spate"
+
+msgid "Rog Logo"
+msgstr "Logo-ul ROG"
+
+msgid "Rotate 180°"
+msgstr "Rotire 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Rutează ecranul laptop-ului spre dGPU, maximizând FPS"
+
+msgid "Run on Startup"
+msgstr "Rulează la pornirea sistemului"
+
+msgid "Screen"
+msgstr "Ecran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Scade luminozitate Screenpad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Mărește luminozitate Screenpad"
+
+msgid "Scrollwheel"
+msgstr "Rotiță scroll"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Setează ecranul la {0}Hz pentru a economisi bateria, și înapoi cât se încarcă"
+
+msgid "Shutdown"
+msgstr "Oprire"
+
+msgid "Sidetone"
+msgstr "Retur voce"
+
+msgid "Silent"
+msgstr "Silențios"
+
+msgid "Sleep"
+msgstr "Somn"
+
+msgid "Sleep animation"
+msgstr "Animație în repaus"
+
+msgid "Slow"
+msgstr "Încet"
+
+msgid "Startup and shutdown animation"
+msgstr "Animație la pornire și oprire"
+
+msgid "Stop GPU Applications"
+msgstr "Oprește aplicațiile care folosesc GPU"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Opriți toate aplicațiile care folosesc GPU când treceți în modul Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Oprește/pornește serviciile NVIDIA în funcție de starea dGPU"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Oprește serviciile NVIDIA când GPU-ul dedicat este dezactivat\nși le repornește automat când GPU-ul este activat"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Împiedică sarcinile din fundal, precum Windows Update,\nsă încălzească laptopul adormit și să descarce bateria."
+
+msgid "Strobe"
+msgstr "Stroboscop"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Schimbă la modul Eco pe baterie și la Standard când este conectat"
+
+msgid "Sync with laptop"
+msgstr "Sincronizează cu laptopul"
+
+msgid "Synchronize with mouse"
+msgstr "Sincronizare cu mouse-ul"
+
+msgid "System Default"
+msgstr "Implicit sistem"
+
+msgid "Temperature Target"
+msgstr "Temperatura țintă"
+
+msgid "Test Layout"
+msgstr "Aspect de test"
+
+msgid "Thank You"
+msgstr "Mulțumesc"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Timp până la Hibernare în mod repaus pe baterie"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Toggle Miniled (dacă e suportat)"
+
+msgid "Toggle Screen"
+msgstr "Toggle Ecran"
+
+msgid "Turned off"
+msgstr "Dezactivat"
+
+msgid "Underglow"
+msgstr "Iluminare de jos"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting este o funcțiune experimentală și riscantă. Dacă valorile aplicate sunt prea mici pentru hardware-ul dumneavoastră, acesta poate deveni instabil, a se opri sau să corupă datele. Dacă vrei să încerci - mai întâi începe de la valori mici, apasă Aplică și testează ce funcționează pentru tine."
+
+msgid "Updates"
+msgstr "Actualizări"
+
+msgid "Version"
+msgstr "Versiune"
+
+msgid "Very High"
+msgstr "Ridicat+"
+
+msgid "Very Low"
+msgstr "Scăzut-"
+
+msgid "Voice Prompt Language"
+msgstr "Limba mesajelor vocale"
+
+msgid "Volume Down"
+msgstr "Buton scădere volum"
+
+msgid "Volume Mute"
+msgstr "Buton dezactivare sunet"
+
+msgid "Volume Up"
+msgstr "Buton mărire volum"
+
+msgid "Yes"
+msgstr "Da"
+
+msgid "dGPU exclusive"
+msgstr "exclusiv dGPU"
+
+msgid "iGPU only"
+msgstr "Doar iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz rată de reîmprospătare pentru a economisi bateria"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Mediu"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Oprit"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Mod"

@@ -1,0 +1,799 @@
+msgid ""
+msgstr ""
+"Language: pt-PT\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Aceleração"
+
+msgid "Adaptive ANC"
+msgstr "ANC adaptativo"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "Ally Controller"
+msgstr "Controlador Ally"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "Ambient"
+msgstr "Ambiente"
+
+msgid "Ambient light sensor"
+msgstr "Sensor de luz ambiente"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "O modo ambiente pode aumentar o uso de recursos"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Alinhamento de ângulo / Ajuste"
+
+msgid "Animation"
+msgstr "Animação"
+
+msgid "Animation Direction"
+msgstr "Direção da animação"
+
+msgid "Animation Pattern"
+msgstr "Padrão de animação"
+
+msgid "Animation Speed"
+msgstr "Velocidade da Animação"
+
+msgid "Animations"
+msgstr "Animações"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Apply Fan Curve"
+msgstr "Aplicar a curva"
+
+msgid "Apply Power Limits"
+msgstr "Aplicar as limitações de energia"
+
+msgid "Asus Services Running"
+msgstr "Serviços da Asus em execução"
+
+msgid "Audio"
+msgstr "Visualizador de áudio"
+
+msgid "Auto"
+msgstr "Automático"
+
+msgid "Auto Apply"
+msgstr "Aplicar automaticamente"
+
+msgid "Auto Power Off After"
+msgstr "Desligar automaticamente após"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Alternar automaticamente o Modo Clamshell"
+
+msgid "Awake"
+msgstr "Acordado"
+
+msgid "BIOS and Driver Updates"
+msgstr "Atualizações de Drivers e da BIOS"
+
+msgid "Back"
+msgstr "Fundo"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Desligar o ecrã após (em Bateria)"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Desligar o ecrã após (ligado à corrente)"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Tempo de retroiluminação ligado / bateria"
+
+msgid "Balanced"
+msgstr "Equilibrado"
+
+msgid "Battery"
+msgstr "Bateria"
+
+msgid "Battery Charge Limit"
+msgstr "Limite de carga"
+
+msgid "Battery Health"
+msgstr "Estado da bateria"
+
+msgid "Battery Level"
+msgstr "Nível da Bateria"
+
+msgid "Battery State"
+msgstr "Estado da bateria"
+
+msgid "Battery level indicator"
+msgstr "Indicador de nível da bateria"
+
+msgid "Binary Banner"
+msgstr "Bandeira Binária"
+
+msgid "Binding"
+msgstr "Vinculação"
+
+msgid "Bit Stream"
+msgstr "Fluxo de Bits"
+
+msgid "Black and white tray icon"
+msgstr "Ícone da bandeja a preto e branco"
+
+msgid "Boom"
+msgstr "Haste"
+
+msgid "Boot"
+msgstr "Ao ligar"
+
+msgid "Boot Sound"
+msgstr "Som de ligar"
+
+msgid "Bounce"
+msgstr "Saltar"
+
+msgid "Breathe"
+msgstr "Respiração"
+
+msgid "Bright"
+msgstr "Brilho"
+
+msgid "Brightness"
+msgstr "Nível do brilho"
+
+msgid "Brightness Down"
+msgstr "Diminuir o brilho"
+
+msgid "Brightness Up"
+msgstr "Aumentar o brilho"
+
+msgid "Button Response"
+msgstr "Resposta do botão"
+
+msgid "Buzzer"
+msgstr "Campainha"
+
+msgid "CPU Boost"
+msgstr "Turbo do CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Configuração de núcleos do CPU"
+
+msgid "CPU Fan Profile"
+msgstr "Perfil da Ventoinha do CPU"
+
+msgid "Calibrate"
+msgstr "Calibrar"
+
+msgid "Can't check local version"
+msgstr "Não é possível verificar a versão local"
+
+msgid "Charge"
+msgstr "Carga"
+
+msgid "Clamp to Grid"
+msgstr "Ajustar à grelha"
+
+msgid "Clock"
+msgstr "Relógio"
+
+msgid "Clockwise"
+msgstr "No sentido horário"
+
+msgid "Color"
+msgstr "Cor"
+
+msgid "Color Cycle"
+msgstr "Ciclo de cores"
+
+msgid "Comet"
+msgstr "Cometa"
+
+msgid "Contrast"
+msgstr "Contraste"
+
+msgid "Controller"
+msgstr "Controlador"
+
+msgid "Core Clock Offset"
+msgstr "Frequência da GPU"
+
+msgid "Counterclockwise"
+msgstr "No sentido anti-horário"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Deceleration"
+msgstr "Desaceleração"
+
+msgid "Default"
+msgstr "Padrão"
+
+msgid "Dim"
+msgstr "Escuro"
+
+msgid "Dim on low battery"
+msgstr "Esbater com bateria fraca"
+
+msgid "Disable Controller"
+msgstr "Desativar Controlador"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Desativar gestão de estado da ligação PCIe (ligado à corrente)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Desativar rede no Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Desligar em bateria"
+
+msgid "Disable on lid close"
+msgstr "Desativar ao fechar a tampa"
+
+msgid "Disable screen overdrive"
+msgstr "Desativar o overdrive do ecrã"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Desativar suspensão ao fechar a tampa quando ligado à corrente e com monitor externo ligado"
+
+msgid "Disables dGPU to save battery"
+msgstr "Desativar o dGPU para poupar energia"
+
+msgid "Donate"
+msgstr "Doar"
+
+msgid "Download"
+msgstr "Transferir"
+
+msgid "Download Color Profiles"
+msgstr "Descarregar Perfis de Cor"
+
+msgid "Drivers and Software"
+msgstr "Drivers e Software"
+
+msgid "Dynamic Boost"
+msgstr "Boost dinâmico"
+
+msgid "Eco"
+msgstr "Económico"
+
+msgid "Enables dGPU for standard use"
+msgstr "Liga o dGPU para uso padrão"
+
+msgid "Energy Settings"
+msgstr "Configurações de Energia"
+
+msgid "Equalizer"
+msgstr "Equalizador"
+
+msgid "Export Profile"
+msgstr "Exportar Perfil"
+
+msgid "External"
+msgstr "Externo"
+
+msgid "Extra"
+msgstr "Adicional"
+
+msgid "Extra Settings"
+msgstr "Configurações adicionais"
+
+msgid "Factory Defaults"
+msgstr "Padrão de fábrica"
+
+msgid "Fan Curves"
+msgstr "Curvas das Ventoinhas"
+
+msgid "Fans + Power"
+msgstr "Ventoinhas + Potência"
+
+msgid "Fans and Power"
+msgstr "Ventoinhas e Potência"
+
+msgid "Fast"
+msgstr "Rápido"
+
+msgid "Fill All"
+msgstr "Preencher tudo"
+
+msgid "Flicker-free Dimming"
+msgstr "Atenuação sem cintilação"
+
+msgid "Flow"
+msgstr "Fluxo"
+
+msgid "Flux"
+msgstr "Fluxo"
+
+msgid "GPU Fan Profile"
+msgstr "Perfil da Ventoinha da GPU"
+
+msgid "GPU Mode"
+msgstr "Modo da GPU"
+
+msgid "GPU Power"
+msgstr "Potência da GPU"
+
+msgid "GPU Settings"
+msgstr "Parâmetros de GPU"
+
+msgid "Game Over"
+msgstr "Fim do Jogo"
+
+msgid "Hazard"
+msgstr "Perigo"
+
+msgid "High"
+msgstr "Alto"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Mantenha SHIFT premido para arrastar todos os pontos em conjunto"
+
+msgid "Hysteresis Down"
+msgstr "Histerese descida"
+
+msgid "Hysteresis Up"
+msgstr "Histerese subida"
+
+msgid "Image Rotation"
+msgstr "Rotação de imagem"
+
+msgid "Import Profile"
+msgstr "Importar perfil"
+
+msgid "Inline"
+msgstr "No cabo"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Instalar driver PawnIO (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Interligação"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Manter a GPU desativada ao usar um carregador USB-C no modo Otimizado"
+
+msgid "Keep app window always on top"
+msgstr "Manter a janela do aplicativo sempre no topo"
+
+msgid "Key Bindings"
+msgstr "Combinações de teclas"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Keys"
+msgstr "Teclas"
+
+msgid "Keystone Sound"
+msgstr "Som do Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Indicadores de Estado LED"
+
+msgid "Laptop Backlight"
+msgstr "Configurações de iluminação"
+
+msgid "Laptop Keyboard"
+msgstr "Teclado"
+
+msgid "Left Stick Deadzones"
+msgstr "Zonas Mortas do Manípulo Esquerdo"
+
+msgid "Left Trigger Deadzones"
+msgstr "Zonas Mortas do Gatilho Esquerdo"
+
+msgid "Legend"
+msgstr "Legenda"
+
+msgid "Lid"
+msgstr "Tampa"
+
+msgid "Lift Off Distance"
+msgstr "Distância de Lift Off"
+
+msgid "Lightbar"
+msgstr "Barra de Luz"
+
+msgid "Lighting"
+msgstr "Iluminação"
+
+msgid "Lighting Mode"
+msgstr "Modo de iluminação"
+
+msgid "Loading"
+msgstr "A carregar"
+
+msgid "Lock Screen"
+msgstr "Ecrã de bloqueio"
+
+msgid "Low"
+msgstr "Baixo"
+
+msgid "Low Battery Warning at"
+msgstr "Aviso de bateria fraca"
+
+msgid "Low battery alert"
+msgstr "Alerta de bateria fraca"
+
+msgid "Max"
+msgstr "Máximo"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Taxa de atualização máxima e menor latência"
+
+msgid "Medium"
+msgstr "Médio"
+
+msgid "Memory Clock Offset"
+msgstr "Frequência da Memória"
+
+msgid "Memory assigned to iGPU"
+msgstr "Memória Alocada à iGPU"
+
+msgid "Microphone"
+msgstr "Microfone"
+
+msgid "Mid"
+msgstr "Médio"
+
+msgid "Mid Fan Profile"
+msgstr "Perfil da Ventoinha Central"
+
+msgid "Minute"
+msgstr "Minuto"
+
+msgid "Minutes"
+msgstr "Minutos"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "Multi Zone"
+msgstr "Múltipla Zona"
+
+msgid "Multi Zone Strong"
+msgstr "Múltipla Zona Forte"
+
+msgid "Mute Mic"
+msgstr "Desligar microfone"
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "New updates"
+msgstr "Novas atualizações"
+
+msgid "No"
+msgstr "Não"
+
+msgid "No new updates"
+msgstr "Sem novas atualizações"
+
+msgid "Noise Reduction"
+msgstr "Redução de ruído"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "On"
+msgstr "Ligado"
+
+msgid "On Always"
+msgstr "Sempre ativado"
+
+msgid "On Battery"
+msgstr "Em bateria"
+
+msgid "One Zone"
+msgstr "Uma Zona"
+
+msgid "One time charge to 100%"
+msgstr "Carregamento único até 100%"
+
+msgid "Open GHelper_Rust window"
+msgstr "Abrir GHelper_Rust"
+
+msgid "Optimal Display Brightness"
+msgstr "Brilho ideal do ecrã"
+
+msgid "Optimized"
+msgstr "Otimizado"
+
+msgid "Other"
+msgstr "Outro"
+
+msgid "Performance"
+msgstr "Desempenho do rato"
+
+msgid "Phantom"
+msgstr "Fantasma"
+
+msgid "Picture"
+msgstr "Imagem"
+
+msgid "Picture / Gif"
+msgstr "Imagem / Gif"
+
+msgid "Play / Pause"
+msgstr "Reproduzir / Pausar"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Por favor, desative o Windows > Iluminação Dinâmica"
+
+msgid "Polling Rate"
+msgstr "Taxa de Amostragem"
+
+msgid "Power"
+msgstr "Energia"
+
+msgid "Power Limits"
+msgstr "Limites de Potência"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Impede que os dispositivos PCIe entrem em estados de inatividade de baixa energia.\nRecomendado se ocorrerem bloqueios aleatórios ou hardware que não responde."
+
+msgid "Primary"
+msgstr "Primário"
+
+msgid "PrintScreen"
+msgstr "Captura de ecrã"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Prompt Sound"
+msgstr "Tom de aviso"
+
+msgid "Quit"
+msgstr "Sair"
+
+msgid "Rainbow"
+msgstr "Arco-íris"
+
+msgid "Ramp"
+msgstr "Rampa"
+
+msgid "Random"
+msgstr "Aleatório"
+
+msgid "React"
+msgstr "Reagir"
+
+msgid "Read Limits"
+msgstr "Ler limites"
+
+msgid "Rear Light"
+msgstr "Luz Traseira"
+
+msgid "Reset"
+msgstr "Redefinir"
+
+msgid "Right Stick Deadzones"
+msgstr "Zonas Mortas do Manípulo Direito"
+
+msgid "Right Trigger Deadzones"
+msgstr "Zonas Mortas do Gatilho Direito"
+
+msgid "Rog Logo"
+msgstr "Logo ROG"
+
+msgid "Rotate 180°"
+msgstr "Rodar 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "O ecrã do portátil está ligado diretamente à dGPU, maximizando FPS"
+
+msgid "Run on Startup"
+msgstr "Executar ao iniciar"
+
+msgid "Scaling Quality"
+msgstr "Qualidade de Escala"
+
+msgid "Screen"
+msgstr "Ecrã"
+
+msgid "Screenpad Brightness Down"
+msgstr "Diminuir o brilho do ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Aumentar o brilho do ScreenPad"
+
+msgid "Scrollwheel"
+msgstr "Roda de Deslocamento"
+
+msgid "Secondary"
+msgstr "Secundário"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Define a taxa de atualização automaticamente para poupar bateria"
+
+msgid "Shutdown"
+msgstr "Desligar"
+
+msgid "Sidetone"
+msgstr "Retorno de voz"
+
+msgid "Silent"
+msgstr "Silencioso"
+
+msgid "Slash"
+msgstr "Barra"
+
+msgid "Sleep"
+msgstr "Hibernação"
+
+msgid "Sleep animation"
+msgstr "Animação de suspensão"
+
+msgid "Slow"
+msgstr "Lento"
+
+msgid "Spectrum"
+msgstr "Espectro"
+
+msgid "Standard"
+msgstr "Padrão"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Startup and shutdown animation"
+msgstr "Animação de arranque e encerramento"
+
+msgid "Static"
+msgstr "Estático"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Stop GPU Applications"
+msgstr "Parar programas que usem a GPU"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Parar todos os programas que usam a GPU ao alternar para o modo Eco"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Parar/iniciar serviços NVIDIA com base no estado da dGPU"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Para os serviços NVIDIA quando a GPU dedicada está desativada\ne reinicia-os automaticamente quando a GPU é ativada"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Impede que tarefas em segundo plano como o Windows Update\naqueçam o portátil adormecido e esgotem a bateria."
+
+msgid "Strobe"
+msgstr "Estroboscópio"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Mudar para Eco em bateria, e mudar para Standard quando ligado à corrente"
+
+msgid "Sync with laptop"
+msgstr "Sincronizar com portátil"
+
+msgid "Synchronize with mouse"
+msgstr "Sincronizar com o rato"
+
+msgid "System Default"
+msgstr "Padrão do sistema"
+
+msgid "Temperature Target"
+msgstr "Temperatura limite"
+
+msgid "Test Layout"
+msgstr "Esquema de teste"
+
+msgid "Thank You"
+msgstr "Obrigado"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Tempo para a hibernação em suspensão, na bateria"
+
+msgid "Toggle Aura"
+msgstr "Alternar Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "Alternar Fn-Lock"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Alternar MiniLED (se suportado)"
+
+msgid "Toggle Screen"
+msgstr "Alternar Ecrã"
+
+msgid "Toggle Touchscreen"
+msgstr "Alternar Ecrã Tátil"
+
+msgid "Transmission"
+msgstr "Transmissão"
+
+msgid "Turned off"
+msgstr "Desligado"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Undervolting é uma funcionalidade experimental e arriscada. Se os valores aplicados foram baixos para o hardware, podem existir instabilidades, desligar e causar corrupção de dados. Caso queira, comece por valores pequenos no início, clique em Aplicar e teste o que funciona para o hardware."
+
+msgid "Update Available"
+msgstr "Atualização disponível"
+
+msgid "Updated"
+msgstr "Atualizado"
+
+msgid "Updates"
+msgstr "Atualizações"
+
+msgid "Version"
+msgstr "Versão"
+
+msgid "Very High"
+msgstr "Muito alto"
+
+msgid "Very Low"
+msgstr "Muito baixo"
+
+msgid "Vibration Strength"
+msgstr "Intensidade da Vibração"
+
+msgid "Visual Mode"
+msgstr "Modo Visual"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Os Modos Visuais não estão disponíveis quando o HDR está ativo"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Os Modos Visuais não estão disponíveis quando o ecrã do portátil está desligado"
+
+msgid "Voice Prompt Language"
+msgstr "Idioma dos avisos de voz"
+
+msgid "Volume Down"
+msgstr "Diminuir o volume"
+
+msgid "Volume Mute"
+msgstr "Sem som"
+
+msgid "Volume Up"
+msgstr "Aumentar o volume"
+
+msgid "Yes"
+msgstr "Sim"
+
+msgid "Zoom"
+msgstr "Ampliar"
+
+msgid "dGPU exclusive"
+msgstr "Exclusivamente dGPU"
+
+msgid "iGPU only"
+msgstr "Só iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Taxa de atualização de {0}Hz para poupar bateria"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Médio"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Modo"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "Começar"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Estático"

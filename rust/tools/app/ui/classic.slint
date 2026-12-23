@@ -1,0 +1,1782 @@
+import { ScrollView } from "std-widgets.slint";
+import { App, Busy, Extra, Status, UpdateRow, Words } from "state.slint";
+import { Classic, Label, Title, RButton, Combo, Check, Slider, DialogLayer } from "classic-kit.slint";
+import { Swatch, ColorLayer } from "color.slint";
+import { Plot } from "chart.slint";
+import { GadgetButton } from "gadget.slint";
+import { DonateButton } from "donate.slint";
+import { Clocks, Count, FocusHome, Hit, Power } from "input.slint";
+
+component Reading inherits Label {
+    horizontal-alignment: right;
+    height: 20px;
+}
+
+// `labelCPUFan`、`labelGPUFan`：点一下在转速和百分比之间切换。
+component FanReading inherits Reading {
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { App.act("fan-rpm", 0, 0); }
+    Hit { clicked => { App.act("fan-rpm", 0, 0); } }
+}
+
+// 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
+export component ClassicWindow inherits Window {
+    title: Words.window-title(App.status);
+    icon: @image-url("icons/tray-standard.png");
+    background: Classic.back;
+    default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
+    default-font-size: 12px;
+    always-on-top: App.status.topmost;
+    property <bool> dark: Classic.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+    // `tableGPU` 装不下 XG Mobile 时多一行；ROG Ally 换成矮一些的一行。
+    property <bool> dock: App.status.xgm >= 0 && !App.status.ally && !App.status.no-gpu;
+    property <length> g: App.status.ally ? -21.5px : App.status.no-gpu ? -107.5px : root.dock ? 64px : 0px;
+    // `panelScreen`：最高刷新率不高于最低的机型没有刷新率按钮。
+    property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
+    property <bool> dims: App.status.dimming >= 0;
+    property <bool> modes: App.status.visual-supported || App.status.color-profiles;
+    property <length> dim: root.dims ? 20px : 0px;
+    property <string> blocked: Words.visual-blocked(App.status);
+    // 没有刷新率按钮时整栏不显示，没有独显的机型留下标题。
+    property <bool> screen: root.rates || App.status.no-gpu-model;
+    property <length> p: root.g - (root.rates ? 0px : root.screen ? 40px : 83.5px);
+    property <length> visual: root.p + (root.modes ? 61.5px + root.dim : root.dims ? 48px : 0px);
+    // `panelMatrix`：有灯板或灯条的机型才有。
+    property <length> matrix: App.status.matrix > 0 ? 91.5px : 0px;
+    // `panelAlly` 有 70px 高；`panelKeyboardTitle` 随之隐藏。
+    property <length> k0: root.visual + root.matrix - 61.5px;
+    property <length> k: root.k0 + (App.status.ally ? 40px : 0px);
+    width: 398px;
+    // Z13 多一行背面的灯。
+    property <length> k2: root.k + (App.status.rear ? 30px : 0px);
+    // `panelPeripherals`：接上外设才有。
+    property <length> k3: root.k2 + (App.gadgets.length > 0 ? 71.5px : 0px);
+    in-out property <int> picking: -1;
+    height: 588.5px + root.k3;
+    changed height => { App.resized(); }
+    property <bool> on: App.status.writable;
+
+    function temp(value: int) -> string { value < 0 ? "" : Words.temp(value) }
+    function pick-color() {
+        if (App.status.key-custom) { App.open-window("laptop-keys"); } else { root.picking = 0; }
+    }
+
+    // 性能模式
+    Title {
+        x: 20.5px; y: 14.5px;
+        cover: Classic.back;
+        icon: @image-url("icons/gauge.png");
+        text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.curves-used ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
+    }
+    FanReading {
+        x: 200px; y: 14.5px; width: 179px; z: -1;
+        text: @tr("CPU: {0}  Fan: {1}", root.temp(App.gauges.cpu-temp), App.gauges.cpu-fan);
+    }
+    for item in [
+        { x: 0, mode: 2, text: @tr("Silent"), icon: @image-url("icons/silent.png"), accent: Classic.eco },
+        { x: 1, mode: 0, text: @tr("Balanced"), icon: @image-url("icons/balanced.png"), accent: Classic.standard },
+        { x: 2, mode: 1, text: @tr("Turbo"), icon: @image-url("icons/turbo.png"), accent: Classic.turbo },
+    ]: RButton {
+        x: 19px + item.x * 91.5px; y: 39px; width: 85px; height: 57.5px;
+        text: item.text;
+        icon: item.icon;
+        has-icon: true;
+        accent: item.accent;
+        active: App.status.mode == item.mode;
+        enabled: root.on;
+        clicked => { App.act("mode", item.mode, 0); }
+    }
+    RButton {
+        x: 293.5px; y: 39px; width: 85px; height: 57.5px;
+        text: @tr("Fans + Power");
+        icon: @image-url("icons/fan48.png");
+        has-icon: true;
+        secondary: true;
+        // 自定义模式没有自己的按钮，用这个按钮的边框表示。
+        active: App.status.mode > 2;
+        accent: App.status.mode-base == 2 ? Classic.eco : App.status.mode-base == 1 ? Classic.turbo : App.status.mode-base == 3 ? #ffa500 : Classic.standard;
+        clicked => { App.open-window("fans"); }
+    }
+
+    // 显卡模式；`HideGPUModes`、`no_gpu` 时整组不显示。
+    if !App.status.no-gpu: Title {
+        x: 20.5px; y: 118.5px;
+        cover: Classic.back;
+        icon: @image-url("icons/gpu.png");
+        text: App.busy == Busy.gpu ? App.busy-text : App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
+    }
+    // 驱动有问题时图标变成警告，点一下打开设备管理器。
+    if App.status.gpu-error != "" && !App.status.no-gpu: Rectangle {
+        x: 20.5px; y: 118.5px; width: 16px; height: 18px;
+        accessible-role: button;
+        accessible-label: App.status.gpu-error;
+        accessible-action-default => { App.act("gpu-error", 0, 0); }
+        background: Classic.back;
+        Text { width: 100%; height: 100%; text: "⚠"; color: Classic.turbo; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+        warned := Hit { mouse-cursor: pointer; clicked => { App.act("gpu-error", 0, 0); } }
+        if warned.has-hover: Rectangle {
+            y: 20px; width: warning.preferred-width + 16px; height: warning.preferred-height + 10px;
+            background: Classic.button;
+            border-width: 0.5px;
+            border-color: Classic.gray;
+            warning := Text { text: App.status.gpu-error; color: Classic.fore; font-size: 12px; }
+        }
+    }
+    if !App.status.no-gpu: FanReading {
+        x: 200px; y: 118.5px; width: 179px; z: -1;
+        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
+    }
+    // `VisualiseGPUButtons`：Eco 和 MUX 都有时排四列，屏幕一行同样排四列。
+    property <bool> four: App.status.gpu-supported && App.status.mux-supported && !App.status.ally;
+    property <length> column: root.four ? 91.5px : 122px;
+    property <length> cell: root.column - 6.5px;
+    if !App.status.ally && !App.status.no-gpu: Rectangle {
+    x: 0; y: 0; width: 100%; height: 100%;
+    for item[i] in [
+        { id: 1, text: @tr("Eco"), icon: @image-url("icons/eco.png") },
+        { id: 0, text: @tr("Standard"), icon: @image-url("icons/standard.png") },
+        { id: 2, text: @tr("Ultimate"), icon: @image-url("icons/ultimate.png") },
+        { id: 3, text: @tr("Optimized"), icon: @image-url("icons/optimized.png") },
+    ]: Rectangle {
+        x: 19px + (item.id == 3 && !root.four ? 2 : i) * root.column; y: 143px; width: root.cell; height: 57.5px;
+        if item.id == 2 ? App.status.mux-supported : root.four || (App.status.mux-supported ? item.id == 0 : !App.status.stop-gpu): RButton {
+            width: 100%;
+            height: 100%;
+            text: item.text;
+            icon: item.icon;
+            has-icon: true;
+            accent: item.id == 2 ? Classic.turbo : item.id == 1 || (item.id == 3 && App.status.gpu == 1) ? Classic.eco : Classic.standard;
+            active: item.id == 3 ? App.status.gpu-auto && App.status.gpu != 2 : (item.id == 2 || !App.status.gpu-auto || !App.status.gpu-supported) && App.status.gpu == item.id;
+            enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == Busy.none;
+            clicked => {
+                if (item.id == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", item.id, 0); }
+            }
+            changed hovered => { root.gpu-over = self.hovered ? item.id : root.gpu-over == item.id ? -1 : root.gpu-over; }
+        }
+    }
+    }
+    // `buttonStopGPU`：固件没有 Eco 时在第一格；只有它时占满一行。
+    if App.status.stop-gpu && !App.status.no-gpu: RButton {
+        x: 19px; y: 143px; width: App.status.mux-supported ? root.cell : 359.5px; height: 57.5px;
+        text: @tr("Stop GPU Applications");
+        icon: @image-url("icons/eco.png");
+        has-icon: true;
+        clicked => { App.act("stop-gpu", 0, 0); }
+    }
+    // `labelTipGPU`
+    property <int> gpu-over: -1;
+    if root.gpu-over >= 0: Label {
+        x: 21px; y: root.g + 203px; width: 360px; height: 18px;
+        overflow: elide; color: Classic.muted;
+        text: Words.gpu-tip(root.gpu-over);
+    }
+    if root.dock: RButton {
+        x: 19px; y: 207px; width: root.cell; height: 57.5px;
+        text: "XG Mobile";
+        icon: @image-url("icons/xgm.png");
+        has-icon: true;
+        accent: Classic.turbo;
+        active: App.status.xgm == 1;
+        // `labelTipGPU`：只有 Standard 时可以切换。
+        enabled: root.on && App.busy == Busy.none && (App.status.amd-igpu || App.status.gpu != 1);
+        clicked => { App.act("xgm", 0, 0); }
+        if !self.enabled: TouchArea {
+            changed has-hover => { root.gpu-over = self.has-hover ? 4 : root.gpu-over == 4 ? -1 : root.gpu-over; }
+        }
+    }
+    // `tableAMD`
+    if App.status.ally: HorizontalLayout {
+        x: 19px; y: 143px; width: 359.5px; height: 36px;
+        spacing: 6.5px;
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: App.status.fps-limit; icon: @image-url("icons/animation.png"); inline-icon: true;
+            enabled: root.on;
+            clicked => { App.act("fps-limit", 0, 0); }
+        }
+        if App.status.xgm >= 0: RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: "XG Mobile"; icon: @image-url("icons/xgm.png"); inline-icon: true;
+            accent: Classic.turbo; active: App.status.xgm == 1;
+            enabled: root.on && App.busy == Busy.none;
+            clicked => { App.act("xgm", 0, 0); }
+        }
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: @tr("Overlay"); icon: @image-url("icons/heart.png"); inline-icon: true;
+            accent: Classic.standard; active: App.status.overlay;
+            clicked => { App.open-window("overlay"); }
+        }
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: "AutoTDP"; icon: @image-url("icons/gauge.png"); inline-icon: true;
+            accent: Classic.turbo; active: App.status.auto-tdp;
+            enabled: root.on;
+            clicked => { App.act("auto-tdp", 0, 0); }
+        }
+    }
+
+    // 屏幕
+    if root.screen: Title {
+        x: 20.5px; y: root.g + 226px;
+        icon: @image-url("icons/laptop.png");
+        text: @tr("Screen") + (!App.status.screen-on ? ": " + @tr("Turned off") : App.status.hz > 0 ? ": " + App.status.hz + "Hz" + (App.status.overdrive ? " + " + @tr("Overdrive") : "") : "");
+    }
+    // 没有独显时显卡读数借用 `labelMidFan`；有中间风扇时让给它。
+    if App.status.no-gpu && App.gauges.mid-fan == "" && App.gauges.gpu-fan != "": Reading {
+        x: 200px; y: root.g + 226px; width: 179px;
+        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
+    }
+    if root.screen && App.gauges.mid-fan != "": Reading {
+        x: 200px; y: root.g + 226px; width: 179px;
+        text: @tr("Mid Fan: {0}", App.gauges.mid-fan);
+    }
+    if root.rates: RButton {
+        x: 19px; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: @tr("Auto");
+        accent: Classic.gray;
+        active: App.status.screen-auto;
+        enabled: root.on && App.status.hz > 0;
+        clicked => { App.act("screen-auto", 1, 0); }
+        changed hovered => { root.screen-over = self.hovered ? 0 : root.screen-over == 0 ? -1 : root.screen-over; }
+    }
+    if root.rates: RButton {
+        x: 19px + 1 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: App.status.min-hz + "Hz";
+        accent: Classic.gray;
+        active: !App.status.screen-auto && App.status.hz == App.status.min-hz;
+        enabled: root.on && App.status.hz > 0;
+        clicked => { App.act("refresh", App.status.min-hz, 0); }
+        changed hovered => { root.screen-over = self.hovered ? 1 : root.screen-over == 1 ? -1 : root.screen-over; }
+    }
+    if root.rates: RButton {
+        x: 19px + 2 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: (App.status.max-hz > 0 ? App.status.max-hz : 120) + "Hz" + (App.status.overdrive-setting ? " + OD" : "");
+        accent: Classic.gray;
+        active: !App.status.screen-auto && App.status.hz > App.status.min-hz;
+        enabled: root.on && root.rates && App.status.screen-on;
+        clicked => { App.act("refresh", App.status.max-hz, 0); }
+        changed hovered => { root.screen-over = self.hovered ? 2 : root.screen-over == 2 ? -1 : root.screen-over; }
+    }
+    // `buttonHDRControl`、`buttonMiniled`、`buttonFHD` 用同一格。
+    if root.rates && App.status.hdr && App.status.hdr-control >= 0: RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: @tr("HDR Color Control");
+        accent: Classic.turbo;
+        active: App.status.hdr-control > 0;
+        enabled: root.on;
+        clicked => { App.act("hdr-control", 0, 0); }
+    }
+    if root.rates && App.status.miniled >= 0 && !(App.status.hdr && App.status.hdr-control >= 0): RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: App.status.miniled-zones ? Words.miniled(App.status.miniled) : @tr("Multi Zone");
+        accent: App.status.miniled == 2 ? Classic.turbo : Classic.standard;
+        active: App.status.miniled > 0;
+        enabled: root.on && App.status.screen-on && !App.status.hdr;
+        clicked => { App.act("miniled", 0, 0); }
+    }
+    if root.rates && App.status.fhd >= 0 && App.status.miniled < 0: RButton {
+        x: 19px + 3 * root.column; y: root.g + 250.5px; width: root.cell; height: 33.5px;
+        text: App.status.fhd > 0 ? "FHD" : "UHD";
+        accent: Classic.gray;
+        enabled: root.on;
+        clicked => { App.act("fhd", 0, 0); }
+        changed hovered => { root.screen-over = self.hovered ? 3 : root.screen-over == 3 ? -1 : root.screen-over; }
+    }
+    // `labelTipScreen`
+    property <int> screen-over: -1;
+    if root.rates && root.screen-over >= 0: Label {
+        x: 21px; y: root.g + 287px; width: 360px; height: 18px;
+        overflow: elide; color: Classic.muted;
+        text: Words.screen-tip(root.screen-over, App.status);
+    }
+
+    // 画面模式；OLED 机型上面多一条调光滑块。
+    if root.modes || root.dims: Title {
+        x: 19px; y: root.p + 309.5px;
+        icon: @image-url("icons/brightness.png");
+        text: root.dims ? @tr("Flicker-free Dimming") + " / " + @tr("Visual Mode") : @tr("Visual Mode");
+    }
+    if root.dims && !App.status.amd-oled: Reading {
+        x: 300px; y: root.p + 309.5px; width: 79px;
+        text: App.status.dimming + "%";
+    }
+    if root.dims && App.status.amd-oled: RButton {
+        x: 288px; y: root.p + 308px; width: 91px; height: 20px;
+        text: "AMD OledSaver";
+        small: true;
+        accent: Classic.turbo;
+        active: true;
+        enabled: root.on;
+        clicked => { App.act("amd-oled", 0, 0); }
+    }
+    if root.dims: Slider {
+        x: 19px; y: root.p + 332px; width: 360px;
+        label: @tr("Flicker-free Dimming");
+        step: 5;
+        enabled: root.on;
+        actual: App.status.dimming;
+        committed(v) => { App.act("dimming", v, 0); }
+    }
+    if App.status.color-profiles && !App.status.visual-supported: RButton {
+        x: 19px; y: root.p + root.dim + 334.5px; width: 237px; height: 24px;
+        text: @tr("Download Color Profiles");
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.act("color-profiles", 0, 0); }
+    }
+    if App.status.visual-supported && root.blocked != "": Rectangle {
+        x: 20.5px; y: root.p + root.dim + 332px; width: 358.5px; height: 28px;
+        Label { width: 100%; height: 100%; wrap: word-wrap; color: Classic.muted; text: root.blocked; }
+        Hit {
+            enabled: App.status.screen-on;
+            clicked => { App.act("force-visual", 0, 0); }
+        }
+    }
+    if App.status.visual-supported && root.blocked == "": Combo {
+        x: 20.5px; y: root.p + root.dim + 334.5px; width: 114px;
+        label: @tr("Visual Mode");
+        model: Words.visual-modes(App.status.vivo);
+        index: App.status.visual;
+        enabled: root.on;
+        selected(i) => { App.act("visual", i, App.status.visual-temp); }
+    }
+    if App.status.visual-supported && root.blocked == "": Combo {
+        x: 141.5px; y: root.p + root.dim + 334.5px; width: 114px;
+        label: @tr("Color Temperature");
+        model: [@tr("Warmest"), @tr("Warmer"), @tr("Warm"), @tr("Neutral"), @tr("Cold"), @tr("Colder"), @tr("Coldest")];
+        index: App.status.visual-temp;
+        // `VisualiseDisabled`：选了“停用”时不能改。
+        enabled: root.on && (App.status.vivo || App.status.visual != 9);
+        selected(i) => { App.act("visual", App.status.visual, i); }
+    }
+    if App.status.visual-supported && root.blocked == "" && App.gamuts.length > 1: Combo {
+        x: 263.5px; y: root.p + root.dim + 334.5px; width: 115.5px;
+        label: "Gamut";
+        model: App.gamuts;
+        index: App.status.gamut;
+        enabled: root.on && (App.status.vivo || App.status.visual != 9);
+        selected(i) => { App.act("gamut", i, 0); }
+    }
+
+    // 灯板或灯条
+    if App.status.matrix > 0: Title {
+        x: 19px; y: root.visual + 314px;
+        icon: App.status.matrix == 2 ? @image-url("icons/slash.png") : @image-url("icons/matrix.png");
+        text: App.status.matrix == 2 ? "Slash Lighting" : @tr("Anime Matrix");
+    }
+    if App.status.matrix > 0: Combo {
+        x: 20.5px; y: root.visual + 338px; width: 114px;
+        label: @tr("Brightness");
+        model: [@tr("Matrix" => "Off"), @tr("Dim"), @tr("Matrix" => "Medium"), @tr("Bright")];
+        index: App.status.matrix-brightness;
+        enabled: root.on;
+        selected(i) => { App.act("matrix-brightness", i, 0); }
+    }
+    if App.status.matrix > 0: Combo {
+        x: 141.5px; y: root.visual + 338px; width: 114px;
+        label: App.status.matrix == 2 ? "Slash Lighting" : @tr("Anime Matrix");
+        model: Words.matrix-modes(App.status.matrix == 2);
+        index: App.status.matrix-running;
+        enabled: root.on;
+        selected(i) => { App.act("matrix-running", i, 0); }
+    }
+    if App.status.matrix > 0: RButton {
+        x: 263.5px; y: root.visual + 336px; width: 115.5px; height: 24px;
+        text: App.status.matrix == 2 ? "Slash" : "Matrix";
+        icon: App.status.matrix == 2 ? @image-url("icons/slash.png") : @image-url("icons/matrix.png");
+        inline-icon: true;
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.open-window("matrix"); }
+    }
+
+    // `panelAlly`
+    if App.status.ally: Title {
+        x: 19px; y: root.k0 + 371px;
+        icon: @image-url("icons/controller.png");
+        text: @tr("Ally Controller");
+    }
+    if App.status.ally: HorizontalLayout {
+        x: 19px; y: root.k0 + 393px; width: 359.5px; height: 36px;
+        spacing: 6.5px;
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: App.status.controller; icon: @image-url("icons/controller.png"); inline-icon: true;
+            enabled: root.on;
+            clicked => { App.act("controller-mode", 0, 0); }
+        }
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: (App.status.key-level * 33.33).round() + "%"; icon: @image-url("icons/backlight.png"); inline-icon: true;
+            enabled: root.on;
+            clicked => { App.act("key-level", Math.mod(App.status.key-level + 1, 4), 0); }
+        }
+        RButton {
+            horizontal-stretch: 1; preferred-width: 0px;
+            text: @tr("Controller"); icon: @image-url("icons/controls.png"); inline-icon: true;
+            enabled: root.on;
+            clicked => { App.open-window("controller"); }
+        }
+    }
+
+    // 键盘
+    if !App.status.ally: Title {
+        x: 19px; y: root.k + 371px;
+        icon: @image-url("icons/keyboard.png");
+        text: @tr("Laptop Keyboard") + (App.status.synced ? " +" : "");
+    }
+    if !App.status.ally: RButton {
+        x: 263.5px; y: root.k + 373.5px; width: 54.5px; height: 17.5px;
+        text: @tr("Overlay");
+        small: true;
+        secondary: true;
+        active: App.status.overlay;
+        clicked => { App.open-window("overlay"); }
+        right-clicked => { App.act("overlay-toggle", 0, 0); }
+    }
+    if !App.status.ally: RButton {
+        x: 324.5px; y: root.k + 373.5px; width: 54.5px; height: 17.5px;
+        text: "FN-Lock";
+        small: true;
+        secondary: true;
+        active: App.status.fn-lock == 1;
+        enabled: root.on && App.status.fn-lock >= 0;
+        clicked => { App.act("fn-lock", App.status.fn-lock == 1 ? 0 : 1, 0); }
+    }
+    if App.status.key-effects: Combo {
+        x: 19px; y: root.k + 395.5px; width: 115px;
+        label: @tr("Laptop Keyboard");
+        model: App.light-modes;
+        index: App.status.key-mode;
+        enabled: root.on;
+        selected(i) => { App.act("key-mode", i, 0); }
+    }
+    if App.status.key-color: RButton {
+        x: 141px; y: root.k + 395.5px; width: 115.5px; height: 21.5px;
+        text: "";
+        secondary: true;
+        enabled: root.on;
+        clicked => { root.pick-color(); }
+        Label { x: 8px; width: 60px; height: 100%; overflow: elide; text: @tr("Color"); accessible-role: none; }
+        Swatch {
+            x: parent.width - (App.status.key-color2 ? 43px : 23px); width: 16px; height: 14px;
+            slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Classic.gray;
+            clicked => { root.pick-color(); }
+        }
+        if App.status.key-color2: Swatch {
+            x: parent.width - 23px; width: 16px; height: 14px;
+            slot: 1; label: @tr("Color") + " 2"; enabled: root.on; line: Classic.gray;
+            clicked => { root.picking = 1; }
+        }
+    }
+    // `labelBacklight`
+    if App.status.dynamic-lighting: Label {
+        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
+        text: @tr("Please disable Windows > Dynamic Lighting");
+        font-size: 11px;
+        color: Classic.muted;
+        overflow: elide;
+        accessible-role: button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("dynamic-lighting", 0, 0); }
+        Hit { mouse-cursor: pointer; clicked => { App.act("dynamic-lighting", 0, 0); } }
+    }
+    if App.status.ambient-light && !App.status.dynamic-lighting: Label {
+        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
+        text: @tr("Ambient mode may increase resource usage");
+        font-size: 11px;
+        color: Classic.muted;
+        overflow: elide;
+    }
+    if App.status.rear: Label { x: 19px; y: root.k + 425.5px; width: 115px; height: 21.5px; overflow: elide; text: @tr("Rear Light"); }
+    if App.status.rear: Combo {
+        x: 141px; y: root.k + 425.5px; width: 115px;
+        label: @tr("Rear Light");
+        model: [Words.light(0), Words.light(1), Words.light(2), Words.light(3), Words.light(10)];
+        index: App.status.rear-mode;
+        enabled: root.on;
+        selected(i) => { App.act("rear-mode", i, 0); }
+    }
+    if App.status.rear: Swatch {
+        x: 263.5px; y: root.k + 425.5px; width: 115.5px; height: 21.5px;
+        slot: 2; label: @tr("Rear Light"); enabled: root.on; line: Classic.gray;
+        clicked => { root.picking = 2; }
+    }
+    RButton {
+        x: App.status.key-color ? 263.5px : 141px; y: root.k + 395.5px; width: 115.5px; height: 21.5px;
+        text: @tr("Extra");
+        icon: @image-url("icons/settings.png");
+        inline-icon: true;
+        secondary: true;
+        clicked => { App.open-window("extra"); }
+    }
+
+    // 外设
+    for item[i] in App.gadgets: GadgetButton {
+        x: 19px + i * 122px; y: root.k2 + 430px; width: 115.5px; height: 60px;
+        border-radius: 2.5px;
+        item: item;
+        back: Classic.second; over: Classic.dark ? Classic.second.brighter(12%) : Classic.second.darker(3%);
+        fore: Classic.fore; line: Classic.border-second;
+        eco: Classic.eco; standard: Classic.standard; turbo: Classic.turbo;
+    }
+
+    // 电池
+    Title {
+        x: 19px; y: root.k3 + 443.5px;
+        icon: @image-url("icons/battery.png");
+        text: @tr("Battery Charge Limit") + ": " + (App.status.charge-full ? 100 : limit.value) + "%";
+    }
+    Reading {
+        x: 200px; y: root.k3 + 443.5px; width: 179px;
+        text: App.gauges.power-flow;
+    }
+    limit := Slider {
+        x: 16.5px; y: root.k3 + 468.5px; width: 325px; inset: 7px;
+        label: @tr("Battery Charge Limit");
+        minimum: 40;
+        maximum: 100;
+        step: 5;
+        actual: App.status.charge-limit;
+        waits: App.waits.charge;
+        enabled: root.on;
+        marks: App.status.charge-6080 ? [60, 65, 70, 75, 80, 100] : [];
+        beside(limit, by) => { Words.limit-beside(App.status, limit, by) }
+        property <int> written: App.charge-writes;
+        changed written => { self.settle(); }
+        committed(v) => { App.act("charge", v, 0); }
+    }
+    full := RButton {
+        x: 344px; y: root.k3 + 469.5px; width: 34.5px; height: 16px;
+        text: "100%";
+        small: true;
+        secondary: true;
+        active: App.status.charge-full;
+        enabled: root.on;
+        clicked => { App.act("charge-full", App.status.charge-full ? 0 : 1, 0); }
+    }
+    Check {
+        x: 20.5px; y: root.k3 + 492.5px; width: 170px;
+        text: @tr("Run on Startup");
+        checked: App.status.startup;
+        toggled(v) => { App.act("startup", v ? 1 : 0, 0); }
+    }
+    Label {
+        x: 200px; y: root.k3 + 492px; width: 179.5px; height: 20px;
+        horizontal-alignment: right;
+        color: Classic.muted;
+        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.gauges.health != "" ? @tr("Battery Health") + ": " + App.gauges.health : App.gauges.charge <= 0 ? ""
+            : @tr("Charge") + ": " + (App.status.charge-watt ? (App.gauges.charge-wh * 10).round() / 10 + "Wh" : (App.gauges.charge * 10).round() / 10 + "%");
+        accessible-role: AccessibleRole.button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("battery-report", 0, 0); }
+        battery := Hit { mouse-cursor: pointer; clicked => { App.act("battery-report", 0, 0); } }
+    }
+    Hit {
+        x: 200px; y: root.k3 + 443.5px; width: 179px; height: 20px;
+        mouse-cursor: pointer;
+        clicked => { App.act("charge-watt", 0, 0); }
+    }
+    if App.status.energy-saver: RButton {
+        x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
+        text: "Energy Saver";
+        small: true;
+        accent: Classic.eco;
+        active: true;
+        clicked => { App.act("energy-saver", 0, 0); }
+    }
+    if App.status.armoury && !App.status.energy-saver: RButton {
+        x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
+        text: "Armoury Crate";
+        small: true;
+        accent: Classic.turbo;
+        active: true;
+        clicked => { App.act("armoury", 0, 0); }
+    }
+    RButton {
+        x: 309px; y: root.k3 + 518px; width: 70px; height: 17.5px;
+        text: @tr("New look");
+        small: true;
+        secondary: true;
+        clicked => { App.open-window("modern"); }
+    }
+    version := Text {
+        x: 20px; y: root.k3 + 518.5px;
+        text: App.status.update != "" ? @tr("Download") + ": " + App.status.update : @tr("Version") + ": " + App.status.version;
+        color: App.status.update != "" ? Classic.turbo : Classic.muted;
+        font-size: 12px;
+        accessible-role: AccessibleRole.button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("self-update", 0, 0); }
+        Hit { mouse-cursor: pointer; clicked => { App.act("self-update", 0, 0); } }
+    }
+    Rectangle {
+        x: 20px; y: root.k3 + 533px; width: version.width; height: 0.5px;
+        background: version.color;
+    }
+    DonateButton { x: 19px; y: root.k3 + 548px; width: 115.5px; height: 21.5px; }
+    for item in [
+        { x: 1, id: "updates", text: @tr("Updates"), icon: @image-url("icons/updates.png") },
+        { x: 2, id: "quit", text: @tr("Quit"), icon: @image-url("icons/quit.png") },
+    ]: RButton {
+        x: 19px + item.x * 122px; y: root.k3 + 548px; width: 115.5px; height: 21.5px;
+        text: item.text;
+        icon: item.icon;
+        inline-icon: true;
+        secondary: true;
+        clicked => {
+            if (item.id == "quit") { App.quit(); } else if (item.id == "updates") { App.open-window("updates"); }
+        }
+    }
+    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Classic.back; fore: Classic.fore; line: Classic.gray; }
+    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
+}
+
+// 原版每一项数值的排法：名称、数字和滑杆。
+component Dial inherits Rectangle {
+    in property <string> name;
+    in property <string> shown: slider.value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 1;
+    in property <int> actual;
+    in property <bool> waits;
+    in property <bool> enabled;
+    in-out property <float> value <=> slider.value;
+    callback committed <=> slider.committed;
+    callback scrolled <=> slider.scrolled;
+    x: 0;
+    width: 271px;
+    height: 59px;
+    Label { x: 12px; y: 0; height: 20px; text: root.name; }
+    Label { x: 150px; y: 0; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: root.shown; }
+    slider := Slider {
+        x: 14.5px; y: 25px; width: 240px;
+        label: root.name;
+        trackbar: true;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        actual: root.actual;
+        waits: root.waits;
+        enabled: root.enabled;
+    }
+}
+
+component ExtraDial inherits Dial {
+    in property <Extra> item;
+    name: Words.extra(root.item.id);
+    shown: Words.amount(root.item, self.value);
+    minimum: root.item.minimum;
+    maximum: root.item.maximum;
+    step: root.item.step;
+    actual: root.item.value;
+    waits: root.item.waits;
+    committed(v) => { App.act("extra", root.item.id, v); }
+}
+
+component FanPanel inherits Rectangle {
+    in property <int> fan;
+    in property <string> title;
+    background: Classic.chart;
+    width: 393px;
+    height: 237.5px;
+    property <[string]> rpm: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
+    Text {
+        y: 6px;
+        x: 26px;
+        width: 367px;
+        horizontal-alignment: center;
+        text: root.title;
+        color: Classic.fore;
+        // Arial 没有中日韩文字，自动替代会混入别的语言的字形。
+        font-family: App.status.font != "" ? App.status.font : "Arial";
+        font-size: 11px;
+    }
+    for label[i] in root.rpm: Text {
+        x: 0;
+        y: plot.y + plot.height * (1 - i / 10) - 7px;
+        width: 44px;
+        horizontal-alignment: right;
+        text: label;
+        color: Classic.fore;
+        font-family: "Arial";
+        font-size: 10px;
+    }
+    for i in 10: Text {
+        x: 48.5px + i * 35.75px - 15px;
+        y: plot.y + plot.height + 3px;
+        width: 30px;
+        horizontal-alignment: center;
+        text: Words.degrees(20 + i * 10);
+        color: Classic.fore;
+        font-family: "Arial";
+        font-size: 10px;
+    }
+    // `ChartCPU_MouseClick`：点纵轴，所有图一起切换单位。
+    Hit {
+        x: 0; y: plot.y - 7px; width: 48.5px; height: plot.height + 14px;
+        clicked => { App.act("chart-rpm", 0, 0); }
+    }
+    plot := Plot {
+        x: 48.5px; y: 32.5px; width: 322px; height: root.height - 58.5px;
+        fan: root.fan;
+        points: root.fan == 0 ? App.cpu-curve : root.fan == 1 ? App.gpu-curve : root.fan == 2 ? App.mid-curve : App.xgm-curve;
+        floor-points: root.fan == 0 ? App.cpu-floor : root.fan == 1 ? App.gpu-floor : root.fan == 2 ? App.mid-floor : [];
+        accent: !App.status.curves-used ? Classic.gray : root.fan == 0 ? Classic.standard : root.fan == 1 ? Classic.turbo : root.fan == 2 ? Classic.eco : #ffa500;
+        grid-color: Classic.grid;
+        ground: Classic.chart;
+        snap: App.clamp;
+        enabled: App.status.writable;
+    }
+    property <bool> pointing: plot.held >= 0 || plot.hovered >= 0;
+    // 指到或离开曲线上的点（`FanDragHint`）。
+    callback pointed(bool);
+    changed pointing => { root.pointed(self.pointing); }
+    property <int> tip: plot.tip;
+    if root.tip >= 0: Rectangle {
+        x: min(root.width - self.width - 10px, plot.x + plot.width * (plot.points[root.tip].temp - 20) / 90 - self.width / 2);
+        y: max(2px, plot.y + plot.height * (1 - plot.points[root.tip].percent / 100) - 26px);
+        width: tip-text.preferred-width + 8px;
+        height: 16px;
+        background: Classic.button;
+        tip-text := Label {
+            font-size: 11px;
+            text: Words.temp(plot.points[root.tip].temp) + ", " + App.speed-label(root.fan, plot.points[root.tip].percent, App.chart-rpm);
+        }
+    }
+}
+
+// `buttonCPU`、`buttonGPU`、`buttonAdvanced`：没有的那一页不留空位。
+component PageButton inherits RButton {
+    in property <int> place;
+    x: 8.5px + self.place * 86.5px; y: 4px; width: 80.5px; height: 26.5px;
+    secondary: true;
+}
+
+export component ClassicFans inherits Window {
+    title: @tr("Fans and Power") + (App.status.cpu-name == "" ? "" : " - " + App.status.cpu-name);
+    icon: @image-url("icons/tray-standard.png");
+    background: Classic.back;
+    default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
+    default-font-size: 12px;
+    always-on-top: App.status.topmost;
+    width: 675px;
+    // 左栏的滑杆和右栏的图各要多高。
+    property <length> sliders: App.status.power-known ? 281px + (App.fast-power.length + App.cpu-extras.length) * 59px : 134px;
+    property <length> tuning: App.fan-extras.length * 26px;
+    property <int> count: 2 + (App.status.has-mid ? 1 : 0) + (App.status.has-xgm-fan ? 1 : 0);
+    property <length> chart: root.count > 3 ? 160px : root.count > 2 ? 205px : 237.5px;
+    property <length> charts: root.count * (root.chart + 10px);
+    property <length> below: 38.5px + root.charts + root.tuning + 16.5px;
+    height: max(588px, max(root.below + 38px, root.sliders + 70px));
+    property <length> foot: root.height - 38px;
+    property <bool> dark: Classic.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+    in-out property <int> tab: 0;
+    // `buttonGPU.Visible`：独显关着或不是 NVIDIA 时没有这一页。
+    property <int> page: root.tab == 1 && !App.status.clocks-known ? 0 : root.tab;
+    property <bool> custom: App.status.mode > 2;
+    property <bool> renaming;
+    property <int> mode: App.status.mode;
+    changed mode => { root.renaming = false; }
+    property <bool> on: App.status.writable;
+    FocusHome { }
+
+    PageButton {
+        text: @tr("CPU");
+        active: root.page == 0;
+        clicked => { root.tab = 0; }
+    }
+    if App.status.clocks-known: PageButton {
+        place: 1;
+        text: @tr("GPU");
+        active: root.page == 1;
+        clicked => { root.tab = 1; }
+    }
+    if App.status.amd: PageButton {
+        place: App.status.clocks-known ? 2 : 1;
+        text: @tr("Advanced");
+        active: root.page == 2;
+        clicked => { root.tab = 2; }
+    }
+
+    if root.page == 0: Rectangle {
+        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        Title { x: 10px; y: 11px; icon: @image-url("icons/gauge.png"); text: @tr("Windows Power Mode"); }
+        Combo {
+            x: 11.5px; y: 39px; width: 164px;
+            label: @tr("Windows Power Mode");
+            model: [@tr("Balanced"), @tr("Best performance"), @tr("Best power efficiency"), @tr("High performance plan")];
+            index: App.status.energy-saver ? 0 : App.status.power-mode;
+            enabled: root.on && !App.status.energy-saver;
+            selected(i) => { App.act("power-mode", i, 0); }
+        }
+        Title { x: 10px; y: 73px; icon: @image-url("icons/rocket.png"); text: @tr("CPU Boost"); }
+        Combo {
+            x: 11.5px; y: 101px; width: 164px;
+            label: @tr("CPU Boost");
+            model: [@tr("Disabled"), @tr("Enabled"), @tr("Aggressive"), @tr("Efficient Enabled"), @tr("Efficient Aggressive"), @tr("Aggressive at Guaranteed"), @tr("Efficient at Guaranteed")];
+            index: App.status.boost;
+            enabled: root.on;
+            selected(i) => { App.act("boost", i, 0); }
+        }
+        property <string> total-name: App.status.second-cpu ? @tr("Platform (CPU + GPU)") : App.status.amd ? "SPL (CPU sustained)" : "PL1 (CPU sustained)";
+        property <string> second-name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT (CPU long boost)" : "PL2 (CPU long boost)";
+        if App.status.power-known: Rectangle {
+        Title { x: 10px; y: 134px; icon: @image-url("icons/cpu.png"); text: @tr("Power Limits"); }
+        Dial {
+            y: 161px;
+            name: total-name;
+            shown: self.value + "W";
+            minimum: App.status.total-min;
+            maximum: App.status.total-max;
+            actual: App.status.power-total;
+            waits: App.waits.power;
+            value <=> Power.total;
+            init => { self.value = self.actual; }
+            enabled: root.on && App.status.total-known;
+            scrolled => { Power.total-moved(); }
+            committed => { Power.total-moved(); Power.save(); }
+        }
+        Dial {
+            y: 220px;
+            name: second-name;
+            shown: self.value + "W";
+            minimum: App.status.second-min;
+            maximum: App.status.second-max;
+            actual: App.status.power-slow;
+            waits: App.waits.power;
+            value <=> Power.second;
+            init => { self.value = self.actual; }
+            enabled: root.on;
+            scrolled => { Power.second-moved(); }
+            committed => { Power.second-moved(); Power.save(); }
+        }
+        for row in App.fast-power: ExtraDial {
+            y: 279px;
+            item: row;
+            value <=> Power.fast;
+            init => { self.value = self.actual; }
+            enabled: root.on;
+            scrolled => { Power.fast-moved(); }
+            committed => { Power.fast-moved(); Power.save(); }
+        }
+        for row[i] in App.cpu-extras: ExtraDial {
+            y: 279px + (App.fast-power.length + i) * 59px;
+            item: row;
+            enabled: root.on;
+        }
+        Rectangle {
+            x: 12.5px; y: root.sliders; width: 245px; height: 23px;
+            background: Classic.second;
+            border-width: Classic.flat ? 0px : 0.5px;
+            border-color: Classic.border-second;
+            border-radius: 2.5px;
+            Check {
+                x: 8px; width: 230px;
+                text: @tr("Apply Power Limits");
+                checked: App.status.apply-power;
+                enabled: root.on;
+                toggled(v) => { App.act("apply-power", v ? 1 : 0, 0); }
+            }
+        }
+        }
+    }
+    if root.page == 1: gpu-page := Rectangle {
+        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        // `IsClockOffsetSupported` 为假时没有两个偏移。
+        property <length> extras: App.status.no-offsets ? 100px : 224px;
+        Title { x: 10px; y: 11px; icon: @image-url("icons/gpu.png"); text: App.status.gpu-name != "" ? App.status.gpu-name : @tr("GPU Settings"); }
+        Dial {
+            y: 38px;
+            name: @tr("Core Clock Limit");
+            shown: self.value >= 3000 ? @tr("Default") : self.value + " MHz";
+            minimum: App.status.clock-min;
+            maximum: 3000;
+            step: 5;
+            actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+            waits: App.waits.clocks;
+            enabled: root.on && App.status.clocks-known;
+            committed(v) => { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
+        }
+        if !App.status.no-offsets: Dial {
+            y: 100px;
+            name: @tr("Core Clock Offset");
+            shown: (self.value > 0 ? "+" : "") + self.value + " MHz";
+            minimum: App.status.core-min;
+            maximum: App.status.core-max;
+            step: 5;
+            actual: App.status.gpu-core;
+            waits: App.waits.clocks;
+            value <=> Clocks.core;
+            init => { self.value = self.actual; }
+            enabled: root.on && App.status.clocks-known;
+            committed => { Clocks.save(); }
+        }
+        if !App.status.no-offsets: Dial {
+            y: 162px;
+            name: @tr("Memory Clock Offset");
+            shown: (self.value > 0 ? "+" : "") + self.value + " MHz";
+            minimum: App.status.memory-min;
+            maximum: App.status.memory-max;
+            step: 5;
+            actual: App.status.gpu-memory;
+            waits: App.waits.clocks;
+            value <=> Clocks.memory;
+            init => { self.value = self.actual; }
+            enabled: root.on && App.status.clocks-known;
+            committed => { Clocks.save(); }
+        }
+        for row[i] in App.gpu-extras: ExtraDial {
+            y: gpu-page.extras + i * 62px;
+            item: row;
+            enabled: root.on;
+        }
+        if App.status.clocks-known && !App.status.admin: Label {
+            x: 12px; y: gpu-page.extras + App.gpu-extras.length * 62px - 2px; width: 247px;
+            wrap: word-wrap;
+            color: Classic.muted;
+            text: @tr("Clock changes need this app to run as administrator.");
+        }
+    }
+    if root.page == 2: Rectangle {
+        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        // `panelDownload`
+        if !App.status.pawn: RButton {
+            x: 15px; y: 13px; width: 240px; height: 32px;
+            text: @tr("Install PawnIO Driver (pawnio.eu)");
+            secondary: true;
+            clicked => { App.open-link("pawnio"); }
+        }
+        // `panelPawnIO`：每一块高度固定，不支持的整块不占位置。
+        if App.status.pawn: tuning := Rectangle {
+            property <length> cores: App.status.undervolts ? 95px : 0px;
+            property <length> note: tuning.cores + 98px + (App.status.undervolts-igpu ? 62px : 0px);
+            property <length> buttons: tuning.note + (risky.visible ? risky.height : 0px);
+            Title { x: 10px; y: 11px; icon: @image-url("icons/temperature.png"); text: @tr("Temp Limit"); }
+            Dial {
+                y: 39px;
+                name: @tr("CPU Temp Limit");
+                shown: self.value < App.status.temp-max ? Words.temp(self.value) : @tr("Default");
+                minimum: App.status.temp-min;
+                maximum: App.status.temp-max;
+                actual: App.status.temp-limit;
+                enabled: root.on;
+                committed(v) => { App.act("temp-limit", v, 0); }
+            }
+            Title { visible: App.status.undervolts; x: 10px; y: 106px; icon: @image-url("icons/voltage.png"); text: @tr("Undervolting"); }
+            Dial {
+                visible: App.status.undervolts;
+                y: 134px;
+                name: "CPU";
+                minimum: App.status.undervolt-min;
+                maximum: App.status.undervolt-max;
+                actual: App.status.undervolt;
+                enabled: root.on;
+                committed(v) => { App.act("undervolt", v, 0); }
+            }
+            Dial {
+                visible: App.status.undervolts-igpu;
+                y: tuning.cores + 101px;
+                name: "iGPU";
+                minimum: App.status.igpu-min;
+                maximum: App.status.igpu-max;
+                actual: App.status.igpu-undervolt;
+                enabled: root.on;
+                committed(v) => { App.act("igpu-undervolt", v, 0); }
+            }
+            // `labelRisky`：先是警告，套用或读取之后是结果。
+            risky := Rectangle {
+                visible: App.status.undervolts || App.status.tuning-note != "";
+                x: 5px; y: tuning.note; width: 260px; height: max(121.5px, text.preferred-height + 7.5px);
+                background: #cd5c5c;
+                text := Label {
+                    x: 5px; y: 5px; width: 250px;
+                    wrap: word-wrap;
+                    color: white;
+                    text: App.status.tuning-note != "" ? App.status.tuning-note : @tr("Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you.");
+                }
+            }
+            RButton {
+                x: 12.5px; y: tuning.buttons + 7.5px; width: 245px; height: 25px;
+                text: @tr("Apply");
+                secondary: true;
+                enabled: root.on;
+                clicked => { App.act("apply-tuning", 0, 0); }
+            }
+            Rectangle {
+                x: 13px; y: tuning.buttons + 40px; width: 244px; height: 23px;
+                background: Classic.second;
+                border-width: Classic.flat ? 0px : 0.5px;
+                border-color: Classic.border-second;
+                border-radius: 2.5px;
+                Check {
+                    x: 8px; width: 228px;
+                    centered: true;
+                    text: @tr("Auto Apply");
+                    checked: App.status.auto-tuning;
+                    enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
+                    toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
+                }
+            }
+            RButton {
+                x: 12.5px; y: tuning.buttons + 78px; width: 245px; height: 25px;
+                text: @tr("Read Limits");
+                secondary: true;
+                enabled: App.status.admin;
+                clicked => { App.act("read-limits", 0, 0); }
+            }
+        }
+    }
+
+    Title { x: 275px; y: 7px; icon: @image-url("icons/fan.png"); text: "BIOS " + @tr("Fan Curves"); }
+    Combo {
+        x: 490px; y: 6px; width: 144px;
+        label: @tr("Mode");
+        model: App.modes;
+        index: App.status.mode-index;
+        enabled: root.on;
+        selected(i) => { App.act("mode-pick", i, 0); }
+    }
+    if root.renaming: Rectangle {
+        x: 490px; y: 6px; width: 144px; height: 22px;
+        background: Classic.button;
+        border-width: 1px;
+        border-color: Classic.custom;
+        name := TextInput {
+            x: 5px; width: parent.width - 10px; height: 100%;
+            vertical-alignment: center;
+            single-line: true;
+            color: Classic.fore;
+            accessible-label: @tr("Rename");
+            init => { self.text = App.status.mode-name; self.focus(); self.select-all(); }
+            edited => { App.rename-mode(self.text); }
+            accepted => { root.renaming = false; }
+        }
+    }
+    if root.custom: RButton {
+        x: 434px; y: 5px; width: 25px; height: 24px;
+        icon-only: true;
+        icon: @image-url("icons/remove.png");
+        text: @tr("Remove");
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.act("mode-remove", 0, 0); }
+    }
+    if root.custom: RButton {
+        x: 462px; y: 5px; width: 25px; height: 24px;
+        icon-only: true;
+        icon: @image-url("icons/edit.png");
+        text: @tr("Rename");
+        secondary: true;
+        clicked => { root.renaming = !root.renaming; }
+    }
+    RButton {
+        x: 637px; y: 5px; width: 25px; height: 24px;
+        icon-only: true;
+        icon: @image-url("icons/add.png");
+        text: @tr("Add");
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.act("mode-add", 0, 0); }
+    }
+    FanPanel { x: 271px; y: 38.5px; height: root.chart; fan: 0; title: @tr("CPU Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 0 : root.pointing == 0 ? -1 : root.pointing; } }
+    FanPanel { x: 271px; y: 48.5px + root.chart; height: root.chart; fan: 1; title: @tr("GPU Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 1 : root.pointing == 1 ? -1 : root.pointing; } }
+    if App.status.has-mid: FanPanel { x: 271px; y: 58.5px + 2 * root.chart; height: root.chart; fan: 2; title: @tr("Mid Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 2 : root.pointing == 2 ? -1 : root.pointing; } }
+    if App.status.has-xgm-fan: FanPanel { x: 271px; y: 38.5px + (root.count - 1) * (root.chart + 10px); height: root.chart; fan: 3; title: "XG Mobile, RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 3 : root.pointing == 3 ? -1 : root.pointing; } }
+    property <int> pointing: -1;
+    // `labelFansResult`。
+    if root.pointing >= 0 || App.fans-result != "": Label {
+        x: 280px; y: root.foot - root.tuning - 24px; width: 380px; height: 16px;
+        text: root.pointing >= 0 ? @tr("Hold SHIFT to drag all points together") : App.fans-result;
+        color: root.pointing >= 0 ? Classic.gray : Classic.turbo;
+        overflow: elide;
+    }
+    for row[i] in App.fan-extras: Rectangle {
+        x: 271px; y: root.foot - root.tuning + i * 26px - 4px; width: 393px; height: 24px;
+        Label { x: 4px; width: 130px; text: Words.extra(row.id); }
+        gap := Slider {
+            x: 138px; width: 170px;
+            label: Words.extra(row.id);
+            minimum: row.minimum;
+            maximum: row.maximum;
+            actual: row.value;
+            enabled: root.on;
+            committed(v) => { App.act("extra", row.id, v); }
+        }
+        Label { x: 312px; width: 78px; horizontal-alignment: right; text: Words.amount(row, gap.value); }
+    }
+    Rectangle {
+        x: 274px; y: 40px; width: 92px; height: 19px;
+        background: Classic.back;
+        Check {
+            x: 4px; width: 88px;
+            text: @tr("Clamp to Grid");
+            checked: App.clamp;
+            toggled(v) => { App.act("fan-clamp", v ? 1 : 0, 0); }
+        }
+    }
+    RButton {
+        x: 274px; y: root.foot; width: 123.5px; height: 24.5px;
+        text: @tr("Factory Defaults");
+        secondary: true;
+        enabled: root.on;
+        clicked => { App.act("fans-factory", 0, 0); }
+    }
+    if App.status.can-calibrate: RButton {
+        x: 404px; y: root.foot; width: 62px; height: 24.5px;
+        text: @tr("Calibrate");
+        secondary: true;
+        enabled: root.on && App.busy == Busy.none;
+        clicked => { App.act("calibrate", 0, 0); }
+    }
+    Rectangle {
+        x: 474px; y: root.foot; width: 188px; height: 24.5px;
+        background: Classic.second;
+        border-width: Classic.flat ? 0px : 0.5px;
+        border-color: Classic.border-second;
+        border-radius: 2.5px;
+        Check {
+            x: 8px; width: 174px;
+            text: @tr("Apply Fan Curve");
+            checked: App.status.apply-fans;
+            enabled: root.on && App.busy == Busy.none;
+            toggled(v) => { App.act("apply-fans", v ? 1 : 0, 0); }
+        }
+    }
+    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
+}
+
+component Section inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    background: Classic.second;
+    width: 488px;
+    height: 26px;
+    Title { x: 11px; icon: root.icon; text: root.text; }
+}
+
+// 标题栏右侧的小图标（`pictureHelp`、`pictureLog`、`pictureScan`）。
+component IconLink inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked();
+    width: 16px;
+    height: 16px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Image { width: 16px; height: 16px; source: root.icon; colorize: Classic.fore; }
+    Hit { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// ACPI 测试的输入框（`textACPICommand`、`textACPIParam`）。
+component TestField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> text <=> input.text;
+    height: 20px;
+    background: Classic.button;
+    border-width: 0.5px;
+    border-color: Classic.border;
+    input := TextInput {
+        x: 4px; width: parent.width - 8px; height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        color: Classic.fore;
+        accessible-label: root.label;
+    }
+    if input.text == "": Label { x: 4px; width: parent.width - 8px; height: 100%; text: root.label; overflow: elide; color: Classic.muted; accessible-role: none; }
+}
+
+// 两个小箭头的数字框（`NumericUpDown`）。
+component Stepper inherits Count {
+    in property <string> label;
+    width: 70px;
+    height: 18px;
+    background: Classic.button;
+    accessible-role: spinbox;
+    accessible-label: root.label;
+    accessible-value: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => { root.move(1); }
+    accessible-action-decrement => { root.move(-1); }
+    input := TextInput {
+        x: 1px; width: parent.width - 18px; height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        input-type: number;
+        enabled: root.enabled;
+        color: root.enabled ? Classic.fore : Classic.muted;
+        accessible-role: none;
+        text <=> root.text;
+        edited => { root.edited(); }
+        accepted => { root.take(); self.select-all(); }
+        key-pressed(event) => { root.key(event) }
+        changed has-focus => {
+            root.focus-changed(self.has-focus);
+            if (self.has-focus) { self.select-all(); } else { self.clear-selection(); }
+        }
+    }
+    for up in [true, false]: Rectangle {
+        x: parent.width - 15px;
+        y: up ? 0px : 9px;
+        width: 15px;
+        height: 9px;
+        border-width: 0.5px;
+        border-color: Classic.border;
+        background: touch.has-hover && root.enabled ? Classic.second : Classic.button;
+        Path {
+            width: 6px;
+            height: 3px;
+            viewbox-width: 6;
+            viewbox-height: 3;
+            commands: up ? "M 0 3 L 3 0 L 6 3 Z" : "M 0 0 L 3 3 L 6 0 Z";
+            fill: Classic.fore;
+        }
+        touch := TouchArea { enabled: root.enabled; changed pressed => { if (self.pressed) { input.focus(); root.move(up ? 1 : -1); } } }
+        // 按住时先等半秒，再连续增减。
+        Timer {
+            interval: 500ms;
+            running: touch.pressed;
+            triggered => { self.interval = 50ms; root.move(up ? 1 : -1); }
+            changed running => { if (self.running) { self.interval = 500ms; } }
+        }
+    }
+}
+
+export component ClassicExtra inherits Window {
+    title: @tr("Extra Settings");
+    icon: @image-url("icons/tray-standard.png");
+    background: Classic.back;
+    default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
+    default-font-size: 12px;
+    always-on-top: App.status.topmost;
+    width: 504px;
+    // 有几个可单独开关的灯区，就比只有键盘时多几行。
+    pure function rank(bit: int) -> int {
+        (bit > 1 && Words.has(App.status.key-zones, 1) ? 1 : 0) + (bit > 2 && Words.has(App.status.key-zones, 2) ? 1 : 0)
+            + (bit > 4 && Words.has(App.status.key-zones, 4) ? 1 : 0) + (bit > 8 && Words.has(App.status.key-zones, 8) ? 1 : 0)
+    }
+    property <length> shift: max(0, root.rank(16) - 1) * 22px;
+    // 只有部分机型有的开关和下拉框占的高度；原有的开关之间留有两行空位。
+    // `panelACPI`，配置里有 `debug=1` 才有。
+    property <length> acpi: App.debug ? 34px : 0px;
+    property <length> lists: 545px + root.shift + root.checks + root.acpi;
+    property <length> checks: max(0, App.option-checks.length + (App.status.xgm-light >= 0 ? 1 : 0) - 1) * 20.5px;
+    property <length> more: root.acpi + root.checks + (App.option-lists.length + (App.e-cores.length > 0 ? 1 : 0)) * 27px;
+    height: 612px + root.shift + root.more;
+    property <bool> dark: Classic.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+    property <bool> on: App.status.writable;
+    FocusHome { }
+    pure function seconds(value: int) -> string { value == 0 ? @tr("Off") : value + " (sec)" }
+
+    Section { x: 8px; y: 8px; icon: @image-url("icons/keyboard.png"); text: @tr("Key Bindings"); }
+    IconLink { x: 468px; y: 13px; icon: @image-url("icons/help.png"); label: @tr("Help"); clicked => { App.open-link("help"); } }
+    RButton {
+        x: 386px; y: 12px; width: 74px; height: 18px;
+        text: @tr("Reset");
+        small: true;
+        secondary: true;
+        clicked => { App.act("bind-reset", 0, 0); }
+    }
+    for key[i] in App.bindings: Rectangle {
+        x: 0; y: 42px + i * 24.5px; width: 100%; height: 20px;
+        Label { x: 19px; width: 90px; height: 20px; text: key.label + ":"; }
+        Combo {
+            x: 113px; width: 186px; height: 20px;
+            label: key.label + " Action";
+            model: Words.key-actions(App.status.key-kind);
+            index: key.action;
+            selected(action) => { App.act("bind", key.slot, action); }
+        }
+        Rectangle {
+            x: 303.5px; width: 185px; height: 20px;
+            background: Classic.button;
+            border-width: 0.5px;
+            border-color: Classic.border;
+            input := TextInput {
+                x: 4px; width: parent.width - 8px; height: 100%;
+                vertical-alignment: center;
+                single-line: true;
+                color: Classic.fore;
+                text <=> key.custom;
+                accessible-label: key.label + " " + @tr("Program or link to open");
+                edited => { App.set-custom(key.slot, self.text); }
+            }
+            if input.text == "": Label { x: 4px; width: parent.width - 8px; height: 100%; text: @tr("Program or link to open"); overflow: elide; color: Classic.muted; accessible-role: none; }
+        }
+    }
+
+    Section { x: 8px; y: 220px; icon: @image-url("icons/backlight.png"); text: @tr("Laptop Backlight"); }
+    Slider {
+        x: 240px; y: 224px; width: 248px;
+        label: @tr("Laptop Backlight");
+        maximum: 3;
+        actual: App.status.key-level;
+        enabled: root.on;
+        committed(v) => { App.act("key-level", v, 0); }
+    }
+    for zone in [{ bit: 1, index: 0 }, { bit: 2, index: 1 }, { bit: 4, index: 2 }, { bit: 8, index: 3 }]: Rectangle {
+        visible: Words.has(App.status.key-zones, zone.bit);
+        x: 19px; y: 252px + root.rank(zone.bit) * 22px; width: 468px; height: 18px;
+        Label { x: 0; width: 80px; height: 18px; text: Words.zone(zone.index); overflow: elide; }
+        HorizontalLayout {
+            x: 84px;
+            alignment: start;
+            spacing: 14px;
+            for state in [
+                { bit: Math.pow(2, zone.index * 3), name: @tr("Awake") },
+                { bit: Math.pow(2, zone.index * 3 + 1), name: @tr("Sleep") },
+                { bit: Math.pow(2, zone.index * 3 + 2), name: @tr("Boot") + "/" + @tr("Shutdown") },
+                { bit: Math.pow(2, zone.index + 12), name: @tr("Battery") },
+            ]: Check {
+                text: state.name;
+                checked: Words.has(App.status.key-power, state.bit);
+                enabled: root.on && Words.has(App.status.key-zones, zone.bit);
+                toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
+            }
+        }
+    }
+    if App.status.key-zones == 0: HorizontalLayout {
+        x: 19px; y: 252px; height: 18px;
+        alignment: start;
+        spacing: 20px;
+        for state in [
+            { bit: 1, name: @tr("Awake") },
+            { bit: 2, name: @tr("Sleep") },
+            { bit: 4, name: @tr("Boot") + "/" + @tr("Shutdown") },
+        ]: Check {
+            text: state.name;
+            checked: Words.has(App.status.key-power, state.bit);
+            enabled: root.on;
+            toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
+        }
+    }
+    Label { x: 18px; y: 278px + root.shift; width: 300px; height: 20px; text: @tr("Animation Speed"); }
+    Combo {
+        x: 339px; y: 277px + root.shift; width: 147px;
+        label: @tr("Animation Speed");
+        model: [@tr("Slow"), @tr("Normal"), @tr("Fast")];
+        index: App.status.key-speed;
+        enabled: root.on && App.status.key-effects;
+        selected(i) => { App.act("key-speed", i, 0); }
+    }
+    Label { x: 18px; y: 302px + root.shift; width: 316px; height: 18px; overflow: elide; text: @tr("Backlight timeout plugged / on battery"); }
+    Stepper {
+        x: 339px; y: 302px + root.shift;
+        label: @tr("Backlight Timeout when plugged");
+        maximum: 3600;
+        actual: App.status.key-timeout-ac;
+        idle: root.seconds(self.now);
+        committed(to) => { App.act("key-timeout", 0, to); }
+    }
+    Stepper {
+        x: 416px; y: 302px + root.shift;
+        label: @tr("Backlight Timeout when on battery");
+        maximum: 3600;
+        actual: App.status.key-timeout-battery;
+        idle: root.seconds(self.now);
+        committed(to) => { App.act("key-timeout", 1, to); }
+    }
+
+    Section { x: 8px; y: 330px + root.shift; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
+    IconLink { x: 448px; y: 335px + root.shift; icon: @image-url("icons/search.png"); label: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
+    IconLink { x: 468px; y: 335px + root.shift; icon: @image-url("icons/log.png"); label: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
+    if App.debug: Rectangle {
+        x: 0; y: 361px + root.shift; width: 100%; height: 24px;
+        Title { x: 20px; icon: @image-url("icons/heartbeat.png"); text: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result); }
+        command := TestField { x: 241px; width: 121px; label: @tr("Address"); text: "110034"; }
+        param := TestField { x: 366px; width: 64px; label: @tr("Value"); text: "0x0303"; }
+        RButton {
+            x: 435px; width: 53px; height: 24px;
+            text: @tr("Send");
+            secondary: true;
+            enabled: root.on;
+            clicked => { App.test-acpi(command.text, param.text); }
+        }
+    }
+    VerticalLayout {
+        x: 20px; y: 361px + root.shift + root.acpi; width: 468px;
+        alignment: start;
+        spacing: 2.5px;
+        if App.status.aspm >= 0: Check {
+            text: @tr("Disable PCIe Link State Management (plugged in)");
+            checked: App.status.aspm == 0;
+            tip: Words.tip("aspm");
+            enabled: root.on;
+            toggled(v) => { App.act("aspm", v ? 0 : 2, 0); }
+        }
+        if App.status.standby-net >= 0: Check {
+            text: @tr("Disable networking in Modern Standby");
+            checked: App.status.standby-net == 0;
+            tip: Words.tip("standby");
+            enabled: root.on;
+            toggled(v) => { App.act("standby-net", v ? 0 : 1, 0); }
+        }
+        if App.status.nvidia: Check {
+            text: @tr("Stop/Start NVIDIA services based on dGPU state");
+            checked: App.status.nvidia-services;
+            tip: Words.tip("nvidia");
+            enabled: App.status.admin;
+            toggled(v) => { App.act("nvidia-services", v ? 1 : 0, 0); }
+        }
+        if App.status.gpu-supported && !App.status.ally: Check {
+            text: @tr("Stop all apps using GPU when switching to Eco");
+            checked: App.status.stop-gpu-apps;
+            toggled(v) => { App.act("stop-gpu-apps", v ? 1 : 0, 0); }
+        }
+        if App.status.gpu-supported && !App.status.ally: Check {
+            text: @tr("Keep GPU disabled on USB-C charger in Optimized mode");
+            checked: App.status.usbc-eco;
+            toggled(v) => { App.act("usbc-eco", v ? 1 : 0, 0); }
+        }
+        if App.status.boot-sound >= 0: Check {
+            text: @tr("Boot Sound");
+            checked: App.status.boot-sound == 1;
+            enabled: root.on;
+            toggled(v) => { App.act("boot-sound", v ? 1 : 0, 0); }
+        }
+        Check {
+            text: @tr("Keep app window always on top");
+            checked: App.status.topmost;
+            toggled(v) => { App.act("topmost", v ? 1 : 0, 0); }
+        }
+        for row in App.option-checks: Check {
+            text: Words.option(row.id);
+            checked: row.value == 1;
+            enabled: root.on;
+            toggled(v) => { App.act(row.id, v ? 1 : 0, 0); }
+        }
+        if App.status.xgm-light >= 0: Check {
+            text: "XG Mobile";
+            checked: App.status.xgm-light == 1;
+            enabled: root.on;
+            toggled(v) => { App.act("xgm-light", v ? 1 : 0, 0); }
+        }
+        if !App.status.ally: Check {
+            text: @tr("Auto Toggle Clamshell Mode");
+            checked: App.status.clamshell;
+            tip: Words.tip("clamshell");
+            enabled: root.on;
+            toggled(v) => { App.act("clamshell", v ? 1 : 0, 0); }
+        }
+    }
+    // 只有部分机型有的下拉框和 CPU 核心数。
+    for row[i] in App.option-lists: Rectangle {
+        x: 0; y: root.lists + i * 27px; width: 100%; height: 22px;
+        Label { x: 20px; width: 340px; height: 20px; overflow: elide; text: Words.option(row.id); }
+        Combo {
+            x: 366px; width: 122px;
+            label: Words.option(row.id);
+            model: Words.option-choices(row);
+            index: row.value;
+            enabled: root.on && App.busy == Busy.none;
+            selected(v) => { App.act(row.id, v, 0); }
+        }
+    }
+    if App.e-cores.length > 0: Rectangle {
+        x: 0; y: root.lists + App.option-lists.length * 27px; width: 100%; height: 24px;
+        Label { x: 20px; width: 170px; height: 20px; overflow: elide; text: @tr("CPU Cores Configuration"); }
+        p-cores := Combo {
+            x: 192px; width: 90px;
+            label: "Pcores";
+            model: App.p-cores;
+            property <int> picked: App.status.p-core;
+            index: self.picked;
+            enabled: root.on;
+            selected(v) => { self.picked = v; }
+        }
+        e-cores := Combo {
+            x: 288px; width: 90px;
+            label: "Ecores";
+            model: App.e-cores;
+            property <int> picked: App.status.e-core;
+            index: self.picked;
+            enabled: root.on;
+            selected(v) => { self.picked = v; }
+        }
+        RButton {
+            x: 384px; width: 104px; height: 22px;
+            text: @tr("Apply");
+            secondary: true;
+            enabled: root.on && App.busy == Busy.none;
+            clicked => { App.act("cores", e-cores.picked, p-cores.picked); }
+        }
+    }
+    if App.status.hibernate >= 0: Title { x: 20px; y: 551px + root.shift + root.more; icon: @image-url("icons/hibernate.png"); text: ""; }
+    if App.status.hibernate >= 0: Label { x: 39px; y: 551px + root.shift + root.more; height: 20px; text: @tr("Time to hibernate in sleep on battery"); }
+    if App.status.hibernate >= 0: Stepper {
+        x: 412px; y: 551px + root.shift + root.more; width: 76px;
+        label: @tr("Time to hibernate in sleep on battery");
+        maximum: 3000000;
+        step: 10;
+        actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
+        idle: self.now == 0 ? @tr("Off") : self.now + " (min)";
+        enabled: root.on;
+        committed(to) => { App.act("hibernate", to, 0); }
+    }
+    Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: App.busy == Busy.services ? App.busy-text : @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
+    RButton {
+        x: 366px; y: 577px + root.shift + root.more; width: 124px; height: 24px;
+        text: App.status.asus-services > 0 ? @tr("Stop") : @tr("Start");
+        secondary: true;
+        enabled: root.on && App.status.asus-installed > 0 && App.busy == Busy.none;
+        clicked => { App.act("asus-services", App.status.asus-services > 0 ? 0 : 1, 0); }
+    }
+    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
+}
+
+// `OverlayConfig`。大小和不透明度在操作后才写入。
+export component ClassicOverlay inherits Window {
+    title: @tr("Overlay");
+    icon: @image-url("icons/tray-standard.png");
+    background: Classic.back;
+    default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
+    default-font-size: 12px;
+    always-on-top: App.status.topmost;
+    width: 400px;
+    height: 466px;
+    property <int> picking: -1;
+    property <bool> dark: Classic.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+    pure function has(index: int) -> bool { Math.mod(Math.floor(App.status.overlay-blocks / Math.pow(2, index)), 2) == 1 }
+
+    Check { x: 16px; y: 14px; text: @tr("Overlay"); checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
+    Check { x: 150px; y: 14px; text: @tr("Overlay only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
+    for item in [
+        { x: 0, mode: 1, text: @tr("Overlay" => "Light"), tint: Classic.eco },
+        { x: 1, mode: 0, text: @tr("Default"), tint: Classic.standard },
+        { x: 2, mode: 2, text: @tr("Overlay" => "Full"), tint: Classic.turbo },
+        { x: 3, mode: 3, text: @tr("Overlay" => "Complete"), tint: #ff8000 },
+    ]: RButton {
+        x: 16px + item.x * 93px; y: 44px; width: 88px; height: 30px;
+        text: item.text;
+        accent: item.tint;
+        active: App.status.overlay-mode == item.mode;
+        clicked => { App.act("overlay-mode", item.mode, 0); }
+    }
+    for block[i] in [
+        "FPS", @tr("Temperatures"), @tr("Fan"), @tr("Chart"), @tr("Power"), @tr("Load"),
+        @tr("clocks" => "Clocks"), "RAM", @tr("Labels"), @tr("Overlay" => "Inline"),
+    ]: Check {
+        x: Math.mod(i, 2) == 0 ? 16px : 208px;
+        y: 88px + Math.floor(i / 2) * 25px;
+        text: block;
+        checked: root.has(i);
+        toggled(v) => { App.act("overlay-block", i, v ? 1 : 0); }
+    }
+    // 三种状态，点一次换一种。
+    Check {
+        x: 16px; y: 213px;
+        text: Words.overlay-battery(App.status.overlay-battery);
+        checked: App.status.overlay-battery != 0;
+        toggled => { App.act("overlay-battery", 0, 0); }
+    }
+    for item in [{ slot: 10, name: "CPU " + @tr("Color") }, { slot: 11, name: "GPU " + @tr("Color") }]: Rectangle {
+        x: 16px + (item.slot - 10) * 140px; y: 244px; width: 136px; height: 26px;
+        Swatch { x: 0; y: 2px; width: 32px; height: 22px; slot: item.slot; label: item.name; line: Classic.gray; clicked => { root.picking = item.slot; } }
+        Label { x: 40px; width: 96px; height: 100%; text: item.name; overflow: elide; }
+    }
+    RButton { x: 300px; y: 244px; width: 84px; height: 26px; text: @tr("Reset"); clicked => { App.act("overlay-reset", 0, 0); } }
+    for track[i] in [
+        { name: @tr("Size"), id: "overlay-size", minimum: 35, maximum: 300, step: 5 },
+        { name: @tr("Transparency"), id: "overlay-opacity", minimum: 0, maximum: 100, step: 5 },
+    ]: Rectangle {
+        x: 16px; y: 280px + i * 34px; width: 368px; height: 26px;
+        Label { x: 0; width: 100px; height: 100%; text: track.name; }
+        slide := Slider {
+            x: 104px; y: 4px; width: 210px;
+            label: track.name;
+            minimum: track.minimum;
+            maximum: track.maximum;
+            step: track.step;
+            actual: i == 0 ? App.status.overlay-size : App.status.overlay-opacity;
+            committed(v) => { App.act(track.id, v, 0); }
+        }
+        Label { x: 322px; width: 46px; height: 100%; horizontal-alignment: right; text: slide.value + "%"; }
+    }
+    Label {
+        x: 16px; y: 352px; width: 368px;
+        wrap: word-wrap;
+        vertical-alignment: top;
+        color: Classic.muted;
+        text: @tr("•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size");
+    }
+    if !App.status.admin: Label {
+        x: 16px; y: 436px; width: 368px;
+        wrap: word-wrap;
+        vertical-alignment: top;
+        color: Classic.muted;
+        text: @tr("The frame rate needs this app to run as administrator.");
+    }
+    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Classic.back; fore: Classic.fore; line: Classic.gray; }
+}
+
+component UpdateTable inherits VerticalLayout {
+    in property <[UpdateRow]> rows;
+    out property <UpdateRow> hovered;
+    out property <length> hovered-y;
+    out property <bool> any-hover: false;
+    for row in root.rows: Rectangle {
+        height: 24px;
+        property <color> tint: row.state == 1 ? Classic.turbo : row.state == 0 ? Classic.eco : #808080;
+        Label { x: 16px; width: 136px; text: row.category; overflow: elide; accessible-role: AccessibleRole.text; }
+        Label { x: 160px; width: 242px; text: row.title; overflow: elide; accessible-role: AccessibleRole.text; }
+        Label { x: 411px; width: 90px; text: row.date; accessible-role: AccessibleRole.text; }
+        if row.state != 2: Rectangle {
+            x: 512px - self.width / 2;
+            width: row.state == 1 ? 8px : 3px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: parent.tint;
+        }
+        link := Label {
+            x: 524px;
+            width: min(self.preferred-width, 118px);
+            text: row.version;
+            color: parent.tint;
+            font-weight: row.state == 1 ? 700 : 400;
+            overflow: elide;
+        }
+        Rectangle {
+            x: link.x;
+            y: 19px;
+            width: link.width;
+            height: 0.5px;
+            background: parent.tint;
+        }
+        touch := Hit {
+            x: link.x;
+            width: link.width;
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: row.title + " " + row.version + (row.state == 1 ? ", " + @tr("Update Available") : row.state == 0 ? ", " + @tr("Updated") : "");
+            accessible-action-default => { App.open-link(row.url); }
+            clicked => { App.open-link(row.url); }
+            changed has-hover => {
+                root.any-hover = self.has-hover;
+                root.hovered = row;
+                root.hovered-y = parent.y;
+            }
+        }
+    }
+}
+
+export component ClassicUpdates inherits Window {
+    title: @tr("BIOS and Driver Updates") + ": " + App.status.bios;
+    icon: @image-url("icons/tray-standard.png");
+    background: Classic.back;
+    default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
+    default-font-size: 12px;
+    always-on-top: App.status.topmost;
+    min-width: 655px;
+    max-width: 655px;
+    min-height: 300px;
+    preferred-height: 588px;
+    property <bool> dark: Classic.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+
+    ScrollView {
+        x: 0; y: 0; width: 100%; height: root.height - 62px;
+        content-width: 640px;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: 640px;
+            alignment: start;
+            Rectangle {
+                height: 40px;
+                Title { x: 15px; y: 10px; icon: @image-url("icons/cpu.png"); text: "BIOS"; }
+                Label {
+                    x: 412px; y: 8px; width: 190px; height: 22px;
+                    text: App.updates-loading ? @tr("Checking") : App.updates-error != "" ? @tr("Check failed") : App.new-updates > 0 ? @tr("New updates") + ": " + App.new-updates : @tr("No new updates");
+                    font-weight: 700;
+                    color: App.new-updates > 0 || App.updates-error != "" ? Classic.turbo : App.updates-loading ? Classic.muted : Classic.eco;
+                    accessible-role: AccessibleRole.text;
+                }
+                RButton {
+                    x: 607px; y: 7px; width: 24px; height: 21px;
+                    secondary: true;
+                    enabled: !App.updates-loading;
+                    accessible-label: @tr("Refresh");
+                    clicked => { App.refresh-updates(); }
+                    Image { width: 14px; height: 14px; source: @image-url("icons/refresh.png"); colorize: Classic.fore; }
+                }
+            }
+            if App.updates-error != "": Label {
+                height: 40px;
+                x: 16px;
+                width: 600px;
+                text: App.updates-error;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+            bios := UpdateTable { rows: App.bios-updates; }
+            Rectangle {
+                height: 42px;
+                Title { x: 15px; y: 11px; icon: @image-url("icons/software.png"); text: @tr("Drivers and Software"); }
+            }
+            drivers := UpdateTable { rows: App.driver-updates; }
+            Rectangle { height: 10px; }
+        }
+    }
+    Rectangle {
+        y: root.height - 62px;
+        height: 62px;
+        background: Classic.back;
+        Label { x: 15px; y: 6px; height: 21px; text: @tr("Serial"); font-weight: 700; }
+        serial := TextInput {
+            x: 109px; y: 6px; width: 300px; height: 21px;
+            text: App.serial;
+            read-only: true;
+            single-line: true;
+            color: Classic.fore;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+            accessible-label: @tr("Serial");
+        }
+        Label { x: 15px; y: 33px; height: 21px; text: @tr("Legend"); font-weight: 700; }
+        for item[i] in [
+            { text: @tr("Can't check local version"), tint: #808080 },
+            { text: @tr("Updated"), tint: Classic.eco },
+            { text: @tr("Update Available"), tint: Classic.turbo },
+        ]: Rectangle {
+            x: 104px + i * 180px;
+            y: 33px;
+            width: 172px;
+            height: 21px;
+            background: item.tint;
+            Label { x: 5px; width: parent.width - 10px; text: item.text; color: white; overflow: elide; }
+        }
+    }
+    property <bool> tip: (bios.any-hover && bios.hovered.installed != "") || (drivers.any-hover && drivers.hovered.installed != "");
+    property <UpdateRow> about: bios.any-hover ? bios.hovered : drivers.hovered;
+    if root.tip: Rectangle {
+        x: 330px;
+        y: root.height - 104px;
+        width: 310px;
+        height: 38px;
+        background: Classic.second;
+        border-width: 1px;
+        border-color: Classic.gray;
+        Label {
+            x: 8px;
+            text: @tr("Download: {0}", root.about.version) + "\n" + @tr("Installed: {0}", root.about.installed);
+            font-size: 11px;
+        }
+    }
+}

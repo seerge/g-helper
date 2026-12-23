@@ -1,0 +1,832 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Hızlandırma"
+
+msgid "Adaptive ANC"
+msgstr "Uyarlanabilir ANC"
+
+msgid "All"
+msgstr "Tümü"
+
+msgid "Ally Controller"
+msgstr "Ally Kontrolcüsü"
+
+msgid "Always"
+msgstr "Her zaman"
+
+msgid "Ambient"
+msgstr "Ortam"
+
+msgid "Ambient light sensor"
+msgstr "Ortam ışığı sensörü"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Ortam modu kaynak kullanımını artırabilir"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Açı Yakalama / Ayarlama"
+
+msgid "Animation"
+msgstr "Animasyon"
+
+msgid "Animation Direction"
+msgstr "Animasyon yönü"
+
+msgid "Animation Pattern"
+msgstr "Animasyon Deseni"
+
+msgid "Animation Speed"
+msgstr "Animasyon Hızı"
+
+msgid "Animations"
+msgstr "Animasyonlar"
+
+msgid "Apply"
+msgstr "Uygula"
+
+msgid "Apply Fan Curve"
+msgstr "Fan Eğrisini Uygula"
+
+msgid "Apply Power Limits"
+msgstr "Güç Sınırlarını Uygula"
+
+msgid "Asus Services Running"
+msgstr "Çalışan Asus Hizmetleri"
+
+msgid "Audio"
+msgstr "Ses Görselleştirici"
+
+msgid "Auto"
+msgstr "Otomatik"
+
+msgid "Auto Apply"
+msgstr "Otomatik Uygula"
+
+msgid "Auto Power Off After"
+msgstr "Sonrasında Otomatik Kapat"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Otomatik Clamshell Modunu Aç"
+
+msgid "Awake"
+msgstr "Uyanış"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS ve Sürücü Güncellemeleri"
+
+msgid "Back"
+msgstr "Arka Plan"
+
+msgid "Backlight Down"
+msgstr "Arka Işığı Azalt"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Pildeyken Arka Işık Zaman Aşımı"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Fişe takılıyken Arka Işık Zaman Aşımı"
+
+msgid "Backlight Up"
+msgstr "Arka Işığı Artır"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Arka ışığı kapanma süresi (Şarj / Pil)"
+
+msgid "Balanced"
+msgstr "Dengeli"
+
+msgid "Battery"
+msgstr "Pil"
+
+msgid "Battery Charge Limit"
+msgstr "Pil Şarj Limiti"
+
+msgid "Battery Health"
+msgstr "Pil Sağlığı"
+
+msgid "Battery Level"
+msgstr "Pil Seviyesi"
+
+msgid "Battery State"
+msgstr "Pil Durumu"
+
+msgid "Battery level indicator"
+msgstr "Pil seviyesi göstergesi"
+
+msgid "Binary Banner"
+msgstr "İkili Afiş"
+
+msgid "Binding"
+msgstr "Tuş Atamaları"
+
+msgid "Bit Stream"
+msgstr "Bit Akışı"
+
+msgid "Black and white tray icon"
+msgstr "Siyah ve beyaz tepsi simgesi"
+
+msgid "Boom"
+msgstr "Kollu"
+
+msgid "Boot"
+msgstr "Açılış"
+
+msgid "Boot Sound"
+msgstr "Açılış sesi"
+
+msgid "Bounce"
+msgstr "Sıçrama"
+
+msgid "Breathe"
+msgstr "Nefes"
+
+msgid "Bright"
+msgstr "Parlak"
+
+msgid "Brightness"
+msgstr "Parlaklık"
+
+msgid "Brightness Down"
+msgstr "Parlaklığı Azalt"
+
+msgid "Brightness Up"
+msgstr "Parlaklığı Artır"
+
+msgid "Button Response"
+msgstr "Tuş Tepkisi"
+
+msgid "Buzzer"
+msgstr "Zil"
+
+msgid "CPU Boost"
+msgstr "CPU Artışı"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU Çekirdek Yapılandırması"
+
+msgid "CPU Fan Profile"
+msgstr "CPU Fan Profili"
+
+msgid "Calibrate"
+msgstr "Kalibrasyon"
+
+msgid "Can't check local version"
+msgstr "Yerel sürüm denetlenemiyor"
+
+msgid "Charge"
+msgstr "Şarj"
+
+msgid "Chart"
+msgstr "Çizelge"
+
+msgid "Clamp to Grid"
+msgstr "Izgaraya hizala"
+
+msgid "Clock"
+msgstr "Saat"
+
+msgid "Clockwise"
+msgstr "Saat Yönünde"
+
+msgid "Color"
+msgstr "Renk"
+
+msgid "Color Cycle"
+msgstr "Renk Döngüsü"
+
+msgid "Comet"
+msgstr "Kuyruklu Yıldız"
+
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgid "Controller"
+msgstr "Kontrolcü"
+
+msgid "Core Clock Offset"
+msgstr "Çekirdek Frekans Dengesi"
+
+msgid "Counterclockwise"
+msgstr "Saat Yönünün Tersine"
+
+msgid "Custom"
+msgstr "Özel"
+
+msgid "Deceleration"
+msgstr "Yavaşlama"
+
+msgid "Default"
+msgstr "Varsayılan"
+
+msgid "Dim"
+msgstr "Mat"
+
+msgid "Dim on low battery"
+msgstr "Düşük pilde parlaklığı azalt"
+
+msgid "Disable Controller"
+msgstr "Kontrolcüyü Devre Dışı Bırak"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "PCIe Bağlantı Durumu Yönetimini devre dışı bırak (şarjda)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Modern Standby sırasında ağı devre dışı bırak"
+
+msgid "Disable on battery"
+msgstr "Pille çalışırken kapat"
+
+msgid "Disable on lid close"
+msgstr "Kapak kapandığında devre dışı bırak"
+
+msgid "Disable screen overdrive"
+msgstr "Ekran overdrive özelliğini devre dışı bırak"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Şarjda ve harici monitör bağlıyken kapağı kapatınca uyku moduna geçme"
+
+msgid "Disables dGPU to save battery"
+msgstr "Pil tasarrufu için dGPU devre dışı bırakılır"
+
+msgid "Dock"
+msgstr "Yuva"
+
+msgid "Donate"
+msgstr "Bağış"
+
+msgid "Download"
+msgstr "İndir"
+
+msgid "Download Color Profiles"
+msgstr "Renk Profillerini İndir"
+
+msgid "Drivers and Software"
+msgstr "Sürücüler ve Yazılımlar"
+
+msgid "Eco"
+msgstr "Eko"
+
+msgid "Enables dGPU for standard use"
+msgstr "Standart kullanım için dGPU etkinleştirilir"
+
+msgid "Energy Settings"
+msgstr "Enerji Ayarları"
+
+msgid "Equalizer"
+msgstr "Ekolayzer"
+
+msgid "Export Profile"
+msgstr "Profili Dışa Aktar"
+
+msgid "External"
+msgstr "Harici"
+
+msgid "Extra"
+msgstr "Ek Özellikler"
+
+msgid "Extra Settings"
+msgstr "Ek Ayarlar"
+
+msgid "Factory Defaults"
+msgstr "Fabrika Ayarları"
+
+msgid "Fan Curves"
+msgstr "Fan Eğrileri"
+
+msgid "Fans + Power"
+msgstr "Fanlar + Güç"
+
+msgid "Fans and Power"
+msgstr "Fanlar ve Güç"
+
+msgid "Fast"
+msgstr "Hızlı"
+
+msgid "Fill All"
+msgstr "Tümünü Doldur"
+
+msgid "Flicker-free Dimming"
+msgstr "Titreşimsiz Karartma"
+
+msgid "Flow"
+msgstr "Akış"
+
+msgid "Flux"
+msgstr "Akıntı"
+
+msgid "GPU Fan Profile"
+msgstr "GPU Fan Profili"
+
+msgid "GPU Mode"
+msgstr "GPU Modu"
+
+msgid "GPU Power"
+msgstr "GPU Gücü"
+
+msgid "GPU Settings"
+msgstr "GPU Ayarları"
+
+msgid "Game Over"
+msgstr "Oyun Bitti"
+
+msgid "Hazard"
+msgstr "Tehlike"
+
+msgid "High"
+msgstr "Yüksek"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Tüm noktaları birlikte sürüklemek için SHIFT tuşunu basılı tutun"
+
+msgid "Hysteresis Down"
+msgstr "Histerezis aşağı"
+
+msgid "Hysteresis Up"
+msgstr "Histerezis yukarı"
+
+msgid "Image Rotation"
+msgstr "Görüntü Döndürme"
+
+msgid "Import Profile"
+msgstr "Profili İçe Aktar"
+
+msgid "Inline"
+msgstr "Kablo üzerinde"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "PawnIO sürücüsünü yükle (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Arayüz"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "İyileştirilmiş modda USB-C şarj cihazı bağlıyken, GPU devre dışı kalsın"
+
+msgid "Keep app window always on top"
+msgstr "Uygulama penceresini her zaman en üstte tut"
+
+msgid "Key Bindings"
+msgstr "Tuş Atamaları"
+
+msgid "Keyboard"
+msgstr "Klavye"
+
+msgid "Keys"
+msgstr "Tuşlar"
+
+msgid "Keystone Sound"
+msgstr "Keystone Sesi"
+
+msgid "LED Status Indicators"
+msgstr "LED Durum Göstergeleri"
+
+msgid "Laptop Backlight"
+msgstr "Laptop Aydınlatması"
+
+msgid "Laptop Keyboard"
+msgstr "Laptop Klavyesi"
+
+msgid "Left Stick Deadzones"
+msgstr "Sol Çubuk Ölü Bölgeleri"
+
+msgid "Left Trigger Deadzones"
+msgstr "Sol Tetik Ölü Bölgeleri"
+
+msgid "Legend"
+msgstr "Gösterge"
+
+msgid "Lid"
+msgstr "Kapak"
+
+msgid "Lift Off Distance"
+msgstr "Havalanma Mesafesi"
+
+msgid "Lightbar"
+msgstr "Işık Çubuğu"
+
+msgid "Lighting"
+msgstr "Işıklandırma"
+
+msgid "Lighting Mode"
+msgstr "Işıklandırma Modu"
+
+msgid "Loading"
+msgstr "Yükleniyor"
+
+msgid "Lock Screen"
+msgstr "Kilit Ekranı"
+
+msgid "Low"
+msgstr "Düşük"
+
+msgid "Low Battery Warning at"
+msgstr "Düşük Pil Uyarısı seviyesi"
+
+msgid "Low battery alert"
+msgstr "Düşük pil uyarısı"
+
+msgid "Max"
+msgstr "Yüksek"
+
+msgid "Max refresh rate for lower latency"
+msgstr "En düşük gecikme için en yüksek yenileme hızı"
+
+msgid "Medium"
+msgstr "Orta"
+
+msgid "Memory Clock Offset"
+msgstr "Bellek Frekans Dengesi"
+
+msgid "Memory assigned to iGPU"
+msgstr "iGPU için Atanan Bellek"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Orta"
+
+msgid "Mid Fan Profile"
+msgstr "Orta Fan Profili"
+
+msgid "Minute"
+msgstr "Dakika"
+
+msgid "Minutes"
+msgstr "Dakika"
+
+msgid "Mode"
+msgstr "Performans Modu"
+
+msgid "Motion Sync"
+msgstr "Hareket Eşitlemesi"
+
+msgid "Multi Zone"
+msgstr "Çoklu Bölge"
+
+msgid "Multi Zone Strong"
+msgstr "Çoklu Bölge Güçlü"
+
+msgid "Mute Mic"
+msgstr "Mikrofonu Sustur"
+
+msgid "Never"
+msgstr "Asla"
+
+msgid "New updates"
+msgstr "Yeni güncellemeler"
+
+msgid "No"
+msgstr "Hayır"
+
+msgid "No new updates"
+msgstr "Yeni güncelleme yok"
+
+msgid "Noise Reduction"
+msgstr "Gürültü Azaltma"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "On"
+msgstr "Açık"
+
+msgid "On Always"
+msgstr "Her zaman açık"
+
+msgid "On Battery"
+msgstr "Pilde"
+
+msgid "One Zone"
+msgstr "Tek Bölge"
+
+msgid "One time charge to 100%"
+msgstr "Tek seferlik %100'e kadar şarj"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust penceresini aç"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimum Ekran Parlaklığı"
+
+msgid "Optimized"
+msgstr "İyileştirilmiş"
+
+msgid "Other"
+msgstr "Diğer"
+
+msgid "Overlay"
+msgstr "Yer Paylaşımı"
+
+msgid "Overlay only in games"
+msgstr "Yer paylaşımını sadece oyunlarda aç"
+
+msgid "Performance"
+msgstr "Performans"
+
+msgid "Phantom"
+msgstr "Hayalet"
+
+msgid "Picture"
+msgstr "Resim"
+
+msgid "Picture / Gif"
+msgstr "Resim / Gif"
+
+msgid "Play / Pause"
+msgstr "Oynat / Duraklat"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Windows Dinamik Aydınlatmayı > Lütfen Kapatın"
+
+msgid "Polling Rate"
+msgstr "Yoklama Sıklığı"
+
+msgid "Power"
+msgstr "Güç"
+
+msgid "Power Limits"
+msgstr "Güç Sınırları"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe aygıtlarının düşük güçlü boşta durumlarına geçmesini engeller.\nRastgele takılmalar veya yanıt vermeyen donanım yaşıyorsanız önerilir."
+
+msgid "Primary"
+msgstr "Birincil"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Uyarı Sesi"
+
+msgid "Quit"
+msgstr "Çıkış"
+
+msgid "Rainbow"
+msgstr "Gökkuşağı"
+
+msgid "Ramp"
+msgstr "Rampa"
+
+msgid "Random"
+msgstr "Rastgele"
+
+msgid "React"
+msgstr "Reaksiyon"
+
+msgid "Read Limits"
+msgstr "Limitleri oku"
+
+msgid "Rear Light"
+msgstr "Arka Işık"
+
+msgid "Reset"
+msgstr "Sıfırla"
+
+msgid "Right Stick Deadzones"
+msgstr "Sağ Çubuk Ölü Bölgeleri"
+
+msgid "Right Trigger Deadzones"
+msgstr "Sağ Tetik Ölü Bölgeleri"
+
+msgid "Rog Logo"
+msgstr "Rog Logosu"
+
+msgid "Rotate 180°"
+msgstr "180° Döndür"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Dizüstü ekranı doğrudan dGPU üstünden çalışır FPS artar"
+
+msgid "Run on Startup"
+msgstr "Başlangıçta Çalıştır"
+
+msgid "Scaling Quality"
+msgstr "Ölçeklendirme Kalitesi"
+
+msgid "Screen"
+msgstr "Ekran"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad Parlaklığını Azalt"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad Parlaklığını Artır"
+
+msgid "Scrollwheel"
+msgstr "Kaydırma Tekerleği"
+
+msgid "Secondary"
+msgstr "İkincil"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Pil tasarrufu için {0}Hz kullanılır, şarja takıldığında eski haline gelir"
+
+msgid "Shutdown"
+msgstr "Kapanış"
+
+msgid "Sidetone"
+msgstr "Yan Ses"
+
+msgid "Silent"
+msgstr "Sessiz"
+
+msgid "Slash"
+msgstr "Kesik"
+
+msgid "Sleep"
+msgstr "Uyku"
+
+msgid "Sleep animation"
+msgstr "Uyku modu animasyonu"
+
+msgid "Slow"
+msgstr "Yavaş"
+
+msgid "Spectrum"
+msgstr "Spektrum"
+
+msgid "Standard"
+msgstr "Standart"
+
+msgid "Start"
+msgstr "Başlat"
+
+msgid "Startup and shutdown animation"
+msgstr "Başlangıç ve kapanış animasyonu"
+
+msgid "Static"
+msgstr "Sabit"
+
+msgid "Stop"
+msgstr "Durdur"
+
+msgid "Stop GPU Applications"
+msgstr "GPU Uygulamalarını Durdur"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Eco moda geçerken GPU kullanan tüm uygulamaları durdur"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "dGPU durumuna göre NVIDIA hizmetlerini durdur/başlat"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Ayrık GPU devre dışıyken NVIDIA hizmetlerini durdurur\nve GPU etkinleştirildiğinde otomatik olarak yeniden başlatır"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update gibi arka plan görevlerinin uyuyan\ndizüstünü ısıtmasını ve pili tüketmesini engeller."
+
+msgid "Strobe"
+msgstr "Flaş"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Pil ile çalışırken Eco moda, Elektrik ile Standart moda geçilir"
+
+msgid "Sync with laptop"
+msgstr "Dizüstüyle senkronize et"
+
+msgid "Synchronize with mouse"
+msgstr "Fare ile eşitle"
+
+msgid "System Default"
+msgstr "Sistem Varsayılanı"
+
+msgid "Temperature Target"
+msgstr "Sıcaklık Hedefi"
+
+msgid "Temperatures"
+msgstr "Sıcaklık dereceleri"
+
+msgid "Test Layout"
+msgstr "Test Düzeni"
+
+msgid "Thank You"
+msgstr "Teşekkürler"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Uyku modunda Hazırda Bekleme Moduna geçiş süresi (Pil)"
+
+msgid "Toggle Aura"
+msgstr "Aura Değiştir"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lock Değiştir"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Miniled Değiştir (destekleniyorsa)"
+
+msgid "Toggle Screen"
+msgstr "Ekranı Değiştir"
+
+msgid "Toggle Touchscreen"
+msgstr "Dokunmatik Ekranı Değiştir"
+
+msgid "Transmission"
+msgstr "İletim"
+
+msgid "Turned off"
+msgstr "Kapatıldı"
+
+msgid "Underglow"
+msgstr "Alttan Aydınlatma"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Düşük voltaj deneysel ve riskli bir özelliktir. Uygulanan değerler cihaz için çok düşükse, cihazı stabil çalışmayabilir, kapanabilir veya veri kaybına uğrayabilir. Yine de denemek istiyorsanız, önce küçük değerlerden başlayın ve sizin için uygun olanı test edin."
+
+msgid "Update Available"
+msgstr "Güncelleme Mevcut"
+
+msgid "Updated"
+msgstr "Güncellendi"
+
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgid "Version"
+msgstr "Sürüm"
+
+msgid "Very High"
+msgstr "Çok yüksek"
+
+msgid "Very Low"
+msgstr "Çok düşük"
+
+msgid "Vibration Strength"
+msgstr "Titreşim Yoğunluğu"
+
+msgid "Visual Mode"
+msgstr "Görsel Mod"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR etkin olduğunda Görsel Modlar kullanılamaz"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Bilgisayar ekranı kapalı olduğunda Görsel Modlar kullanılamaz"
+
+msgid "Voice Prompt Language"
+msgstr "Sesli Uyarı Dili"
+
+msgid "Volume Down"
+msgstr "Sesi Azalt"
+
+msgid "Volume Mute"
+msgstr "Sesi Kapat"
+
+msgid "Volume Up"
+msgstr "Sesi Artır"
+
+msgid "Yes"
+msgstr "Evet"
+
+msgid "Zone Mode"
+msgstr "Fare Alan Modu"
+
+msgid "Zoom"
+msgstr "Yakınlaştır"
+
+msgid "dGPU exclusive"
+msgstr "Ayrıcalıklı dGPU"
+
+msgid "iGPU only"
+msgstr "Sadece iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Pil tasarrufu için {0}Hz yenileme hızı"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Orta"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Kapalı"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "Kapsamlı"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "Tam"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "Hafif"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Performans Modu"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "Başlat"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statik"

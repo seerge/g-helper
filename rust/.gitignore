@@ -1,0 +1,7 @@
+/target/
+.DS_Store
+*.log
+*.tmp
+traces/*.json
+# The parent .gitignore excludes every tools directory.
+!/tools/

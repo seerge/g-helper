@@ -1,0 +1,740 @@
+msgid ""
+msgstr ""
+"Language: ko\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "가속"
+
+msgid "Adaptive ANC"
+msgstr "적응형 ANC"
+
+msgid "All"
+msgstr "전체"
+
+msgid "Ally Controller"
+msgstr "Ally 컨트롤러"
+
+msgid "Always"
+msgstr "항상"
+
+msgid "Ambient"
+msgstr "주변음"
+
+msgid "Ambient light sensor"
+msgstr "주변광 센서"
+
+msgid "Angle Snapping / Tuning"
+msgstr "앵글 스내핑 / 조정"
+
+msgid "Animation"
+msgstr "애니메이션"
+
+msgid "Animation Direction"
+msgstr "애니메이션 방향"
+
+msgid "Animation Pattern"
+msgstr "애니메이션 패턴"
+
+msgid "Animation Speed"
+msgstr "애니메이션 속도"
+
+msgid "Animations"
+msgstr "애니메이션"
+
+msgid "Apply"
+msgstr "적용"
+
+msgid "Apply Fan Curve"
+msgstr "팬커브 적용"
+
+msgid "Apply Power Limits"
+msgstr "전력 제한 적용"
+
+msgid "Asus Services Running"
+msgstr "실행 중인 Asus 서비스"
+
+msgid "Audio"
+msgstr "오디오 비주얼라이저"
+
+msgid "Auto"
+msgstr "자동"
+
+msgid "Auto Apply"
+msgstr "자동 적용"
+
+msgid "Auto Power Off After"
+msgstr "자동 전원 꺼짐"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "클램셸 모드 자동 전환"
+
+msgid "Awake"
+msgstr "활성"
+
+msgid "BIOS and Driver Updates"
+msgstr "바이오스/드라이버 업데이트"
+
+msgid "Back"
+msgstr "배경"
+
+msgid "Backlight Timeout when on battery"
+msgstr "배터리 사용 중 백라이트 자동 꺼짐"
+
+msgid "Backlight Timeout when plugged"
+msgstr "전원 사용 중 백라이트 자동 꺼짐"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "백라이트 자동 꺼짐 시간 - 전원 / 배터리"
+
+msgid "Balanced"
+msgstr "균형"
+
+msgid "Battery"
+msgstr "배터리"
+
+msgid "Battery Charge Limit"
+msgstr "배터리 충전 제한"
+
+msgid "Battery Health"
+msgstr "배터리 수명"
+
+msgid "Battery State"
+msgstr "배터리 상태"
+
+msgid "Battery level indicator"
+msgstr "배터리 잔량 표시"
+
+msgid "Binding"
+msgstr "바인딩"
+
+msgid "Black and white tray icon"
+msgstr "흑백 트레이 아이콘"
+
+msgid "Boom"
+msgstr "붐"
+
+msgid "Boot"
+msgstr "부팅"
+
+msgid "Boot Sound"
+msgstr "부팅 사운드"
+
+msgid "Breathe"
+msgstr "숨쉬기"
+
+msgid "Bright"
+msgstr "밝게"
+
+msgid "Brightness"
+msgstr "밝기"
+
+msgid "Brightness Down"
+msgstr "밝기 감소"
+
+msgid "Brightness Up"
+msgstr "밝기 증가"
+
+msgid "Button Response"
+msgstr "버튼 응답"
+
+msgid "CPU Boost"
+msgstr "CPU 부스트"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU 코어 구성"
+
+msgid "CPU Fan Profile"
+msgstr "CPU 팬 프로필"
+
+msgid "Calibrate"
+msgstr "보정"
+
+msgid "Can't check local version"
+msgstr "설치된 버전 확인 불가"
+
+msgid "Charge"
+msgstr "잔량"
+
+msgid "Clamp to Grid"
+msgstr "그리드에 맞추기"
+
+msgid "Clock"
+msgstr "시계"
+
+msgid "Clockwise"
+msgstr "시계 방향"
+
+msgid "Color"
+msgstr "색상"
+
+msgid "Color Cycle"
+msgstr "색 순환"
+
+msgid "Comet"
+msgstr "혜성"
+
+msgid "Contrast"
+msgstr "대비"
+
+msgid "Controller"
+msgstr "컨트롤러"
+
+msgid "Core Clock Offset"
+msgstr "코어 클럭 오프셋"
+
+msgid "Counterclockwise"
+msgstr "반시계 방향"
+
+msgid "Custom"
+msgstr "사용자 설정"
+
+msgid "Deceleration"
+msgstr "감속"
+
+msgid "Default"
+msgstr "기본"
+
+msgid "Dim"
+msgstr "어둡게"
+
+msgid "Dim on low battery"
+msgstr "배터리 부족 시 밝기 낮춤"
+
+msgid "Disable Controller"
+msgstr "컨트롤러 비활성화"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "PCIe 링크 상태 관리 비활성화 (전원 연결 시)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "모던 스탠바이 중 네트워크 비활성화"
+
+msgid "Disable on battery"
+msgstr "배터리 사용 중에는 끄기"
+
+msgid "Disable on lid close"
+msgstr "덮개를 닫을 시 비활성화"
+
+msgid "Disable screen overdrive"
+msgstr "화면 OD 끄기"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "전원 연결 및 외부 모니터 연결 시 화면을 닫아도 절전 모드로 전환하지 않음"
+
+msgid "Disables dGPU to save battery"
+msgstr "배터리 절약을 위해 dGPU 비활성화"
+
+msgid "Dock"
+msgstr "독"
+
+msgid "Donate"
+msgstr "후원"
+
+msgid "Download"
+msgstr "다운로드"
+
+msgid "Download Color Profiles"
+msgstr "색상 프로필 다운로드"
+
+msgid "Drivers and Software"
+msgstr "드라이버와 소프트웨어"
+
+msgid "Dynamic Boost"
+msgstr "다이나믹 부스트"
+
+msgid "Enables dGPU for standard use"
+msgstr "표준 모드에서 dGPU 켜기"
+
+msgid "Energy Settings"
+msgstr "에너지 설정"
+
+msgid "Equalizer"
+msgstr "이퀄라이저"
+
+msgid "Export Profile"
+msgstr "프로필 내보내기"
+
+msgid "External"
+msgstr "외장"
+
+msgid "Extra"
+msgstr "추가 설정"
+
+msgid "Extra Settings"
+msgstr "추가 설정"
+
+msgid "Factory Defaults"
+msgstr "공장 설정"
+
+msgid "Fan"
+msgstr "팬"
+
+msgid "Fan Curves"
+msgstr "팬 커브"
+
+msgid "Fans + Power"
+msgstr "팬 + 전력"
+
+msgid "Fans and Power"
+msgstr "팬 속도/전력"
+
+msgid "Fast"
+msgstr "빠르게"
+
+msgid "Fill All"
+msgstr "모두 채우기"
+
+msgid "Flicker-free Dimming"
+msgstr "플리커 프리 디밍"
+
+msgid "GPU Fan Profile"
+msgstr "GPU 팬 프로필"
+
+msgid "GPU Mode"
+msgstr "GPU 모드"
+
+msgid "GPU Settings"
+msgstr "GPU 설정"
+
+msgid "High"
+msgstr "높게"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "SHIFT를 누른 채 드래그하면 모든 점을 함께 이동합니다"
+
+msgid "Hysteresis Down"
+msgstr "히스테리시스 하강"
+
+msgid "Hysteresis Up"
+msgstr "히스테리시스 상승"
+
+msgid "Image Rotation"
+msgstr "이미지 방향"
+
+msgid "Import Profile"
+msgstr "프로필 가져오기"
+
+msgid "Inline"
+msgstr "인라인"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "PawnIO 드라이버 설치 (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "최적화 모드에서 PD 충전 시 GPU 비활성화"
+
+msgid "Keep app window always on top"
+msgstr "창을 항상 맨 위로 유지"
+
+msgid "Key Bindings"
+msgstr "키 바인딩"
+
+msgid "Keyboard"
+msgstr "키보드"
+
+msgid "Keys"
+msgstr "키"
+
+msgid "Keystone Sound"
+msgstr "Keystone 사운드"
+
+msgid "LED Status Indicators"
+msgstr "LED 상태 표시등"
+
+msgid "Laptop Backlight"
+msgstr "백라이트"
+
+msgid "Laptop Keyboard"
+msgstr "키보드"
+
+msgid "Left Stick Deadzones"
+msgstr "왼쪽 스틱 데드존"
+
+msgid "Left Trigger Deadzones"
+msgstr "왼쪽 트리거 데드존"
+
+msgid "Legend"
+msgstr "범례"
+
+msgid "Lid"
+msgstr "덮개"
+
+msgid "Lift Off Distance"
+msgstr "들어올림 거리"
+
+msgid "Lightbar"
+msgstr "라이트바"
+
+msgid "Lighting"
+msgstr "조명"
+
+msgid "Lighting Mode"
+msgstr "조명 모드"
+
+msgid "Lock Screen"
+msgstr "잠금화면"
+
+msgid "Logo"
+msgstr "로고"
+
+msgid "Low"
+msgstr "낮게"
+
+msgid "Low Battery Warning at"
+msgstr "배터리 부족 경고 알림"
+
+msgid "Low battery alert"
+msgstr "배터리 부족 알림"
+
+msgid "Max"
+msgstr "최대"
+
+msgid "Max refresh rate for lower latency"
+msgstr "최대 주사율 설정"
+
+msgid "Medium"
+msgstr "중간"
+
+msgid "Memory Clock Offset"
+msgstr "메모리 클럭 오프셋"
+
+msgid "Memory assigned to iGPU"
+msgstr "iGPU에 할당된 메모리"
+
+msgid "Microphone"
+msgstr "마이크"
+
+msgid "Mid"
+msgstr "중간"
+
+msgid "Mid Fan Profile"
+msgstr "중간 팬 프로필"
+
+msgid "Minute"
+msgstr "분 후"
+
+msgid "Minutes"
+msgstr "분 후"
+
+msgid "Mode"
+msgstr "성능 모드"
+
+msgid "Multi Zone"
+msgstr "다중 영역"
+
+msgid "Multi Zone Strong"
+msgstr "다중 영역 강도"
+
+msgid "Mute Mic"
+msgstr "마이크 음소거"
+
+msgid "Never"
+msgstr "사용 안함"
+
+msgid "New updates"
+msgstr "새 업데이트"
+
+msgid "No"
+msgstr "아니요"
+
+msgid "No new updates"
+msgstr "새 업데이트 없음"
+
+msgid "Noise Reduction"
+msgstr "노이즈 감소"
+
+msgid "Normal"
+msgstr "보통"
+
+msgid "Off"
+msgstr "꺼짐"
+
+msgid "On"
+msgstr "켜짐"
+
+msgid "On Always"
+msgstr "항상 켜기"
+
+msgid "On Battery"
+msgstr "배터리 사용 시"
+
+msgid "One Zone"
+msgstr "단일 영역"
+
+msgid "One time charge to 100%"
+msgstr "이번만 100%까지 충전"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust 열기"
+
+msgid "Optimal Display Brightness"
+msgstr "최적 디스플레이 밝기"
+
+msgid "Optimized"
+msgstr "최적화"
+
+msgid "Other"
+msgstr "기타 설정"
+
+msgid "Overdrive"
+msgstr "오버드라이브"
+
+msgid "Performance"
+msgstr "성능"
+
+msgid "Picture"
+msgstr "사진"
+
+msgid "Picture / Gif"
+msgstr "사진 / Gif"
+
+msgid "Play / Pause"
+msgstr "재생 / 정지"
+
+msgid "Polling Rate"
+msgstr "폴링레이트"
+
+msgid "Power"
+msgstr "전원"
+
+msgid "Power Limits"
+msgstr "전력 제한"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe 장치가 저전력 유휴 상태로 진입하는 것을 방지합니다.\n무작위 멈춤이나 응답하지 않는 하드웨어가 발생하는 경우 권장됩니다."
+
+msgid "Profile"
+msgstr "프로필"
+
+msgid "Prompt Sound"
+msgstr "알림음"
+
+msgid "Quit"
+msgstr "종료"
+
+msgid "Rainbow"
+msgstr "무지개"
+
+msgid "Random"
+msgstr "랜덤"
+
+msgid "React"
+msgstr "반응"
+
+msgid "Read Limits"
+msgstr "한계 읽기"
+
+msgid "Rear Light"
+msgstr "후면 조명"
+
+msgid "Reset"
+msgstr "초기화"
+
+msgid "Right Stick Deadzones"
+msgstr "오른쪽 스틱 데드존"
+
+msgid "Right Trigger Deadzones"
+msgstr "오른쪽 트리거 데드존"
+
+msgid "Rog Logo"
+msgstr "Rog 로고"
+
+msgid "Rotate 180°"
+msgstr "180° 회전"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "노트북 화면을 dGPU와 연결, FPS 최대화"
+
+msgid "Run on Startup"
+msgstr "시스템 시작 시 실행"
+
+msgid "Scaling Quality"
+msgstr "스케일링 품질"
+
+msgid "Screen"
+msgstr "화면"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad 밝기 감소"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad 밝기 증가"
+
+msgid "Scrollwheel"
+msgstr "스크롤 휠"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "배터리 사용 중에만 {0}Hz 설정"
+
+msgid "Shutdown"
+msgstr "종료"
+
+msgid "Sidetone"
+msgstr "사이드톤"
+
+msgid "Silent"
+msgstr "조용"
+
+msgid "Sleep"
+msgstr "절전"
+
+msgid "Sleep animation"
+msgstr "절전 모드 애니메이션"
+
+msgid "Slow"
+msgstr "느리게"
+
+msgid "Standard"
+msgstr "표준"
+
+msgid "Start"
+msgstr "시작"
+
+msgid "Startup and shutdown animation"
+msgstr "시작 및 종료 애니메이션"
+
+msgid "Static"
+msgstr "정적"
+
+msgid "Stop"
+msgstr "중지"
+
+msgid "Stop GPU Applications"
+msgstr "GPU를 사용하는 앱 중지"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Eco 모드로 전환 시 GPU를 사용하는 모든 앱 중지"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "dGPU 상태에 따라 NVIDIA 서비스 중지/시작"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "외장 GPU가 비활성화될 때 NVIDIA 서비스를 중지하고\nGPU가 활성화될 때 자동으로 다시 시작합니다"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update 같은 백그라운드 작업이 잠자기 중인\n노트북을 뜨겁게 만들고 배터리를 소모하는 것을 방지합니다."
+
+msgid "Strobe"
+msgstr "섬광"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "배터리 사용 중에만 Eco 모드로 전환"
+
+msgid "Sync with laptop"
+msgstr "노트북과 동기화"
+
+msgid "Synchronize with mouse"
+msgstr "마우스와 동기화"
+
+msgid "System Default"
+msgstr "시스템 기본값"
+
+msgid "Temperature Target"
+msgstr "목표 온도"
+
+msgid "Test Layout"
+msgstr "테스트 레이아웃"
+
+msgid "Thank You"
+msgstr "감사합니다"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "절전 모드에서 최대 절전 모드 전환 시간 (배터리)"
+
+msgid "Toggle Aura"
+msgstr "Aura 전환"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lock 전환"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Miniled 전환 (지원하는 기기만)"
+
+msgid "Toggle Screen"
+msgstr "화면 전환"
+
+msgid "Toggle Touchscreen"
+msgstr "터치스크린 전환"
+
+msgid "Turbo"
+msgstr "터보"
+
+msgid "Turned off"
+msgstr "꺼짐"
+
+msgid "Underglow"
+msgstr "하단 조명"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "언더볼팅은 실험적이며 위험한 기능입니다. 적용 값이 너무 낮은 경우 시스템이 불안정해지고, 강제 종료되거나 데이터 손상을 유발할 수 있습니다. 낮은 값부터 적용하여 잘 작동하는지 확인해 보십시오."
+
+msgid "Update Available"
+msgstr "업데이트 이용 가능"
+
+msgid "Updated"
+msgstr "업데이트됨"
+
+msgid "Updates"
+msgstr "업데이트"
+
+msgid "Version"
+msgstr "버전"
+
+msgid "Very High"
+msgstr "매우 높게"
+
+msgid "Very Low"
+msgstr "매우 낮게"
+
+msgid "Vibration Strength"
+msgstr "진동 세기"
+
+msgid "Visual Mode"
+msgstr "비주얼 모드"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR이 켜져 있을 때에는 비주얼 모드를 사용할 수 없습니다."
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "노트북 화면이 꺼져 있을 때는 비주얼 모드 사용 불가"
+
+msgid "Voice Prompt Language"
+msgstr "음성 안내 언어"
+
+msgid "Volume Down"
+msgstr "볼륨 작게"
+
+msgid "Volume Mute"
+msgstr "음소거"
+
+msgid "Volume Up"
+msgstr "볼륨 크게"
+
+msgid "Yes"
+msgstr "예"
+
+msgid "Zoom"
+msgstr "확대/축소"
+
+msgid "dGPU exclusive"
+msgstr "dGPU만 사용"
+
+msgid "iGPU only"
+msgstr "iGPU만 사용"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz 주사율 설정"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "중간"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "끄기"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "성능 모드"

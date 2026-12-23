@@ -1,0 +1,333 @@
+// 只给 tests/previews.rs 画图和测试按键，不参与构建。
+export { App, Gear } from "state.slint";
+import { Palette } from "std-widgets.slint";
+import { App, Busy, Words } from "state.slint";
+import { ModernWindow, ModernPanel } from "modern.slint";
+import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverlay } from "classic.slint";
+
+// GA401QM 平时的样子。没有的功能要写 -1：没写到的数字是 0，表示有这个功能。
+component Fill {
+    init => {
+        App.gauges = { cpu-temp: 62, gpu-temp: 59, cpu-fan: "2900RPM", gpu-fan: "0RPM", charge: 96.4, health: "91%" };
+        App.status = {
+            model: "ROG Zephyrus G14 GA401QM", gpu-name: "NVIDIA GeForce RTX 3060 Laptop GPU", gpu-short: "RTX 3060",
+            mode: 0, gpu: 0, gpu-auto: true, gpu-supported: true, hz: 120, max-hz: 120, screen-auto: true,
+            power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, startup: true, fn-lock: 0,
+            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295", writable: true,
+            xgm: -1, xgm-light: -1, apply-fans: true, curves-used: true, nvidia: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 50, overlay-battery: -1, overlay-cpu-color: 3988735, overlay-gpu-color: 65360, overlay-cpu-hex: "#3CDCFF", overlay-gpu-hex: "#00FF50", overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60, can-calibrate: true,
+            screen-on: true, min-hz: 60, overdrive: true, miniled: -1, fhd: -1, dimming: -1, hdr-control: -1, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, undervolt-max: 0, matrix: 0,
+            // 不播动画，图上才是动画结束后的样子。
+            still: true
+        };
+        // 独显运行时的读数，这时的文字最长。
+        App.readings = [
+            {name: "Model", value: "ROG Zephyrus G14 GA401QM"}, {name: "BIOS", value: "GA401QM.416"}, {name: "ACPI driver", value: "ready"},
+            {name: "CPU load", value: "7%"}, {name: "CPU clock", value: "3294 MHz"}, {name: "CPU power", value: "11.4 W"}, {name: "CPU temperature", value: "62 °C"}, {name: "CPU fan", value: "2900 RPM"},
+            {name: "GPU temperature", value: "59 °C (NVIDIA)"}, {name: "GPU fan", value: "0 RPM"}, {name: "NVIDIA GPU", value: "active, 100%, 1282 MHz"}, {name: "NVIDIA power", value: "80.0 W"},
+            {name: "GPU load", value: "100%, 1282 MHz, 80.0 W"}, {name: "Graphics mode", value: "Standard"}, {name: "Memory", value: "39%, 9.4 GB"}, {name: "VRAM", value: "1024/6144 MiB"},
+            {name: "Battery", value: "96%"}, {name: "Charging", value: "Discharging, 45.0 W"}, {name: "Battery Health", value: "91%"}, {name: "ASUS devices", value: "6"}, {name: "Device types", value: "keyboard 1, mouse 1, other 4"},
+            {name: "Device batteries", value: "none detected"}, {name: "Other ASUS tools", value: "none running"}, {name: "This app's memory", value: "60.5 MB"}, {name: "Last read", value: "02:39:07"},
+        ];
+        App.bindings = [{slot: 0, label: "M1", action: 0}, {slot: 1, label: "M2", action: 1}, {slot: 2, label: "M3", action: 16}, {slot: 3, label: "M4/ROG", action: 17}, {slot: 4, label: "FN+F4", action: 7}, {slot: 5, label: "FN+C", action: 11}, {slot: 6, label: "FN+V", action: 18, custom: "calc.exe"}];
+        App.bios-updates = [{category: "BIOS", title: "BIOS for ASUS EZ Flash Utility", date: "2026/01/07", version: "416", installed: "416", state: 0}];
+        App.driver-updates = [{category: "Networking", title: "MediaTek WLAN Driver", date: "2024/08/02", version: "3.00.01.1325", state: 1}, {category: "Graphics", title: "NVIDIA Graphic Driver", date: "2024/07/05", version: "31.0.15.4680", state: 2}];
+        App.serial = "EXAMPLE";
+        App.cpu-curve = [{temp: 30, percent: 0}, {temp: 45, percent: 0}, {temp: 55, percent: 0}, {temp: 65, percent: 20}, {temp: 75, percent: 38}, {temp: 85, percent: 56}, {temp: 92, percent: 74}, {temp: 98, percent: 90}];
+        App.gpu-curve = [{temp: 30, percent: 0}, {temp: 45, percent: 0}, {temp: 55, percent: 0}, {temp: 65, percent: 22}, {temp: 75, percent: 40}, {temp: 85, percent: 58}, {temp: 92, percent: 76}, {temp: 98, percent: 92}];
+        App.cpu-floor = [{temp: 30, percent: 0}, {temp: 40, percent: 0}, {temp: 50, percent: 0}, {temp: 60, percent: 0}, {temp: 70, percent: 30}, {temp: 80, percent: 50}, {temp: 90, percent: 60}, {temp: 100, percent: 60}];
+        App.gpu-floor = [{temp: 30, percent: 0}, {temp: 40, percent: 0}, {temp: 50, percent: 0}, {temp: 60, percent: 0}, {temp: 70, percent: 33}, {temp: 80, percent: 52}, {temp: 90, percent: 65}, {temp: 100, percent: 65}];
+        App.cpu-rpm = ["OFF", "2200", "2800", "3200", "3800", "4400", "4800", "5400", "6000", "6400", "7000"];
+        App.gpu-rpm = ["OFF", "2200", "2800", "3400", "4000", "4400", "5000", "5600", "6200", "6600", "7200"];
+        App.cpu-trail = [{temp: 56, percent: 15}, {temp: 57, percent: 15}, {temp: 57, percent: 17}, {temp: 59, percent: 17}, {temp: 60, percent: 19}, {temp: 61, percent: 19}];
+        App.modes = [Words.mode(2, ""), Words.mode(0, ""), Words.mode(1, "")];
+        App.status.mode-index = 1;
+        App.light-modes = [Words.light(0), Words.light(1), Words.light(10)];
+        App.lights = [{value: 65535, hex: "#00FFFF"}, {value: 16711935, hex: "#FF00FF"}, {value: 16744448, hex: "#FF8000"}];
+        App.cpu-fan-percent = 20;
+        App.gpu-fan-percent = 0;
+    }
+}
+component Custom {
+    init => {
+        App.modes = [Words.mode(2, ""), Words.mode(0, ""), Words.mode(1, ""), "Custom 1", "Quiet gaming"];
+        App.custom-modes = ["Custom 1", "Quiet gaming"];
+        App.status.mode = 4;
+        App.status.mode-base = 2;
+        App.status.mode-index = 4;
+        App.status.mode-name = "Quiet gaming";
+    }
+}
+export component PreviewCustomClassic inherits ClassicWindow { Fill { } Custom { } }
+export component PreviewCustomFans inherits ClassicFans { Fill { } Custom { } }
+export component PreviewCustomModern inherits ModernWindow { Fill { } Custom { } }
+export component PreviewCustomPanel inherits ModernPanel { Fill { } Custom { } }
+// 捐款按钮上有数字；`thanks` 为点过之后。
+component Donating { in property <bool> thanks; init => { App.status.donate-badge = root.thanks ? 0 : 3; App.status.donate-thanks = root.thanks; } }
+export component PreviewDonate inherits ModernWindow { page: 1; Fill { } Donating { } }
+export component PreviewThanks inherits ModernWindow { page: 1; Fill { } Donating { thanks: true; } }
+export component PreviewDonateClassic inherits ClassicWindow { Fill { } Donating { } }
+export component PreviewClassic inherits ClassicWindow { Fill { } }
+// 没有 Eco 的机型。
+component NoEco { in property <bool> mux; init => { App.status.gpu-supported = false; App.status.nvidia = false; App.status.stop-gpu = true; App.status.mux-supported = root.mux; App.status.clocks-known = false; App.status.fahrenheit = true; } }
+export component PreviewStop inherits ClassicWindow { Fill { } NoEco { } }
+export component PreviewStopMux inherits ClassicWindow { Fill { } NoEco { mux: true; } }
+export component PreviewStopPanel inherits ModernPanel { Fill { } NoEco { } }
+export component PreviewStopMuxPanel inherits ModernPanel { Fill { } NoEco { mux: true; } }
+export component PreviewStopFans inherits ClassicFans { Fill { } NoEco { } }
+export component PreviewNoGpu inherits ClassicWindow { Fill { } NoEco { } init => { App.status.no-gpu = true; } }
+export component PreviewNoGpuPanel inherits ModernPanel { Fill { } NoEco { } init => { App.status.no-gpu = true; } }
+export component PreviewGpuTab inherits ClassicFans { Fill { } init => { App.status.no-offsets = true; } tab: 1; }
+export component PreviewFans inherits ClassicFans { Fill { } }
+export component PreviewExtra inherits ClassicExtra { Fill { } }
+export component PreviewExtraDebug inherits ClassicExtra { Fill { } init => { App.debug = true; App.acpi-result = "1"; } }
+export component PreviewSettingsDebug inherits ModernWindow { Fill { } init => { App.debug = true; App.acpi-result = "1"; } page: 1; }
+export component PreviewDialog inherits ClassicWindow {
+    Fill { }
+    init => { App.dialog = { open: true, question: true, title: "Eco Mode", body: "Looks like GPU is in heavy use, disable it?" }; }
+}
+
+component Changes {
+    init => {
+        App.changes = [
+            { time: "06:42", what: "CPU power limit", before: "80 W", after: "18 W", proof: "Accepted by the firmware", state: 0, undoable: true },
+            { time: "06:41", what: "Refresh rate", before: "120 Hz", after: "60 Hz", proof: "Read back from Windows", state: 0, undoable: false },
+            { time: "06:38", what: "Keyboard brightness", before: "Low", after: "Max", proof: "ACPI write returned status 0, expected 1. The previous value was written back.", state: 1, undoable: false },
+        ];
+    }
+}
+export component PreviewModern inherits ModernWindow { Fill { } Changes { } }
+component Changing { init => { App.busy = Busy.gpu; App.busy-text = "GPU Mode: Changing ..."; } }
+export component PreviewBusy inherits ClassicWindow { Fill { } Changing { } }
+export component PreviewBusyPanel inherits ModernPanel { Fill { } Changes { } Changing { } }
+component Measuring { init => { App.busy = Busy.fans; App.fans-result = "Measuring Max Speed - CPU: 5300, GPU: 5100 (3s)"; } }
+export component PreviewMeasuring inherits ClassicFans { Fill { } Measuring { } }
+export component PreviewMeasuringModern inherits ModernWindow { Fill { } Measuring { } }
+export component PreviewTuning inherits ClassicFans { Fill { } tab: 2; }
+export component PreviewModernAsk inherits ModernWindow {
+    Fill { }
+    Changes { }
+    init => { App.dialog = { open: true, question: true, title: "Eco Mode", body: "Looks like GPU is in heavy use, disable it?" }; }
+}
+export component PreviewPanel inherits ModernPanel { Fill { } Changes { } }
+export component PreviewPanelLight inherits ModernPanel { Fill { } init => { Palette.color-scheme = ColorScheme.light; } }
+export component PreviewPanelAsk inherits ModernPanel {
+    Fill { }
+    init => { App.dialog = { open: true, question: true, title: "Eco Mode", body: "Looks like GPU is in heavy use, disable it?" }; }
+}
+export component PreviewLight inherits ModernWindow { Fill { } Changes { } init => { Palette.color-scheme = ColorScheme.light; } }
+export component PreviewClassicLight inherits ClassicWindow { Fill { } init => { Palette.color-scheme = ColorScheme.light; } }
+export component PreviewUpdates inherits ClassicUpdates { Fill { } }
+
+export component PreviewReadings inherits ModernWindow { Fill { } Changes { } init => { self.page = 2; } }
+export component PreviewSettings inherits ModernWindow { Fill { } Changes { } init => { self.page = 1; } }
+export component PreviewSettings2 inherits ModernWindow { Fill { } Changes { } init => { self.page = 1; self.sheet = 1; } }
+export component PreviewSettings3 inherits ModernWindow { Fill { } Changes { } init => { self.page = 1; self.sheet = 2; } }
+export component PreviewOverlayConfig inherits ClassicOverlay { Fill { } }
+import { Overlay } from "overlay.slint";
+export component PreviewOverlay inherits Overlay {
+    scale: 1;
+    text-nudge: 1;
+    fps: "118";
+    show: { fps: true, temp: true, fans: true, chart: true, power: true, usage: true, clocks: true, memory: true, names: true, battery: true };
+    gpu: { name: "RTX 3060", temp: "GPU: 71°", fan: "4100", power: "78.4W", usage: 96, clock: "1605MHz", memory: "4.1GB", memory-usage: 68 };
+    cpu: { name: "Ryzen 5900HS", temp: "CPU: 82°", fan: "4300", power: "34.9W", usage: 41, clock: "3900MHz", memory: "11.2GB", memory-usage: 72 };
+    cpu-area: "M 0 26 L 40 24 L 80 27 L 120 22 L 120 37 L 0 37 Z";
+    gpu-area: "M 0 8 L 40 4 L 80 9 L 120 1 L 120 22 L 80 27 L 40 24 L 0 26 Z";
+    cpu-line: "M 0 26 L 40 24 L 80 27 L 120 22";
+    gpu-line: "M 0 8 L 40 4 L 80 9 L 120 1";
+    battery-level: "83%"; battery-fill: 9; battery-charging: true; battery-rate: "+96.1";
+}
+export component PreviewOverlayLine inherits PreviewOverlay {
+    init => { self.show = { fps: true, temp: true, chart: true, power: true, one-line: true }; }
+}
+
+component Mux { in property <int> gpu: 0; init => { App.status.mux-supported = true; App.status.gpu-auto = false; App.status.gpu = self.gpu; } }
+component AskRestart { init => { App.dialog = { open: true, question: true, title: "Reboot now?", body: "Ultimate Mode requires restart" }; } }
+export component PreviewMuxPanel inherits ModernPanel { Fill { } Mux { gpu: 2; } }
+export component PreviewMuxClassic inherits ClassicWindow { Fill { } Mux { gpu: 2; } }
+export component PreviewMuxAsk inherits ClassicWindow { Fill { } Mux { } AskRestart { } }
+// 只有部分屏幕有的选项；有这些选项的机型都有 MUX。
+component Screens { in property <bool> uhd; init => { App.status.dimming = 70; App.status.fhd = root.uhd ? 0 : -1; App.status.miniled = root.uhd ? -1 : 1; App.status.miniled-zones = true; } }
+component Hdr { init => { App.status.hdr = true; App.status.advanced-color = true; App.status.hdr-control = 1; } }
+component Closed { init => { App.status.screen-on = false; App.status.hz = 0; } }
+export component PreviewScreens inherits ClassicWindow { Fill { } Mux { } Screens { } }
+export component PreviewScreensPanel inherits ModernPanel { Fill { } Mux { } Screens { } }
+export component PreviewUhd inherits ClassicWindow { Fill { } Mux { } Screens { uhd: true; } }
+export component PreviewUhdPanel inherits ModernPanel { Fill { } Mux { } Screens { uhd: true; } }
+export component PreviewHdr inherits ClassicWindow { Fill { } Mux { } Hdr { } }
+export component PreviewHdrPanel inherits ModernPanel { Fill { } Mux { } Hdr { } }
+export component PreviewClosed inherits ClassicWindow { Fill { } Closed { } }
+export component PreviewClosedPanel inherits ModernPanel { Fill { } Closed { } }
+
+// 有第三个风扇和全部附加数值的机型。
+component Third {
+    init => {
+        App.status.has-mid = true;
+        App.gauges.mid-fan = "3100RPM";
+        App.mid-curve = App.cpu-curve;
+        App.mid-floor = App.cpu-floor;
+        App.mid-rpm = App.cpu-rpm;
+        App.mid-fan-percent = 30;
+        App.fast-power = [{id: 6, kind: 0, minimum: 5, maximum: 150, step: 1, value: 80}];
+        App.cpu-extras = [{id: 3, kind: 0, minimum: 0, maximum: 40, step: 1, value: 40}, {id: 4, kind: 0, minimum: 0, maximum: 10, step: 5, value: 10}, {id: 5, kind: 1, minimum: 75, maximum: 97, step: 1, value: 97}];
+        App.gpu-extras = [{id: 0, kind: 0, minimum: 0, maximum: 20, step: 1, value: 15, base: 80}, {id: 1, kind: 0, minimum: 5, maximum: 25, step: 1, value: 25}, {id: 2, kind: 1, minimum: 75, maximum: 87, step: 1, value: 87}];
+        App.fan-extras = [{id: 7, kind: 2, minimum: 1, maximum: 5, step: 1, value: 3}, {id: 8, kind: 2, minimum: 1, maximum: 5, step: 1, value: 4}];
+    }
+}
+export component PreviewThirdMain inherits ClassicWindow { Fill { } Third { } }
+export component PreviewThirdFans inherits ClassicFans { Fill { } Third { } }
+export component PreviewThirdGpu inherits ClassicFans { Fill { } Third { } init => { self.tab = 1; } }
+export component PreviewThirdModern inherits ModernWindow { Fill { } Third { } init => { self.fan = 2; } }
+
+// 彩色键盘，带全部灯区和背面的灯。
+component Colors {
+    init => {
+        App.status.key-color = true;
+        App.status.key-color2 = true;
+        App.status.key-mode = 1;
+        App.status.rear = true;
+        App.status.key-zones = 15;
+        App.status.key-power = 57343;
+        App.light-modes = [Words.light(0), Words.light(1), Words.light(2), Words.light(3), Words.light(10), Words.light(20), Words.light(21), Words.light(22), Words.light(23), Words.light(24)];
+    }
+}
+export component PreviewColorClassic inherits ClassicWindow { Fill { } Colors { } }
+export component PreviewColorPick inherits ClassicWindow { Fill { } Colors { } init => { self.picking = 0; } }
+export component PreviewColorExtra inherits ClassicExtra { Fill { } Colors { } }
+export component PreviewColorPanel inherits ModernPanel { Fill { } Colors { } }
+export component PreviewColorPanelPick inherits ModernPanel { Fill { } Colors { } init => { self.picking = 1; } }
+export component PreviewColorSettings inherits ModernWindow { Fill { } Colors { } init => { self.page = 1; self.sheet = 1; } }
+
+import { DeviceWindow } from "device.slint";
+import { Gear } from "state.slint";
+component Gadgets {
+    init => {
+        App.gadgets = [{id: 1, name: "ROG Harpe Ace Wireless", kind: 0, ready: true, level: 4, percent: 80}, {id: 2, name: "ROG Azoth", kind: 1, ready: true, charging: true, level: 1, percent: 20, show-percent: true}, {id: 3, name: "ROG Delta II", kind: 2, ready: false, level: -1, percent: -1}];
+    }
+}
+component MousePage {
+    init => {
+        Gear.title = "ROG Harpe Ace Wireless";
+        Gear.battery = "80%";
+        Gear.side = [{kind: 0, label: "Key Bindings"}, {kind: 1, id: "bind-1", label: "Left Click", options: ["Left Click", "Right Click"], enabled: true}, {kind: 1, id: "bind-2", label: "Right Click", value: 1, options: ["Left Click", "Right Click"], enabled: true}, {kind: 6, id: "bind-reset", options: ["Reset"], enabled: true}];
+        Gear.rows = [
+            {kind: 5, id: "profile", value: 0, options: ["Profile 1", "Profile 2", "Profile 3"], enabled: true},
+            {kind: 0, label: "Performance"},
+            {kind: 5, id: "dpi", label: "DPI", value: 1, options: ["DPI 1\n800", "DPI 2\n1600", "DPI 3\n3200", "+"], colors: [16711680, 65280, 255], removable: true, enabled: true},
+            {kind: 2, id: "dpi-value-1", label: "DPI", value: 1600, minimum: 100, maximum: 36000, step: 50, scale: 1, exponential: true, enabled: true},
+            {kind: 4, id: "dpi-color-1", label: "Color", value: 65280, text: "#00FF00", enabled: true},
+            {kind: 1, id: "polling", label: "Polling Rate", value: 1, options: ["500Hz", "1000Hz"], enabled: true},
+            {kind: 3, id: "angle-snapping", label: "Angle Snapping / Tuning", value: 1, enabled: true},
+            {kind: 2, id: "debounce", label: "Button Response", value: 3, minimum: 2, maximum: 7, step: 1, scale: 4, base: 4, text: "ms", enabled: true},
+            {kind: 0, label: "Lighting"},
+            {kind: 7, id: "palette", colors: [16711680, 65280, 255, 16776960], enabled: true},
+            {kind: 8, id: "launch-0", label: "Ctrl+Shift+Alt+F1", text: "calc.exe", enabled: true},
+        ];
+        Gear.keys = [{legend: "Esc", width: 1, height: 1, paint: 16711680}, {legend: "F1", x: 2, width: 1, height: 1, paint: 65280, bound: true}, {legend: "Tab", y: 1.25, width: 1.5, height: 1, paint: 255}];
+    }
+}
+export component PreviewMouseClassic inherits DeviceWindow { classic: true; Fill { } MousePage { } }
+export component PreviewMouse inherits DeviceWindow { Fill { } MousePage { } }
+export component PreviewKeys inherits DeviceWindow { columns: 8; lines: 2.25; Fill { } MousePage { } init => { Gear.has-keys = true; Gear.side = []; Gear.selected-key = 1; } }
+component HandheldPage {
+    init => {
+        Gear.title = Words.text("Controller");
+        Gear.side = [{kind: 0, label: "Left Stick Deadzones"}, {kind: 2, id: "ls_min", label: "Minimum", maximum: 50, step: 1, scale: 1, text: "%", enabled: true}, {kind: 2, id: "ls_max", label: "Maximum", value: 100, minimum: 50, maximum: 100, step: 1, scale: 1, text: "%", enabled: true}, {kind: 6, id: "reset", options: ["Reset"], enabled: true}];
+        Gear.has-keys = true;
+        Gear.keys = [{legend: "LBumper", width: 1.75, height: 0.65, paint: 5000272}, {legend: "LStick", y: 4.5, width: 1.75, height: 0.65, paint: 5000272, bound: true}, {legend: "View", x: 1.845, width: 1.75, height: 0.65, paint: 5000272}, {legend: "Menu", x: 7.38, width: 1.75, height: 0.65, paint: 5000272}, {legend: "RTrigger", x: 9.225, y: 0.75, width: 1.75, height: 0.65, paint: 5000272}];
+        Gear.selected-key = 1;
+        Gear.below = [{kind: 0, label: "Binding: Left Stick"}, {kind: 1, id: "bind", label: "Primary", options: ["--------------"], enabled: true}];
+    }
+}
+export component PreviewHandheld inherits DeviceWindow { columns: 10.975; lines: 5.15; Fill { } HandheldPage { } }
+export component PreviewHandheldClassic inherits DeviceWindow { classic: true; columns: 10.975; lines: 5.15; Fill { } HandheldPage { } }
+export component PreviewGadgets inherits ClassicWindow { Fill { } Gadgets { } }
+export component PreviewGadgetsPanel inherits ModernPanel { Fill { } Gadgets { } }
+
+component MatrixPage {
+    init => {
+        App.status.matrix = 1;
+        App.status.matrix-brightness = 2;
+        App.status.matrix-running = 5;
+        Gear.title = Words.text("Anime Matrix");
+        Gear.picture = @image-url("icons/app.png");
+        Gear.picture-shape = 0.59;
+        Gear.rows = [{kind: 5, id: "matrix-mode", value: 3, options: [Words.text("Picture"), Words.text("Clock"), Words.text("Audio"), Words.text("Text")], enabled: true}];
+        Gear.below = [
+            {kind: 8, id: "matrix_text", label: "Text 1", text: "Hello!", enabled: true},
+            {kind: 1, id: "matrix_text_font", label: "Font", options: ["Default", "Arial"], enabled: true},
+            {kind: 2, id: "matrix_text_size", label: "Font Size", value: 15, minimum: 8, maximum: 30, step: 1, scale: 1, enabled: true},
+            {kind: 3, id: "matrix_text_running", label: "Running Text", value: 1, enabled: true},
+            {kind: 6, id: "matrix-reset", options: ["Reset"], enabled: true},
+            {kind: 3, id: "matrix_auto", label: "Disable on battery", enabled: true},
+            {kind: 3, id: "matrix_lid", label: "Disable on lid close", enabled: true},
+        ];
+    }
+}
+export component PreviewMatrixClassic inherits DeviceWindow { classic: true; Fill { } MatrixPage { } }
+export component PreviewMatrix inherits DeviceWindow { Fill { } MatrixPage { } }
+export component PreviewMatrixMain inherits ClassicWindow { Fill { } MatrixPage { } }
+export component PreviewMatrixPanel inherits ModernPanel { Fill { } MatrixPage { } }
+
+component Dock { init => { App.status.xgm = 1; App.status.xgm-light = 1; App.status.has-xgm-fan = true; App.status.gpu-auto = false; App.xgm-curve = App.cpu-curve; App.xgm-rpm = App.cpu-rpm; } }
+export component PreviewDockMain inherits ClassicWindow { Fill { } Dock { } }
+export component PreviewDockFans inherits ClassicFans { Fill { } Dock { } }
+export component PreviewDockExtra inherits ClassicExtra { Fill { } Dock { } }
+export component PreviewDockPanel inherits ModernPanel { Fill { } Dock { } }
+export component PreviewDockModern inherits ModernWindow { Fill { } Dock { } init => { self.fan = 3; } }
+component Handheld {
+    init => {
+        App.status.ally = true;
+        App.status.nvidia = false;
+        App.status.gpu-supported = false;
+        App.status.amd-igpu = true;
+        App.status.controller = "Gamepad";
+        App.status.fps-limit = "FPS Limit 60";
+        App.status.fps-limited = true;
+        App.status.auto-tdp = true;
+        App.bindings = [{slot: 3, label: "ROG", action: 17}, {slot: 7, label: "Cmd Center", action: 21}, {slot: 8, label: "Back Paddles", action: 20}];
+    }
+}
+export component PreviewAllyMain inherits ClassicWindow { Fill { } Handheld { } }
+export component PreviewAllyDock inherits ClassicWindow { Fill { } Dock { } Handheld { } }
+export component PreviewAllyExtra inherits ClassicExtra { Fill { } Handheld { } }
+export component PreviewAllyPanel inherits ModernPanel { Fill { } Handheld { } }
+
+// 逐键颜色和 Windows 动态光效的提示。
+component CustomKeys {
+    init => {
+        App.status.key-color = true;
+        App.status.key-custom = true;
+        App.status.dynamic-lighting = true;
+        App.light-modes = [Words.light(0), Words.light(1), Words.light(2), Words.light(28)];
+        App.status.key-mode = 3;
+        Gear.title = "Laptop Keyboard";
+        Gear.has-keys = true;
+        Gear.rows = [
+            {kind: 4, id: "paint", label: "Color", value: 65535, text: "#00FFFF", enabled: true},
+            {kind: 7, id: "palette", colors: [0, 16777215, 16711680, 65280, 255], enabled: true},
+            {kind: 6, id: "fill", options: ["Fill All"], enabled: true},
+            {kind: 1, id: "layout", value: 1, options: ["(auto)", "Scar15"], enabled: true},
+        ];
+        Gear.keys = [{legend: "Esc", width: 1, height: 1, paint: 16711680}, {legend: "F1", x: 2, width: 1, height: 1, paint: 8421504}, {legend: "Tab", y: 1.25, width: 1.5, height: 1, paint: 255}];
+    }
+}
+export component PreviewKeyColorsMain inherits ClassicWindow { Fill { } CustomKeys { } }
+export component PreviewKeyColorsGadgets inherits ClassicWindow { Fill { } Gadgets { } CustomKeys { } }
+export component PreviewKeyColorsPanel inherits ModernPanel { Fill { } CustomKeys { } }
+export component PreviewKeyColorsKeys inherits DeviceWindow { columns: 15; lines: 2.25; Fill { } CustomKeys { } }
+export component PreviewKeyColorsKeysClassic inherits DeviceWindow { classic: true; columns: 15; lines: 2.25; Fill { } CustomKeys { } }
+// 有核显降压、没有 A0 的 AMD 机型，刚读过功耗上限。
+component Tuning {
+    init => {
+        App.status.undervolts-igpu = true;
+        App.status.igpu-undervolt = -10;
+        App.status.undervolt = -15;
+        App.status.smu-power = true;
+        App.status.power-watts = 0;
+        App.status.tuning-note = "SPL: 35.0W | sPPT 54.0W | fPPT 65.0W | APU 45.0W, Temp: 95°C";
+    }
+}
+export component PreviewTuningFans inherits ClassicFans { Fill { } Tuning { } init => { self.tab = 2; } }
+export component PreviewTuningPower inherits ClassicFans { Fill { } Third { } Tuning { } }
+export component PreviewTuningModern inherits ModernWindow { Fill { } Third { } Tuning { } }

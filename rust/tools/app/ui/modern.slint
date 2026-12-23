@@ -1,0 +1,1884 @@
+// 新版界面。每个数值旁都标明依据：已确认、沿用 G-Helper 的设定，或固件默认。
+import { ComboBox, LineEdit, Palette, ScrollView } from "std-widgets.slint";
+import { App, Busy, Change, CurvePoint, Extra, Words } from "state.slint";
+import { Swatch, ColorLayer } from "color.slint";
+import { Plot } from "chart.slint";
+import { GadgetButton } from "gadget.slint";
+import { DonateBadge } from "donate.slint";
+import { Clocks, Count, FocusHome, Grip, Hit, Power, Slide } from "input.slint";
+
+export global Tone {
+    out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    out property <color> ground: dark ? #2b2d36 : #e9eaf0;
+    out property <color> panel: dark ? #363945 : #f7f7fa;
+    out property <color> raised: dark ? #454957 : #ffffff;
+    out property <color> ink: dark ? #ecedf3 : #1d2233;
+    out property <color> quiet: dark ? #b1b5c6 : #586078;
+    out property <color> line: dark ? #505463 : #d0d3df;
+    out property <color> cpu: dark ? #8ea2ff : #2f4bd8;
+    out property <color> gpu: dark ? #f08bc0 : #b0307a;
+    out property <color> sure: dark ? #6fd0a8 : #1f7a5a;
+    out property <color> ask: dark ? #f0b45c : #a86200;
+    out property <color> on-accent: dark ? #1d2233 : #ffffff;
+    // Windows 关掉动画效果时，拖动仍然跟手，松开后直接到位。
+    out property <bool> moves: !App.status.still;
+}
+
+export component T inherits Text {
+    color: Tone.ink;
+    font-size: 13px;
+    vertical-alignment: center;
+}
+
+// 停在控件上时显示的说明，放在 `Tooltip` 里。
+component Hint inherits Rectangle {
+    in property <string> text;
+    background: Tone.raised;
+    border-width: 1px;
+    border-color: Tone.line;
+    border-radius: 6px;
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 9px;
+        padding-right: 9px;
+        T { text: root.text; font-size: 12px; }
+    }
+}
+
+// 数值依据：实心为本次运行中确认过，空心为假定。
+component Proof inherits HorizontalLayout {
+    in property <int> level;
+    in property <string> text;
+    spacing: 5px;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        Rectangle {
+            width: 7px;
+            height: 7px;
+            border-width: 1px;
+            border-color: root.level == 1 ? Tone.sure : Tone.quiet;
+            background: root.level == 1 ? Tone.sure : transparent;
+        }
+    }
+    T {
+        text: root.text;
+        font-size: 11px;
+        color: root.level == 1 ? Tone.sure : Tone.quiet;
+        horizontal-stretch: 0;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+export component Act inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> plain: false;
+    in property <color> accent: Tone.ink;
+    in property <string> tip;
+    // 文字左边的图标。
+    in property <image> icon;
+    property <length> shift: root.icon.width > 0 ? 9px : 0px;
+    callback clicked();
+    if root.tip != "": Tooltip { Hint { text: root.tip; } }
+    height: 28px;
+    preferred-width: label.preferred-width + 2 * root.shift + (root.plain ? 8px : 24px);
+    // 译文太长时缩短文字，不把旁边的控件挤出窗口。
+    min-width: min(self.preferred-width, 48px);
+    // 文字写了自己的宽度，Slint 就不再用它决定伸缩；不写明会和旁边的控件平分空间。
+    horizontal-stretch: 0;
+    forward-focus: focus;
+    border-radius: 7px;
+    opacity: root.enabled ? 1 : 0.45;
+    background: touch.pressed ? (root.primary ? root.accent.mix(Tone.ground, 0.75) : Tone.line.mix(Tone.ground, 0.7))
+        : root.primary ? (touch.has-hover ? root.accent.mix(Tone.ink, 0.85) : root.accent)
+        : root.plain ? (touch.has-hover ? Tone.line.with-alpha(0.5) : transparent)
+        : touch.has-hover ? Tone.line : Tone.raised;
+    border-width: root.primary || root.plain ? 0px : 1px;
+    border-color: Tone.line;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
+    if root.shift > 0px: Image {
+        x: (parent.width - label.preferred-width) / 2 - 9px;
+        width: 14px;
+        height: 14px;
+        source: root.icon;
+        colorize: label.color;
+    }
+    label := T {
+        x: root.shift;
+        width: parent.width;
+        text: root.text;
+        horizontal-alignment: center;
+        overflow: elide;
+        color: root.primary ? Tone.on-accent : Tone.ink;
+        font-size: root.plain ? 12px : 13px;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            // 按住不放时，不能连接着出现的问题也一起回答。
+            if (!event.repeat && (event.text == Key.Return || event.text == " ")) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := Hit {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if focus.has-focus: Rectangle {
+        x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px;
+        border-width: 2px;
+        border-radius: 5px;
+        border-color: Tone.cpu;
+    }
+}
+
+// 互斥选项。胶囊按下时略微收缩，拖动时逐点跟随指针，松开后按速度落到最近一格。
+// 选择还没有写入并确认时，胶囊停在所选位置、边框为琥珀色；取消或失败则弹回。
+export component Pick inherits Rectangle {
+    in property <[string]> model;
+    in property <int> index: -1;
+    in property <bool> enabled: true;
+    in property <string> label;
+    // 每个选项的说明，次序与 model 相同。
+    in property <[string]> tips;
+    callback selected(int);
+    height: 30px;
+    background: Tone.ground;
+    border-radius: 8px;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+
+    property <int> last: root.model.length - 1;
+    property <length> cell: root.width / max(1, root.model.length);
+    property <int> wanted: -1;
+    // 用小数：与整数同在一个条件表达式里时，拖动位置会被截成整数。
+    property <float> shown: root.wanted >= 0 ? root.wanted : root.index;
+    property <bool> settled: !App.dialog.open;
+    property <bool> held;
+    property <float> drag;
+    // 胶囊位置，以格为单位；窗口改变大小时不会产生动画。
+    property <float> at: root.held ? root.drag : root.shown;
+    animate at { enabled: Tone.moves && !root.held; duration: 320ms; easing: spring(0.18); }
+    property <length> squeeze: touch.pressed && (root.held || touch.over == root.shown) ? 3.5px : 2px;
+    // 选中的文字要留在胶囊框内：最长的一个放不下时，一起缩小字号，还放不下才缩短。
+    property <length> size: 12.5px * Math.clamp((root.cell - 8px) / names.preferred-width, 0.84, 1);
+    animate squeeze { enabled: Tone.moves; duration: 120ms; easing: ease-out; }
+
+    changed index => { root.wanted = -1; }
+    changed settled => { if (root.settled) { root.wanted = -1; } }
+    // 请求被直接拒绝时不会有对话框，胶囊自己回去。
+    Timer {
+        interval: 500ms;
+        running: root.wanted >= 0 && root.settled && !touch.pressed;
+        triggered => { root.wanted = -1; }
+    }
+    function choose(i: int) {
+        if (root.enabled && i != root.index) {
+            root.wanted = i;
+            root.selected(i);
+        }
+    }
+    // 拖出两端时只跟随一小部分。
+    pure function resist(v: float) -> float {
+        v < 0 ? v * 0.18 : v > root.last ? root.last + (v - root.last) * 0.18 : v
+    }
+
+    // 只用来量宽度。写明位置以后不影响外面的布局。
+    Rectangle {
+        x: 0px;
+        visible: false;
+        names := VerticalLayout {
+            for text in root.model: T { text: text; font-size: 12.5px; font-weight: 600; accessible-role: none; }
+        }
+    }
+    if root.shown >= 0: Rectangle {
+        x: root.at * root.cell + root.squeeze;
+        y: root.squeeze;
+        width: root.cell - 2 * root.squeeze;
+        height: parent.height - 2 * root.squeeze;
+        border-radius: 6px;
+        background: Tone.raised;
+        border-width: 1px;
+        border-color: root.wanted >= 0 ? Tone.ask : Tone.ink;
+        opacity: root.enabled || root.wanted >= 0 ? 1 : 0.7;
+    }
+    for text[i] in root.model: Rectangle {
+        x: i * root.cell;
+        width: root.cell;
+        property <bool> under: root.shown >= 0 && abs(root.at - i) < 0.5;
+        accessible-role: radio-button;
+        accessible-label: root.label + ": " + text;
+        accessible-checkable: true;
+        accessible-checked: i == root.index;
+        accessible-enabled: root.enabled;
+        accessible-action-default => { root.choose(i); }
+        T {
+            x: 4px;
+            width: parent.width - 8px;
+            text: text;
+            horizontal-alignment: center;
+            overflow: elide;
+            font-size: root.size;
+            font-weight: under ? 600 : 400;
+            color: under || (touch.has-hover && touch.over == i) ? Tone.ink : Tone.quiet;
+            opacity: !root.enabled && !under ? 0.6 : touch.pressed && !root.held && touch.over == i && !under ? 0.6 : 1;
+        }
+        focus := FocusScope {
+            enabled: root.enabled;
+            key-pressed(event) => {
+                if (event.text == Key.Return || event.text == " ") { root.choose(i); return accept; }
+                reject
+            }
+        }
+        if focus.has-focus: Rectangle {
+            border-width: 2px;
+            border-radius: 8px;
+            border-color: Tone.cpu;
+        }
+    }
+    touch := Grip {
+        enabled: root.enabled;
+        mouse-cursor: root.held ? grabbing : pointer;
+        property <int> over: min(root.last, max(0, floor(self.mouse-x / root.cell)));
+        if root.enabled && root.tips.length > 0: Tooltip { Hint { text: root.tips[touch.over]; } }
+        property <bool> ready;
+        property <length> before;
+        property <float> speed;
+        Timer {
+            interval: 24ms;
+            running: root.held;
+            triggered => {
+                touch.speed = (touch.mouse-x - touch.before) / root.cell;
+                touch.before = touch.mouse-x;
+            }
+        }
+        grabbed => { self.ready = self.over == root.shown; }
+        released => {
+            if (root.held) {
+                // 甩动时多算约 0.2 秒的惯性距离。
+                root.wanted = min(root.last, max(0, round(root.drag + self.speed * 8)));
+                root.held = false;
+                if (root.wanted != root.index) { root.selected(root.wanted); } else { root.wanted = -1; }
+            } else if (self.has-hover) {
+                root.choose(self.over);
+            }
+        }
+        dropped => { root.held = false; }
+        moved => {
+            if (!self.pressed || !self.ready) { return; }
+            if (!root.held && abs((self.mouse-x - self.pressed-x) / 1px) > 3) {
+                self.before = self.mouse-x;
+                self.speed = 0;
+                root.drag = root.shown;
+                root.held = true;
+            }
+            if (root.held) { root.drag = root.resist(root.shown + (self.mouse-x - self.pressed-x) / root.cell); }
+        }
+    }
+}
+
+export component Range inherits Slide {
+    in property <color> accent: Tone.ink;
+    // 从零点向两侧填充，用于时钟偏移。
+    in property <bool> centred: false;
+    pause: 700ms;
+    // 旋钮位置：按住时逐点跟随指针，数值仍按步长取整；松开后弹到取整后的位置。
+    property <bool> held;
+    property <float> raw;
+    property <float> shown: root.held ? root.raw : root.value;
+    animate shown { enabled: Tone.moves && !root.held; duration: 280ms; easing: spring(0.12); }
+    height: 22px;
+    pressed: touch.pressed;
+    pure function at(v: float) -> length { (root.width - 12px) * root.part(v).clamp(-0.02, 1.02) + 6px }
+    Rectangle { x: 6px; width: parent.width - 12px; height: 2px; background: Tone.line; }
+    Rectangle {
+        x: root.centred ? min(root.at(0), root.at(root.shown)) : 6px;
+        width: root.centred ? abs((root.at(root.shown) - root.at(0)) / 1px) * 1px : max(0px, root.at(root.shown) - 6px);
+        height: 2px;
+        background: root.accent;
+    }
+    // 真实值的刻度，拖动时留在原处。
+    if root.value != root.actual: Rectangle { x: root.at(root.actual) - 1px; width: 2px; height: 12px; background: Tone.quiet; }
+    Rectangle {
+        property <length> grown: root.held ? 2px : 0px;
+        animate grown { enabled: Tone.moves; duration: 120ms; easing: ease-out; }
+        x: root.at(root.shown) - self.width / 2;
+        width: 10px + self.grown;
+        height: 18px + self.grown;
+        border-radius: 5px;
+        background: Tone.raised;
+        border-width: touch.has-hover || root.focused || root.held ? 2px : 1.5px;
+        border-color: root.focused ? Tone.cpu : root.value != root.actual && !root.held ? Tone.ask : Tone.ink;
+        opacity: root.enabled ? 1 : 0.4;
+    }
+    touch := Grip {
+        enabled: root.enabled;
+        // 抓住旋钮时保留指针与旋钮的距离，不会跳一下。
+        property <length> grip;
+        function follow() {
+            root.raw = root.value-at((self.mouse-x - self.grip - 6px) / (root.width - 12px));
+            root.place(root.raw);
+        }
+        moved => { if (self.pressed) { self.follow(); } }
+        grabbed => {
+            self.grip = abs((self.mouse-x - root.at(root.value)) / 1px) <= 9 ? self.mouse-x - root.at(root.value) : 0px;
+            self.follow();
+            root.held = true;
+        }
+        released => {
+            root.held = false;
+            root.commit();
+        }
+        dropped => {
+            root.held = false;
+            root.reset();
+        }
+    }
+}
+
+component Group inherits VerticalLayout {
+    in property <string> title;
+    in property <string> value;
+    in property <int> level;
+    in property <string> proof;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 6px;
+        T { text: root.title; font-weight: 600; horizontal-stretch: 0; overflow: elide; }
+        T { text: root.value; horizontal-stretch: 1; overflow: elide; }
+        if root.proof != "": Proof { level: root.level; text: root.proof; }
+    }
+    @children
+}
+
+// 可以直接输入，也可以每次加减 10；0 为关闭。
+component Amount inherits Count {
+    in property <string> label;
+    in property <string> unit;
+    step: 10;
+    empty: 0;
+    digits: self.now == 0 ? "" : self.now;
+    idle: self.digits;
+    height: 30px;
+    HorizontalLayout {
+        spacing: 6px;
+        LineEdit {
+            horizontal-stretch: 1;
+            accessible-label: root.label;
+            enabled: root.enabled;
+            input-type: number;
+            placeholder-text: @tr("Off");
+            text <=> root.text;
+            edited => { root.edited(); }
+            accepted => { root.take(); self.select-all(); }
+            key-pressed(event) => { root.key(event) }
+            changed has-focus => { root.focus-changed(self.has-focus); }
+        }
+        T { text: root.unit; color: Tone.quiet; }
+        Act { width: 32px; height: 30px; text: "−"; enabled: root.enabled; clicked => { root.move(-1); } }
+        Act { width: 32px; height: 30px; text: "+"; enabled: root.enabled; clicked => { root.move(1); } }
+    }
+}
+
+// 名称、滑杆和数值排成一行。
+component Dial inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> label: root.name;
+    in property <string> unit;
+    // 代替数值和单位的文字。
+    in property <string> shown;
+    // 滑到尽头表示不限制。
+    in property <bool> none;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <int> step: 1;
+    in property <int> actual;
+    in property <bool> waits;
+    in property <bool> centred;
+    in property <bool> enabled: true;
+    in property <color> accent: Tone.ink;
+    in-out property <float> value <=> range.value;
+    callback committed <=> range.committed;
+    callback scrolled <=> range.scrolled;
+    spacing: 8px;
+    height: 24px;
+    T { width: 66px; text: root.name; font-size: 12px; color: Tone.quiet; overflow: elide; }
+    range := Range {
+        horizontal-stretch: 1;
+        label: root.label;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        actual: root.actual;
+        waits: root.waits;
+        centred: root.centred;
+        enabled: root.enabled;
+        accent: root.accent;
+    }
+    T {
+        width: 62px;
+        horizontal-alignment: right;
+        font-size: 12px;
+        overflow: elide;
+        text: root.shown != "" ? root.shown : root.none ? @tr("None") : (root.centred && range.value > 0 ? "+" : "") + range.value + root.unit;
+    }
+}
+
+component ExtraDial inherits Dial {
+    in property <Extra> item;
+    name: Words.brief(root.item.id);
+    label: Words.extra(root.item.id);
+    shown: Words.amount(root.item, self.value);
+    minimum: root.item.minimum;
+    maximum: root.item.maximum;
+    step: root.item.step;
+    actual: root.item.value;
+    waits: root.item.waits;
+    committed(v) => { App.act("extra", root.item.id, v); }
+}
+
+component Entry inherits Rectangle {
+    in property <Change> change;
+    in property <int> index;
+    height: 25px;
+    HorizontalLayout {
+        spacing: 10px;
+        T { width: 38px; text: root.change.time; color: Tone.quiet; font-size: 12px; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                background: root.change.state == 0 ? Tone.sure : transparent;
+                border-width: 1px;
+                border-color: root.change.state == 0 ? Tone.sure : root.change.state == 1 ? Tone.ask : Tone.quiet;
+            }
+        }
+        T { width: 150px; text: root.change.what; font-weight: 600; font-size: 12.5px; overflow: elide; }
+        T { width: 170px; text: Words.changed(root.change); font-size: 12.5px; overflow: elide; }
+        T { text: root.change.proof; color: root.change.state == 1 ? Tone.ask : Tone.quiet; font-size: 12px; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+        if root.change.undoable: VerticalLayout {
+            alignment: center;
+            Act { height: 22px; plain: true; text: @tr("Undo"); enabled: App.status.writable; clicked => { App.undo(root.index); } }
+        }
+    }
+}
+
+// 设置页的一栏。
+component Sheet inherits Rectangle {
+    in property <string> title;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    background: Tone.panel;
+    border-radius: 9px;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        alignment: start;
+        T { text: root.title; font-weight: 600; }
+        @children
+    }
+}
+
+export component Switch inherits Rectangle {
+    in property <string> text;
+    in property <string> note;
+    in property <string> tip;
+    if root.tip != "": Tooltip { Hint { text: root.tip; } }
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    // 拖动或点按后先到所选一侧，等确认后才算数；取消则弹回。
+    property <bool> flipped;
+    property <bool> lit: root.flipped ? !root.checked : root.checked;
+    property <bool> settled: !App.dialog.open;
+    changed checked => { root.flipped = false; }
+    changed settled => { if (root.settled) { root.flipped = false; } }
+    Timer {
+        interval: 500ms;
+        running: root.flipped && root.settled && !touch.pressed;
+        triggered => { root.flipped = false; }
+    }
+    function flip() {
+        root.flipped = true;
+        root.toggled(!root.checked);
+    }
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-description: root.note;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.flip(); }
+    vertical-stretch: 0;
+    row := HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Rectangle {
+                width: 30px;
+                height: 16px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: root.flipped && !touch.pressed ? Tone.ask : root.lit ? Tone.ink : Tone.quiet;
+                background: root.lit ? Tone.ink : Tone.ink.with-alpha(0);
+                animate background { enabled: Tone.moves; duration: 160ms; }
+                opacity: root.enabled ? 1 : 0.5;
+                Rectangle {
+                    property <length> stretch: touch.pressed ? 4px : 0px;
+                    animate stretch { enabled: Tone.moves; duration: 120ms; easing: ease-out; }
+                    property <float> side: root.lit ? 1 : 0;
+                    animate side { enabled: Tone.moves; duration: 300ms; easing: spring(0.15); }
+                    x: 3px + self.side * (14px - self.stretch);
+                    width: 10px + self.stretch;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: root.lit ? Tone.panel : Tone.quiet;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            T { text: root.text; wrap: word-wrap; font-size: 12.5px; opacity: root.enabled ? 1 : 0.6; }
+            if root.note != "": T { text: root.note; wrap: word-wrap; font-size: 12px; color: Tone.quiet; }
+        }
+    }
+    FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.flip(); return accept; }
+            reject
+        }
+        Rectangle { visible: parent.has-focus; border-width: 1px; border-color: Tone.ink; border-radius: 3px; }
+    }
+    touch := Grip {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        property <bool> dragged;
+        moved => {
+            if (self.pressed && abs((self.mouse-x - self.pressed-x) / 1px) > 5) { self.dragged = true; }
+            if (self.pressed && self.dragged) { root.flipped = (self.mouse-x > self.pressed-x) != root.checked; }
+        }
+        grabbed => { self.dragged = false; }
+        released => { if (self.dragged ? root.flipped : self.has-hover) { root.flip(); } }
+        dropped => { root.flipped = false; }
+    }
+}
+
+// 托盘面板的一格仪表：曲线左上方本来就空着，用来放读数。点一下打开完整曲线。
+component Gauge inherits Rectangle {
+    in property <string> name;
+    in property <int> fan;
+    in property <int> temp;
+    in property <string> rpm;
+    in property <int> percent;
+    in property <[CurvePoint]> points;
+    in property <color> tint;
+    callback clicked();
+    background: Tone.ground;
+    border-radius: 8px;
+    accessible-role: button;
+    accessible-label: root.name + (root.temp < 0 ? "" : " " + Words.temp(root.temp)) + (root.rpm == "" ? "" : " " + root.rpm) + ", " + @tr("Fan curve");
+    accessible-action-default => { root.clicked(); }
+    Plot {
+        x: 8px;
+        y: 10px;
+        width: parent.width - 16px;
+        height: parent.height - 20px;
+        framed: false;
+        knobs: false;
+        fan: root.fan;
+        points: root.points;
+        live-temp: root.temp;
+        live-percent: root.percent;
+        accent: root.tint;
+        stroke: 2px;
+        ground: Tone.ground;
+    }
+    T { x: 12px; y: 9px; text: root.name; font-size: 12px; color: Tone.quiet; }
+    T { x: 12px; y: 24px; text: root.temp < 0 ? "–" : Words.temp(root.temp); font-size: 20px; font-weight: 600; color: root.tint; }
+    speed := T { x: 12px; y: 49px; text: root.rpm; font-size: 12px; }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := Hit { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    // 与经典界面一样，点转速切换转速和百分比。
+    if root.rpm != "": Hit {
+        x: speed.x; y: speed.y; width: speed.preferred-width; height: speed.preferred-height;
+        mouse-cursor: pointer;
+        clicked => { App.act("fan-rpm", 0, 0); }
+    }
+    if touch.has-hover || focus.has-focus: Rectangle {
+        border-width: focus.has-focus ? 2px : 1px;
+        border-radius: 8px;
+        border-color: focus.has-focus ? Tone.cpu : Tone.line;
+    }
+}
+
+// 面板的一行：左边名称，右边控件。小方块是依据，指向名称时由面板底部说明。
+component Line inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> value;
+    in property <int> level;
+    in property <string> proof;
+    out property <bool> asked: hover.has-hover && root.proof != "";
+    height: 30px;
+    spacing: 8px;
+    in property <length> name-width: 122px;
+    Rectangle {
+        width: root.name-width;
+        accessible-role: text;
+        accessible-label: root.title + " " + root.value;
+        accessible-description: root.proof;
+        HorizontalLayout {
+            spacing: 6px;
+            if root.proof != "": VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    border-width: 1px;
+                    border-color: root.level == 1 ? Tone.sure : Tone.quiet;
+                    background: root.level == 1 ? Tone.sure : transparent;
+                }
+            }
+            T { text: root.title; font-size: 12.5px; horizontal-stretch: 0; overflow: elide; }
+            T { text: root.value; font-size: 12.5px; color: Tone.quiet; horizontal-stretch: 1; }
+        }
+        hover := TouchArea { }
+    }
+    @children
+}
+
+// 选项太多、排不成一行时用下拉列表。
+export component ModeBox inherits ComboBox {
+    in property <int> actual;
+    min-width: 60px;
+    preferred-width: 60px;
+    callback chosen(int);
+    current-index: self.actual;
+    changed actual => { self.current-index = self.actual; }
+    property <int> refused: App.refused;
+    changed refused => { self.current-index = self.actual; }
+    selected => { self.chosen(self.current-index); }
+}
+
+// 名称在上面的下拉列表。
+component Listed inherits VerticalLayout {
+    in property <string> label;
+    in property <[string]> model;
+    in property <int> actual;
+    in property <bool> enabled;
+    callback chosen(int);
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    spacing: 3px;
+    T { text: root.label; font-size: 12px; color: Tone.quiet; overflow: elide; }
+    ModeBox {
+        height: 30px;
+        min-width: 0px;
+        accessible-label: root.label;
+        model: root.model;
+        actual: root.actual;
+        enabled: root.enabled;
+        chosen(i) => { root.chosen(i); }
+    }
+}
+
+// 问题和说明从底部盖上来，高度随文字增长。
+component AskSheet inherits Rectangle {
+    if App.dialog.open: Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        height: max(108px, ask.preferred-height);
+        property <float> up: 0;
+        init => { self.up = 1; }
+        animate up { enabled: Tone.moves; duration: 340ms; easing: cubic-bezier(0.32, 0.72, 0, 1); }
+        y: parent.height - (self.height + 6px) * self.up;
+        background: Tone.raised;
+        border-radius: 9px;
+        border-width: 2px;
+        border-color: Tone.ask;
+        TouchArea { }
+        ask := VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+            alignment: center;
+            if App.dialog.title != "": T { text: App.dialog.title; font-size: 14px; font-weight: 600; wrap: word-wrap; }
+            T { text: App.dialog.body; font-size: 12.5px; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            HorizontalLayout {
+                padding-top: 4px;
+                spacing: 8px;
+                alignment: end;
+                // 次序和焦点与 `MessageBoxButtons.YesNo` 相同。
+                Act { primary: true; text: App.dialog.question ? @tr("Yes") : @tr("OK"); clicked => { App.answer(true); } init => { self.focus(); } }
+                if App.dialog.question: Act { text: @tr("No"); clicked => { App.answer(false); } }
+            }
+        }
+    }
+}
+
+// 点托盘图标时弹出的面板，固定在工作区右下角，不能拖动。操作与源码的主窗口一样：日常
+// 选项都在这里，曲线、设置和读数在旁边展开，再按一次收起。
+export component ModernPanel inherits Window {
+    title: Words.window-title(App.status);
+    icon: @image-url("icons/app.png");
+    background: Tone.panel;
+    default-font-family: App.status.font != "" ? App.status.font : "Bahnschrift";
+    default-font-size: 13px;
+    always-on-top: App.status.topmost;
+    no-frame: true;
+    width: 384px;
+    height: body.preferred-height;
+    changed height => { App.resized(); }
+    forward-focus: keys;
+    property <bool> dark: Tone.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+
+    property <bool> on: App.status.writable;
+    in-out property <int> picking: -1;
+    // 颜色选择器或问题关掉后把焦点拿回来，Esc 才继续有用。
+    property <bool> covered: self.picking >= 0 || App.dialog.open;
+    changed covered => { if (!self.covered) { keys.focus(); } }
+    property <bool> changed-before: App.changes.length > 0;
+    property <string> hint: App.busy != Busy.none ? App.busy-text : gpu.asked ? gpu.proof : root.screen-proof != "" ? root.screen-proof : keyboard.asked ? keyboard.proof : charge.asked ? charge.proof : "";
+    property <string> screen-proof;
+    // 最高刷新率不高于最低时没有刷新率这一行。
+    property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
+    pure function proof-text(level: int) -> string {
+        level == 1 ? @tr("Confirmed") : level == 2 ? @tr("Firmware default") : level == 3 ? @tr("Applied") : @tr("Saved, not applied yet")
+    }
+
+    keys := FocusHome {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
+            if (event.text == Key.Escape && !App.dialog.open) { App.open-window("hide"); return accept; }
+            reject
+        }
+    }
+
+    body := VerticalLayout {
+        padding: 12px;
+        spacing: 7px;
+        HorizontalLayout {
+            height: 18px;
+            spacing: 8px;
+            T { text: App.status.model; font-weight: 600; horizontal-stretch: 1; overflow: elide; min-width: 0px; }
+            T { text: App.gauges.power-flow; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
+            if App.gauges.charge > 0: T {
+                text: @tr("Battery") + " " + App.gauges.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
+                if App.gauges.health != "": Tooltip { Hint { text: @tr("Battery Health") + ": " + App.gauges.health; } }
+            }
+        }
+        HorizontalLayout {
+            height: 98px;
+            spacing: 8px;
+            Gauge {
+                horizontal-stretch: 1;
+                name: "CPU"; fan: 0; tint: Tone.cpu; points: App.cpu-curve;
+                temp: App.gauges.cpu-temp; rpm: App.gauges.cpu-fan; percent: App.cpu-fan-percent;
+                clicked => { App.open-window("cpu"); }
+            }
+            if !App.status.no-gpu: Gauge {
+                horizontal-stretch: 1;
+                name: "GPU"; fan: 1; tint: Tone.gpu; points: App.gpu-curve;
+                temp: App.gauges.gpu-temp; rpm: App.gauges.gpu-fan; percent: App.gpu-fan-percent;
+                clicked => { App.open-window("gpu"); }
+            }
+        }
+        HorizontalLayout {
+            height: 40px;
+            spacing: 8px;
+            Pick {
+                horizontal-stretch: 1;
+                height: 40px;
+                label: @tr("Performance mode");
+                model: [@tr("Silent"), @tr("Balanced"), @tr("Turbo")];
+                index: App.status.mode == 2 ? 0 : App.status.mode == 0 ? 1 : App.status.mode == 1 ? 2 : -1;
+                enabled: root.on;
+                selected(i) => { App.act("mode", i == 0 ? 2 : i - 1, 0); }
+            }
+            Act { height: 40px; primary: App.status.side == 0; text: @tr("Fans + Power"); clicked => { App.open-window("full"); } }
+        }
+        // 有自定义模式时多一行；三个以内直接按，再多就用列表。
+        if App.custom-modes.length > 0 && App.custom-modes.length <= 3: Pick {
+            height: 30px;
+            label: @tr("Custom modes");
+            model: App.custom-modes;
+            index: App.status.mode > 2 ? App.status.mode-index - 3 : -1;
+            enabled: root.on;
+            selected(i) => { App.act("mode-pick", i + 3, 0); }
+        }
+        if App.custom-modes.length > 3: ModeBox {
+            height: 30px;
+            accessible-label: @tr("Custom modes");
+            enabled: root.on;
+            model: App.custom-modes;
+            actual: App.status.mode > 2 ? App.status.mode-index - 3 : -1;
+            chosen(i) => { App.act("mode-pick", i + 3, 0); }
+        }
+        gpu := Line {
+            // 有 MUX 时多一个选项，名称一栏让出位置。
+            property <[int]> modes: !App.status.mux-supported ? [1, 0, 3] : App.status.gpu-supported ? [1, 0, 2, 3] : [0, 2];
+            property <int> now: App.status.gpu == 2 ? 2 : App.status.gpu-auto && App.status.gpu-supported ? 3 : App.status.gpu;
+            // 只剩下面的关闭程序按钮，或没有独显时不占位置。
+            property <bool> shown: App.status.ally || (!App.status.no-gpu && (App.status.mux-supported || !App.status.stop-gpu));
+            visible: self.shown;
+            height: self.shown ? 30px : 0px;
+            name-width: App.status.mux-supported ? 86px : 122px;
+            title: "GPU";
+            value: App.status.ally || App.status.mux-supported ? "" : App.status.gpu == 1 ? @tr("Off") : App.status.gpu == 0 ? @tr("On") : "";
+            level: 1;
+            proof: App.status.ally || App.status.gpu < 0 ? "" : App.status.gpu-auto ? @tr("On only when plugged in") : @tr("Read from firmware");
+            // ROG Ally 没有独显，这一行换成帧率上限和 AutoTDP。
+            if App.status.ally: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; primary: App.status.fps-limited; text: App.status.fps-limit; enabled: root.on; clicked => { App.act("fps-limit", 0, 0); } } }
+            if App.status.ally: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; primary: App.status.auto-tdp; text: "AutoTDP"; enabled: root.on; clicked => { App.act("auto-tdp", 0, 0); } } }
+            if !App.status.ally: Pick {
+                horizontal-stretch: 1;
+                label: @tr("GPU Mode");
+                model: !App.status.mux-supported ? [@tr("Eco"), @tr("Standard"), @tr("Optimized")]
+                    : App.status.gpu-supported ? [@tr("Eco"), @tr("Standard"), @tr("Ultimate"), @tr("Optimized")]
+                    : [@tr("Standard"), @tr("Ultimate")];
+                tips: !App.status.mux-supported ? [Words.gpu-tip(1), Words.gpu-tip(0), Words.gpu-tip(3)]
+                    : App.status.gpu-supported ? [Words.gpu-tip(1), Words.gpu-tip(0), Words.gpu-tip(2), Words.gpu-tip(3)]
+                    : [Words.gpu-tip(0), Words.gpu-tip(2)];
+                index: gpu.modes[0] == gpu.now ? 0 : gpu.modes[1] == gpu.now ? 1 : gpu.modes.length > 2 && gpu.modes[2] == gpu.now ? 2 : gpu.modes.length > 3 && gpu.modes[3] == gpu.now ? 3 : -1;
+                enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == Busy.none;
+                selected(i) => { if (gpu.modes[i] == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", gpu.modes[i], 0); } }
+            }
+        }
+        if App.status.stop-gpu && !App.status.no-gpu: Act { height: 30px; text: @tr("Stop GPU Applications"); clicked => { App.act("stop-gpu", 0, 0); } }
+        // 驱动错误、省电模式和 Armoury Crate：平时没有这一行。
+        if App.status.gpu-error != "" || App.status.energy-saver || App.status.armoury: HorizontalLayout {
+            height: 30px;
+            spacing: 6px;
+            if App.status.gpu-error != "": Act { horizontal-stretch: 1; text: "⚠ " + App.status.gpu-error; clicked => { App.act("gpu-error", 0, 0); } }
+            if App.status.energy-saver: Act { horizontal-stretch: 1; primary: true; text: "Energy Saver"; clicked => { App.act("energy-saver", 0, 0); } }
+            if App.status.armoury: Act { horizontal-stretch: 1; text: "Armoury Crate"; clicked => { App.act("armoury", 0, 0); } }
+        }
+        // XG Mobile 外接显卡：接上才有。
+        if App.status.xgm >= 0: Line {
+            title: "XG Mobile";
+            proof: App.status.amd-igpu || App.status.gpu != 1 ? "" : @tr("XGMobile toggle works only in Standard mode");
+            level: 1;
+            Pick {
+                horizontal-stretch: 1;
+                label: "XG Mobile";
+                model: [@tr("Off"), @tr("On")];
+                index: App.status.xgm;
+                enabled: root.on && App.busy == Busy.none && (App.status.amd-igpu || App.status.gpu != 1);
+                selected(i) => { if (i != App.status.xgm) { App.act("xgm", 0, 0); } }
+            }
+        }
+        if App.status.ally: Line {
+            title: @tr("Ally Controller");
+            VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.controller; enabled: root.on; clicked => { App.act("controller-mode", 0, 0); } } }
+            VerticalLayout { alignment: center; Act { height: 30px; text: @tr("Settings"); enabled: root.on; clicked => { App.open-window("controller"); } } }
+        }
+        if root.rates || App.status.no-gpu-model: Line {
+            changed asked => { root.screen-proof = self.asked ? self.proof : ""; }
+            title: @tr("Screen");
+            value: App.status.hz > 0 ? App.status.hz + " Hz" : "";
+            level: 1;
+            proof: App.status.hz <= 0 ? "" : App.status.screen-auto ? @tr("Fast only when plugged in") : @tr("Read from Windows");
+            if root.rates: Pick {
+                horizontal-stretch: 1;
+                tips: [Words.screen-tip(0, App.status), Words.screen-tip(1, App.status), Words.screen-tip(2, App.status)];
+                label: @tr("Screen");
+                model: [@tr("Auto"), App.status.min-hz + " Hz", App.status.max-hz + " Hz"];
+                index: App.status.screen-auto ? 0 : App.status.hz == App.status.min-hz ? 1 : App.status.hz > App.status.min-hz ? 2 : -1;
+                enabled: root.on && App.status.screen-on && App.status.max-hz > App.status.min-hz;
+                selected(i) => { if (i == 0) { App.act("screen-auto", 1, 0); } else { App.act("refresh", i == 1 ? App.status.min-hz : App.status.max-hz, 0); } }
+            }
+        }
+        // Mini LED、HDR 控制和双屏机型的分辨率，同一时间最多两项。
+        if root.rates && (App.status.miniled >= 0 || App.status.fhd >= 0 || (App.status.hdr && App.status.hdr-control >= 0)): Line {
+            title: App.status.miniled >= 0 ? "Mini LED" : App.status.fhd >= 0 ? @tr("Resolution") : "HDR";
+            if App.status.hdr && App.status.hdr-control >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: @tr("HDR Color Control"); primary: App.status.hdr-control > 0; enabled: root.on; clicked => { App.act("hdr-control", 0, 0); } } }
+            if App.status.miniled >= 0 && !(App.status.hdr && App.status.hdr-control >= 0): VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: Words.miniled(App.status.miniled); primary: App.status.miniled > 0; enabled: root.on && App.status.screen-on && !App.status.hdr; clicked => { App.act("miniled", 0, 0); } } }
+            if App.status.fhd >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.fhd > 0 ? "FHD" : "UHD"; tip: Words.screen-tip(3, App.status); enabled: root.on; clicked => { App.act("fhd", 0, 0); } } }
+        }
+        if App.status.dimming >= 0: Line {
+            title: @tr("Flicker-free Dimming");
+            value: App.status.dimming + "%";
+            Range {
+                horizontal-stretch: 1;
+                label: @tr("Flicker-free Dimming");
+                minimum: 0; maximum: 100; step: 5;
+                actual: App.status.dimming;
+                enabled: root.on;
+                committed(v) => { App.act("dimming", v, 0); }
+            }
+            if App.status.amd-oled: VerticalLayout { alignment: center; Act { height: 30px; text: "AMD OledSaver"; enabled: root.on; clicked => { App.act("amd-oled", 0, 0); } } }
+        }
+        if App.status.color-profiles && !App.status.visual-supported: Line {
+            title: @tr("Visual Mode");
+            VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: @tr("Download Color Profiles"); enabled: root.on; clicked => { App.act("color-profiles", 0, 0); } } }
+        }
+        if App.status.visual-supported && Words.visual-blocked(App.status) != "": Line {
+            title: @tr("Visual Mode");
+            // 有的语言要两三行。
+            height: max(30px, reason.preferred-height);
+            Rectangle {
+                horizontal-stretch: 1;
+                reason := T { width: 100%; height: 100%; vertical-alignment: center; wrap: word-wrap; font-size: 11.5px; color: Tone.quiet; text: Words.visual-blocked(App.status); }
+                Hit { enabled: App.status.screen-on; clicked => { App.act("force-visual", 0, 0); } }
+            }
+        }
+        if App.status.visual-supported && Words.visual-blocked(App.status) == "": Line {
+            title: @tr("Visual Mode");
+            // 选中后先退回现值，等写入确认后再跟着状态变。
+            ComboBox {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                min-width: 0px;
+                accessible-label: @tr("Visual Mode");
+                enabled: root.on;
+                property <int> actual: App.status.visual;
+                current-index: App.status.visual;
+                changed actual => { self.current-index = self.actual; }
+                model: Words.visual-modes(App.status.vivo);
+                selected => {
+                    App.act("visual", self.current-index, App.status.visual-temp);
+                    self.current-index = App.status.visual;
+                }
+            }
+            ComboBox {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                min-width: 0px;
+                accessible-label: @tr("Color Temperature");
+                enabled: root.on && (App.status.vivo || App.status.visual != 9);
+                property <int> actual: App.status.visual-temp;
+                current-index: App.status.visual-temp;
+                changed actual => { self.current-index = self.actual; }
+                model: [@tr("Warmest"), @tr("Warmer"), @tr("Warm"), @tr("Neutral"), @tr("Cold"), @tr("Colder"), @tr("Coldest")];
+                selected => {
+                    App.act("visual", App.status.visual, self.current-index);
+                    self.current-index = App.status.visual-temp;
+                }
+            }
+        }
+        if App.status.matrix > 0: Line {
+            // 两个下拉框要放得下最长的选项。
+            name-width: 86px;
+            title: App.status.matrix == 2 ? "Slash" : @tr("Anime Matrix");
+            ModeBox {
+                horizontal-stretch: 1;
+                accessible-label: @tr("Brightness");
+                enabled: root.on;
+                model: [@tr("Matrix" => "Off"), @tr("Dim"), @tr("Matrix" => "Medium"), @tr("Bright")];
+                actual: App.status.matrix-brightness;
+                chosen(i) => { App.act("matrix-brightness", i, 0); }
+            }
+            ModeBox {
+                horizontal-stretch: 1;
+                accessible-label: App.status.matrix == 2 ? "Slash" : @tr("Anime Matrix");
+                enabled: root.on;
+                model: Words.matrix-modes(App.status.matrix == 2);
+                actual: App.status.matrix-running;
+                chosen(i) => { App.act("matrix-running", i, 0); }
+            }
+            VerticalLayout { alignment: center; Act { text: @tr("Settings"); enabled: root.on; clicked => { App.open-window("matrix"); } } }
+        }
+        keyboard := Line {
+            title: @tr("Keyboard light");
+            level: App.status.key-proof;
+            proof: root.proof-text(App.status.key-proof);
+            Pick {
+                horizontal-stretch: 1;
+                label: @tr("Keyboard brightness");
+                model: [@tr("Off"), @tr("Low"), @tr("Mid"), @tr("Max")];
+                index: App.status.key-level;
+                enabled: root.on;
+                selected(i) => { App.act("key-level", i, 0); }
+            }
+        }
+        HorizontalLayout {
+            height: 30px;
+            spacing: 6px;
+            if App.status.key-effects && App.light-modes.length <= 3: Pick {
+                horizontal-stretch: 1;
+                label: @tr("Keyboard light");
+                model: App.light-modes;
+                index: App.status.key-mode;
+                enabled: root.on;
+                selected(i) => { App.act("key-mode", i, 0); }
+            }
+            if App.status.key-effects && App.light-modes.length > 3: ModeBox {
+                horizontal-stretch: 1;
+                accessible-label: @tr("Keyboard light");
+                enabled: root.on;
+                model: App.light-modes;
+                actual: App.status.key-mode;
+                chosen(i) => { App.act("key-mode", i, 0); }
+            }
+            if App.status.key-color: Swatch { width: 30px; slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Tone.quiet; clicked => { if (App.status.key-custom) { App.open-window("laptop-keys"); } else { root.picking = 0; } } }
+            if App.status.key-color2: Swatch { width: 30px; slot: 1; label: @tr("Color") + " 2"; enabled: root.on; line: Tone.quiet; clicked => { root.picking = 1; } }
+            Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.fn-lock == 1; text: "FN-Lock"; enabled: root.on && App.status.fn-lock >= 0; clicked => { App.act("fn-lock", App.status.fn-lock == 1 ? 0 : 1, 0); } }
+            Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.overlay; text: @tr("Overlay"); clicked => { App.act("overlay", App.status.overlay ? 0 : 1, 0); } }
+        }
+        if App.status.dynamic-lighting: Act {
+            height: 24px;
+            plain: true;
+            text: @tr("Please disable Windows > Dynamic Lighting");
+            clicked => { App.act("dynamic-lighting", 0, 0); }
+        }
+        if App.status.ambient-light && !App.status.dynamic-lighting: T { text: @tr("Ambient mode may increase resource usage"); font-size: 12px; color: Tone.quiet; overflow: elide; }
+        // 接上的外设，点一下打开设置。
+        if App.gadgets.length > 0: HorizontalLayout {
+            height: 52px;
+            spacing: 6px;
+            for item in App.gadgets: GadgetButton {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                border-radius: 8px;
+                item: item;
+                font-size: 11px;
+                inset: 6px;
+                back: Tone.ground; over: Tone.line.with-alpha(0.6); fore: Tone.ink; line: Tone.line;
+                eco: Tone.sure; standard: Tone.cpu; turbo: Tone.ask;
+            }
+        }
+        charge := Line {
+            name-width: 150px;
+            title: @tr("Stop charging at");
+            value: (App.status.charge-full ? 100 : limit.value) + "%";
+            level: App.status.charge-proof;
+            proof: root.proof-text(App.status.charge-proof);
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                limit := Range {
+                    label: @tr("Stop charging at");
+                    minimum: 40;
+                    step: 5;
+                    actual: App.status.charge-limit;
+                    waits: App.waits.charge;
+                    enabled: root.on;
+                    beside(limit, by) => { Words.limit-beside(App.status, limit, by) }
+                    property <int> written: App.charge-writes;
+                    changed written => { self.settle(); }
+                    committed(v) => { App.act("charge", v, 0); }
+                }
+            }
+            Act { height: 24px; primary: App.status.charge-full; text: "100%"; tip: @tr("One time charge to 100%"); enabled: root.on; clicked => { App.act("charge-full", App.status.charge-full ? 0 : 1, 0); } }
+        }
+        Rectangle { height: 1px; background: Tone.line; }
+        // 平时是最近一次改动；指向某行名称时换成它的依据，切换显卡时是进度。
+        HorizontalLayout {
+            height: 34px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                T {
+                    text: root.hint != "" ? root.hint
+                        : App.status.locked ? @tr("Writes are locked")
+                        : root.changed-before ? App.changes[0].what + "  " + Words.changed(App.changes[0])
+                        : App.status.note != "" ? App.status.note : @tr("No changes yet");
+                    font-size: 12.5px;
+                    color: App.status.locked ? Tone.ask : root.changed-before || root.hint != "" ? Tone.ink : Tone.quiet;
+                    overflow: elide;
+                }
+                if root.changed-before && root.hint == "" && !App.status.locked: T {
+                    text: App.changes[0].proof;
+                    font-size: 11.5px;
+                    color: App.changes[0].state == 1 ? Tone.ask : Tone.quiet;
+                    overflow: elide;
+                }
+            }
+            if root.changed-before && App.changes[0].undoable: VerticalLayout {
+                alignment: center;
+                Act { height: 24px; plain: true; text: @tr("Undo"); enabled: App.status.writable; clicked => { App.undo(0); } }
+            }
+        }
+        if App.status.update != "": Act { primary: true; text: @tr("Download") + ": " + App.status.update; clicked => { App.act("self-update", 0, 0); } }
+        HorizontalLayout {
+            spacing: 6px;
+            Act { horizontal-stretch: 1; primary: App.status.side == 1; text: @tr("Settings"); clicked => { App.open-window("settings"); } }
+            Act { horizontal-stretch: 1; primary: App.status.side == 2; text: @tr("All readings"); clicked => { App.open-window("readings"); } }
+            Act { horizontal-stretch: 1; text: @tr("Updates"); clicked => { App.open-window("updates"); } }
+            Act { horizontal-stretch: 1; text: @tr("Quit"); clicked => { App.quit(); } }
+        }
+    }
+
+    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
+    AskSheet { }
+}
+
+// 面板旁边展开的窗口。面板一直在，所以这里不重复面板上的选项。
+export component ModernWindow inherits Window {
+    title: root.page == 0 ? @tr("Fans + Power") : root.page == 1 ? @tr("Settings") : @tr("All readings");
+    icon: @image-url("icons/app.png");
+    background: Tone.ground;
+    default-font-family: App.status.font != "" ? App.status.font : "Bahnschrift";
+    default-font-size: 13px;
+    always-on-top: App.status.topmost;
+    forward-focus: keys;
+    preferred-width: 690px;
+    preferred-height: max(610px, body.min-height);
+    min-width: 690px;
+    // 功耗项目多的机型需要更高的窗口，不能靠压扁曲线放下。
+    min-height: max(560px, body.min-height);
+    property <bool> dark: Tone.dark;
+    changed dark => {
+        App.themed(self.dark);
+    }
+    in-out property <int> fan: 0;
+    in-out property <bool> renaming;
+    property <int> mode: App.status.mode;
+    changed mode => { root.renaming = false; }
+    // 0 风扇和功耗、1 设置、2 全部读数。
+    in-out property <int> page;
+    // 设置页：0 自动化和按键，1 灯光和 Windows，2 浮层。
+    in-out property <int> sheet;
+    property <bool> on: App.status.writable;
+    in-out property <int> picking: -1;
+    // 颜色选择器或问题关掉后把焦点拿回来，Esc 才继续有用。
+    property <bool> covered: self.picking >= 0 || App.dialog.open;
+    changed covered => { if (!self.covered) { keys.focus(); } }
+    property <color> fan-tint: root.fan == 0 ? Tone.cpu : root.fan == 1 ? Tone.gpu : root.fan == 3 ? #e08a00 : Tone.cpu;
+
+    keys := FocusHome {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
+            if (event.text == Key.Escape && !App.dialog.open) { App.open-window("close"); return accept; }
+            reject
+        }
+    }
+
+    body := VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        if root.page == 0: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+                HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    T { text: @tr("Performance mode"); font-weight: 600; horizontal-stretch: 0; }
+                    if !root.renaming: ModeBox {
+                        horizontal-stretch: 1;
+                        accessible-label: @tr("Performance mode");
+                        enabled: root.on;
+                        model: App.modes;
+                        actual: App.status.mode-index;
+                        chosen(i) => { App.act("mode-pick", i, 0); }
+                    }
+                    if root.renaming: LineEdit {
+                        horizontal-stretch: 1;
+                        accessible-label: @tr("Rename");
+                        init => { self.text = App.status.mode-name; self.focus(); self.select-all(); }
+                        edited(text) => { App.rename-mode(text); }
+                        accepted => { root.renaming = false; }
+                    }
+                    if App.status.mode > 2: Act { height: 30px; text: root.renaming ? @tr("Done") : @tr("Rename"); clicked => { root.renaming = !root.renaming; } }
+                    if App.status.mode > 2: Act { height: 30px; text: @tr("Remove"); enabled: root.on; clicked => { App.act("mode-remove", 0, 0); } }
+                    Act { height: 30px; text: @tr("Add"); enabled: root.on; clicked => { App.act("mode-add", 0, 0); } }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Tone.panel;
+                    border-radius: 9px;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            height: 30px;
+                            T { text: @tr("Fan curve"); font-weight: 600; }
+                            Pick {
+                                width: App.status.has-xgm-fan ? 190px : 128px;
+                                label: @tr("Fan curve");
+                                model: App.status.has-mid ? (App.status.has-xgm-fan ? ["CPU", "GPU", "Mid", "XGM"] : ["CPU", "GPU", "Mid"]) : App.status.has-xgm-fan ? ["CPU", "GPU", "XGM"] : ["CPU", "GPU"];
+                                index: root.fan == 3 && !App.status.has-mid ? 2 : root.fan;
+                                selected(i) => { root.fan = i == 2 && !App.status.has-mid ? 3 : i; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if App.status.can-calibrate: Act { plain: true; text: @tr("Calibrate"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("calibrate", 0, 0); } }
+                            Act { plain: true; text: @tr("Factory Defaults"); enabled: root.on; clicked => { App.act("fans-factory", 0, 0); } }
+                            Act { primary: App.status.apply-fans; accent: root.fan-tint; text: App.status.apply-fans ? @tr("Curve in use") : @tr("Use this curve"); enabled: root.on; clicked => { App.act("apply-fans", App.status.apply-fans ? 0 : 1, 0); } }
+                        }
+                        area := Rectangle {
+                            vertical-stretch: 1;
+                            min-height: 130px;
+                            property <[string]> speeds: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
+                            // 点纵轴切换转速和百分比。
+                            Hit { x: 0; width: 38px; mouse-cursor: pointer; clicked => { App.act("chart-rpm", 0, 0); } }
+                            for i in 6: T {
+                                x: 0; y: plot.y + plot.height * (1 - i / 5) - 8px; width: 34px; height: 16px;
+                                horizontal-alignment: right;
+                                text: area.speeds.length > i * 2 ? area.speeds[i * 2] : ""; font-size: 11px; color: Tone.quiet;
+                            }
+                            for i in 10: T {
+                                x: plot.x + plot.width * i / 9 - 20px; y: parent.height - 16px; width: 40px; height: 16px;
+                                horizontal-alignment: center;
+                                text: Words.degrees(20 + i * 10) + (i == 9 ? Words.unit() : "°"); font-size: 11px; color: Tone.quiet;
+                            }
+                            plot := Plot {
+                                x: 42px; y: 8px; width: parent.width - 60px; height: parent.height - 30px;
+                                fan: root.fan;
+                                points: root.fan == 0 ? App.cpu-curve : root.fan == 1 ? App.gpu-curve : root.fan == 2 ? App.mid-curve : App.xgm-curve;
+                                floor-points: root.fan == 0 ? App.cpu-floor : root.fan == 1 ? App.gpu-floor : root.fan == 2 ? App.mid-floor : [];
+                                floor-alpha: 0.12;
+                                ground: Tone.panel;
+                                floor-label: @tr("Firmware minimum speed");
+                                floor-ink: Tone.quiet;
+                                trail: root.fan == 0 ? App.cpu-trail : root.fan == 1 ? App.gpu-trail : root.fan == 2 ? App.mid-trail : [];
+                                live-temp: root.fan == 3 ? -1 : root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp;
+                                live-percent: root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1;
+                                accent: App.status.curves-used ? root.fan-tint : Tone.quiet;
+                                grid-color: Tone.line.with-alpha(0.7);
+                                horizontal-lines: 4;
+                                knob-fill: Tone.raised;
+                                knob: 12px;
+                                stroke: 2px;
+                                snap: App.clamp;
+                                enabled: root.on;
+                            }
+                            property <int> tip: plot.tip;
+                            if plot.held >= 0 || plot.hovered >= 0: T {
+                                x: plot.x + 8px; y: plot.y + 6px; width: self.preferred-width; height: 16px;
+                                text: @tr("Hold SHIFT to drag all points together"); font-size: 11px; color: Tone.quiet;
+                            }
+                            if plot.held < 0 && plot.hovered < 0 && App.fans-result != "": T {
+                                x: plot.x + 8px; y: plot.y + 6px; width: self.preferred-width; height: 16px;
+                                text: App.fans-result; font-size: 11px; color: Tone.ask;
+                            }
+                            // 图上唯一的文字：当前工作点，或正在拖的点。
+                            note := Rectangle {
+                                visible: self.show;
+                                property <bool> show: area.tip >= 0 || (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1) >= 0;
+                                property <float> temp: area.tip >= 0 ? plot.points[area.tip].temp : max(20, root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp);
+                                property <float> percent: area.tip >= 0 ? plot.points[area.tip].percent : (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1);
+                                x: (plot.x + plot.width * (self.temp - 20) / 90 + 14px).min(parent.width - self.width);
+                                y: (plot.y + plot.height * (1 - self.percent / 100) - 32px).max(0px);
+                                width: note-text.preferred-width + 14px;
+                                height: 22px;
+                                border-radius: 2px;
+                                background: root.fan-tint;
+                                note-text := T {
+                                    font-size: 12px;
+                                    color: Tone.on-accent;
+                                    text: area.tip >= 0 ? Words.temp(note.temp) + ", " + App.speed-label(root.fan, note.percent, App.chart-rpm)
+                                        : @tr("Now {0}, {1}", Words.temp(note.temp), root.fan == 0 ? App.gauges.cpu-fan : root.fan == 1 ? App.gauges.gpu-fan : App.gauges.mid-fan);
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: Tone.panel;
+                    border-radius: 9px;
+                    HorizontalLayout {
+                        padding: 14px;
+                        padding-top: 11px;
+                        padding-bottom: 11px;
+                        spacing: 26px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            alignment: start;
+                            spacing: 5px;
+                            if App.status.power-known: Group {
+                                title: @tr("CPU power limit");
+                                proof: !App.status.smu-power ? "" : !App.status.pawn ? @tr("Needs the PawnIO driver") : !App.status.admin ? @tr("Needs administrator") : "";
+                                Dial {
+                                    name: App.status.second-cpu ? "CPU + GPU" : App.status.amd ? "SPL" : "PL1";
+                                    unit: " W";
+                                    minimum: App.status.total-min;
+                                    maximum: App.status.total-max;
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.power-total;
+                                    waits: App.waits.power;
+                                    value <=> Power.total;
+                                    init => { self.value = self.actual; }
+                                    enabled: root.on && App.status.total-known;
+                                    scrolled => { Power.total-moved(); }
+                                    committed => { Power.total-moved(); Power.save(); }
+                                }
+                                Dial {
+                                    name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT" : "PL2";
+                                    unit: " W";
+                                    minimum: App.status.second-min;
+                                    maximum: App.status.second-max;
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.power-slow;
+                                    waits: App.waits.power;
+                                    value <=> Power.second;
+                                    init => { self.value = self.actual; }
+                                    enabled: root.on;
+                                    scrolled => { Power.second-moved(); }
+                                    committed => { Power.second-moved(); Power.save(); }
+                                }
+                                for row in App.fast-power: ExtraDial {
+                                    item: row;
+                                    value <=> Power.fast;
+                                    init => { self.value = self.actual; }
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    enabled: root.on;
+                                    scrolled => { Power.fast-moved(); }
+                                    committed => { Power.fast-moved(); Power.save(); }
+                                }
+                                for row in App.cpu-extras: ExtraDial {
+                                    item: row;
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    enabled: root.on;
+                                }
+                                Switch {
+                                    text: @tr("Apply Power Limits");
+                                    checked: App.status.apply-power;
+                                    enabled: root.on;
+                                    toggled(v) => { App.act("apply-power", v ? 1 : 0, 0); }
+                                }
+                            }
+                            if App.status.pawn && App.status.amd: Group {
+                                title: App.status.undervolts ? @tr("CPU temperature and undervolt") : @tr("CPU temperature limit");
+                                level: App.status.tuning-applied ? 3 : 0;
+                                proof: !App.status.admin ? @tr("Needs administrator") : App.status.tuning-applied ? @tr("Applied") : @tr("Saved, not applied");
+                                Dial {
+                                    name: @tr("Limit");
+                                    shown: self.value < App.status.temp-max ? Words.temp(self.value) : @tr("Default");
+                                    minimum: App.status.temp-min;
+                                    maximum: App.status.temp-max;
+                                    accent: self.value < App.status.temp-max ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.temp-limit;
+                                    enabled: root.on;
+                                    committed(v) => { App.act("temp-limit", v, 0); }
+                                }
+                                if App.status.undervolts: Dial {
+                                    name: @tr("Undervolt");
+                                    minimum: App.status.undervolt-min;
+                                    maximum: App.status.undervolt-max;
+                                    accent: self.value < 0 ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.undervolt;
+                                    enabled: root.on;
+                                    committed(v) => { App.act("undervolt", v, 0); }
+                                }
+                                if App.status.undervolts-igpu: Dial {
+                                    name: "iGPU";
+                                    minimum: App.status.igpu-min;
+                                    maximum: App.status.igpu-max;
+                                    accent: self.value < 0 ? Tone.cpu : Tone.quiet;
+                                    actual: App.status.igpu-undervolt;
+                                    enabled: root.on;
+                                    committed(v) => { App.act("igpu-undervolt", v, 0); }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Switch {
+                                        horizontal-stretch: 1;
+                                        text: @tr("Auto Apply");
+                                        checked: App.status.auto-tuning;
+                                        enabled: root.on && App.status.admin && (App.status.auto-tuning || App.status.tuning-applied);
+                                        toggled(v) => { App.act("auto-tuning", v ? 1 : 0, 0); }
+                                    }
+                                    Act { height: 24px; text: @tr("Apply"); enabled: root.on; clicked => { App.act("apply-tuning", 0, 0); } }
+                                    Act { height: 24px; text: @tr("Read Limits"); enabled: App.status.admin; clicked => { App.act("read-limits", 0, 0); } }
+                                }
+                                if App.status.tuning-note != "": T { text: App.status.tuning-note; font-size: 12px; color: Tone.quiet; wrap: word-wrap; }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            alignment: start;
+                            spacing: 5px;
+                            if App.status.clocks-known: Group {
+                                title: App.status.gpu-short != "" ? App.status.gpu-short : @tr("GPU clocks");
+                                level: 1;
+                                proof: !App.status.admin ? @tr("Needs administrator") : @tr("Read from driver");
+                                if !App.status.no-offsets: Dial {
+                                    name: @tr("Core");
+                                    unit: " MHz";
+                                    minimum: App.status.core-min;
+                                    maximum: App.status.core-max;
+                                    step: 5;
+                                    centred: true;
+                                    accent: Tone.gpu;
+                                    actual: App.status.gpu-core;
+                                    waits: App.waits.clocks;
+                                    value <=> Clocks.core;
+                                    init => { self.value = self.actual; }
+                                    enabled: root.on && App.status.clocks-known;
+                                    committed => { Clocks.save(); }
+                                }
+                                if !App.status.no-offsets: Dial {
+                                    name: @tr("clocks" => "Memory");
+                                    unit: " MHz";
+                                    minimum: App.status.memory-min;
+                                    maximum: App.status.memory-max;
+                                    step: 5;
+                                    centred: true;
+                                    accent: Tone.gpu;
+                                    actual: App.status.gpu-memory;
+                                    waits: App.waits.clocks;
+                                    value <=> Clocks.memory;
+                                    init => { self.value = self.actual; }
+                                    enabled: root.on && App.status.clocks-known;
+                                    committed => { Clocks.save(); }
+                                }
+                                Dial {
+                                    name: @tr("Limit");
+                                    unit: " MHz";
+                                    minimum: App.status.clock-min;
+                                    maximum: 3000;
+                                    step: 5;
+                                    none: self.value >= 3000;
+                                    accent: self.value >= 3000 ? Tone.quiet : Tone.gpu;
+                                    actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+                                    waits: App.waits.clocks;
+                                    enabled: root.on && App.status.clocks-known;
+                                    committed(v) => { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
+                                }
+                            }
+                            if App.status.clocks-known && App.gpu-extras.length > 0: Group {
+                                title: @tr("GPU Power");
+                                for row in App.gpu-extras: ExtraDial { item: row; accent: Tone.gpu; enabled: root.on; }
+                            }
+                            if App.fan-extras.length > 0: Group {
+                                title: @tr("Fan hysteresis");
+                                for row in App.fan-extras: ExtraDial { item: row; enabled: root.on; }
+                            }
+                            Switch {
+                                text: @tr("Clamp to Grid");
+                                checked: App.clamp;
+                                toggled(v) => { App.act("fan-clamp", v ? 1 : 0, 0); }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Listed {
+                                    label: @tr("CPU Boost");
+                                    model: [@tr("Boost off"), @tr("Boost on"), @tr("Aggressive"), @tr("Efficient Enabled"), @tr("Efficient Aggressive"), @tr("Aggressive at Guaranteed"), @tr("Efficient at Guaranteed")];
+                                    actual: App.status.boost;
+                                    enabled: root.on;
+                                    chosen(i) => { App.act("boost", i, 0); }
+                                }
+                                Listed {
+                                    label: @tr("Windows power mode");
+                                    model: [@tr("power mode" => "Balanced"), @tr("power mode" => "Performance"), @tr("Efficiency"), @tr("High performance plan")];
+                                    actual: App.status.energy-saver ? 0 : App.status.power-mode;
+                                    // 省电模式开着时不能换电源模式。
+                                    enabled: root.on && !App.status.energy-saver;
+                                    chosen(i) => { App.act("power-mode", i, 0); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.page == 1: HorizontalLayout {
+            spacing: 12px;
+            Pick {
+                width: 488px;
+                label: @tr("Settings");
+                model: [@tr("Automation and keys"), @tr("Light and Windows"), @tr("Overlay")];
+                index: root.sheet;
+                selected(i) => { root.sheet = i; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            DonateBadge {
+                // 文字较长时加宽，不让数字盖住文字。
+                width: max(120px, give.preferred-width + 24px);
+                height: 30px;
+                accent: Tone.ask;
+                fore: Tone.on-accent;
+                give := Act { width: 100%; height: 100%; icon: @image-url("icons/heart.png"); text: App.status.donate-thanks ? @tr("Thank You") : @tr("Donate"); clicked => { App.open-link("donate"); } }
+            }
+        }
+        if root.page == 1 && root.sheet == 0: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            Sheet {
+                title: @tr("Automatic");
+                Switch {
+                    text: @tr("Run on Startup");
+                    checked: App.status.startup;
+                    enabled: root.on;
+                    toggled(v) => { App.act("startup", v ? 1 : 0, 0); }
+                }
+                Switch {
+                    text: @tr("Stay awake with the lid closed");
+                    note: @tr("Only with an external screen and the charger connected");
+                    checked: App.status.clamshell;
+                    tip: Words.tip("clamshell");
+                    enabled: root.on;
+                    toggled(v) => { App.act("clamshell", v ? 1 : 0, 0); }
+                }
+                if App.status.gpu-supported && !App.status.ally: Switch {
+                    text: @tr("Treat a USB-C charger as battery");
+                    note: @tr("Automatic keeps the NVIDIA GPU off");
+                    checked: App.status.usbc-eco;
+                    toggled(v) => { App.act("usbc-eco", v ? 1 : 0, 0); }
+                }
+                if App.status.gpu-supported && !App.status.ally: Switch {
+                    text: @tr("Close programs that keep the NVIDIA GPU on");
+                    note: @tr("They are closed at once, without saving");
+                    checked: App.status.stop-gpu-apps;
+                    toggled(v) => { App.act("stop-gpu-apps", v ? 1 : 0, 0); }
+                }
+                if App.status.nvidia: Switch {
+                    text: @tr("Stop NVIDIA services while the GPU is off");
+                    note: App.status.admin ? "" : @tr("Needs administrator");
+                    checked: App.status.nvidia-services;
+                    tip: Words.tip("nvidia");
+                    enabled: App.status.admin;
+                    toggled(v) => { App.act("nvidia-services", v ? 1 : 0, 0); }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Act { text: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
+                    Act { text: @tr("Classic view"); clicked => { App.open-window("classic"); } }
+                    Act { text: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
+                }
+                // `panelACPI`，配置里有 `debug=1` 才有。
+                if App.debug: Group {
+                    title: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result);
+                    HorizontalLayout {
+                        spacing: 8px;
+                        command := LineEdit { width: 110px; accessible-label: @tr("Address"); placeholder-text: @tr("Address"); text: "110034"; }
+                        param := LineEdit { width: 90px; accessible-label: @tr("Value"); placeholder-text: @tr("Value"); text: "0x0303"; }
+                        Act { text: @tr("Send"); enabled: root.on; clicked => { App.test-acpi(command.text, param.text); } }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Act {
+                        plain: App.status.update == "";
+                        primary: App.status.update != "";
+                        text: App.status.update != "" ? @tr("Download") + ": " + App.status.update : @tr("Version") + ": " + App.status.version;
+                        clicked => { App.act("self-update", 0, 0); }
+                    }
+                }
+            }
+            Sheet {
+                title: @tr("Keys");
+                for key[i] in App.bindings: HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    T { width: 62px; text: key.label; font-size: 12.5px; color: Tone.quiet; }
+                    ComboBox {
+                        width: key.action == 18 ? 104px : 226px;
+                        accessible-label: key.label + " Action";
+                        model: Words.key-actions(App.status.key-kind);
+                        // 用户选过以后绑定就断了，所以另外跟随 key.action（例如“恢复默认”）。
+                        property <int> action: key.action;
+                        current-index: key.action;
+                        changed action => { self.current-index = self.action; }
+                        selected => { App.act("bind", key.slot, self.current-index); }
+                    }
+                    if key.action == 18: LineEdit {
+                        width: 114px;
+                        accessible-label: key.label + " " + @tr("Program or link to open");
+                        placeholder-text: @tr("Program or link to open");
+                        text <=> key.custom;
+                        edited(text) => { App.set-custom(key.slot, text); }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Act { plain: true; text: @tr("Reset"); clicked => { App.act("bind-reset", 0, 0); } }
+                }
+            }
+        }
+
+        if root.page == 1 && root.sheet == 1: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            Sheet {
+                title: @tr("Keyboard light");
+                // 这一层没有间距：没有的灯区不留空白。键盘一定有。
+                if App.status.key-zones != 0: VerticalLayout {
+                    for zone in [{ bit: 1, index: 0 }, { bit: 2, index: 1 }, { bit: 4, index: 2 }, { bit: 8, index: 3 }]: VerticalLayout {
+                        if Words.has(App.status.key-zones, zone.bit): Group {
+                            title: Words.zone(zone.index);
+                            padding-top: zone.index == 0 ? 0px : 10px;
+                            HorizontalLayout {
+                                spacing: 4px;
+                                for state in [
+                                    { bit: Math.pow(2, zone.index * 3), name: @tr("Awake") },
+                                    { bit: Math.pow(2, zone.index * 3 + 1), name: @tr("Sleep") },
+                                    { bit: Math.pow(2, zone.index * 3 + 2), name: @tr("Boot") },
+                                    { bit: Math.pow(2, zone.index + 12), name: @tr("Battery") },
+                                ]: Act {
+                                    horizontal-stretch: 1;
+                                    primary: Words.has(App.status.key-power, state.bit);
+                                    text: state.name;
+                                    enabled: root.on;
+                                    clicked => { App.act("key-power", App.status.key-power + (self.primary ? -state.bit : state.bit), 0); }
+                                }
+                            }
+                        }
+                    }
+                }
+                if App.status.rear: Group {
+                    title: @tr("Rear Light");
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ModeBox {
+                            accessible-label: @tr("Rear Light");
+                            horizontal-stretch: 1;
+                            enabled: root.on;
+                            model: [Words.light(0), Words.light(1), Words.light(2), Words.light(3), Words.light(10)];
+                            actual: App.status.rear-mode;
+                            chosen(i) => { App.act("rear-mode", i, 0); }
+                        }
+                        Swatch { width: 32px; slot: 2; label: @tr("Rear Light"); enabled: root.on; line: Tone.quiet; clicked => { root.picking = 2; } }
+                    }
+                }
+                if App.status.key-zones == 0: VerticalLayout {
+                    spacing: 10px;
+                    for state in [
+                        { bit: 1, name: @tr("Awake") },
+                        { bit: 2, name: @tr("Sleep") },
+                        { bit: 4, name: @tr("Boot") + "/" + @tr("Shutdown") },
+                    ]: Switch {
+                        text: state.name;
+                        checked: Words.has(App.status.key-power, state.bit);
+                        enabled: root.on;
+                        toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
+                    }
+                }
+                Group {
+                    title: @tr("Animation Speed");
+                    Pick {
+                        label: @tr("Animation Speed");
+                        model: [@tr("Slow"), @tr("Normal"), @tr("Fast")];
+                        index: App.status.key-speed;
+                        enabled: root.on && App.status.key-effects && App.status.key-mode > 0;
+                        selected(i) => { App.act("key-speed", i, 0); }
+                    }
+                }
+                for side in [
+                    { battery: 0, name: @tr("Turn off when idle, plugged in") },
+                    { battery: 1, name: @tr("Turn off when idle, on battery") },
+                ]: Group {
+                    title: side.name;
+                    Amount {
+                        label: side.name;
+                        unit: "s";
+                        maximum: 3600;
+                        actual: side.battery == 0 ? App.status.key-timeout-ac : App.status.key-timeout-battery;
+                        committed(seconds) => { App.act("key-timeout", side.battery, seconds); }
+                    }
+                }
+            }
+            Sheet {
+                title: @tr("Windows and firmware");
+                if App.status.boot-sound >= 0: Switch {
+                    text: @tr("Boot Sound");
+                    checked: App.status.boot-sound == 1;
+                    enabled: root.on;
+                    toggled(v) => { App.act("boot-sound", v ? 1 : 0, 0); }
+                }
+                if App.status.aspm >= 0: Switch {
+                    text: @tr("Disable PCIe Link State Management (plugged in)");
+                    checked: App.status.aspm == 0;
+                    tip: Words.tip("aspm");
+                    enabled: root.on;
+                    toggled(v) => { App.act("aspm", v ? 0 : 2, 0); }
+                }
+                if App.status.standby-net >= 0: Switch {
+                    text: @tr("Disable networking in Modern Standby");
+                    checked: App.status.standby-net == 0;
+                    tip: Words.tip("standby");
+                    enabled: root.on;
+                    toggled(v) => { App.act("standby-net", v ? 0 : 1, 0); }
+                }
+                for row in App.option-checks: Switch {
+                    text: Words.option(row.id);
+                    checked: row.value == 1;
+                    enabled: root.on;
+                    toggled(v) => { App.act(row.id, v ? 1 : 0, 0); }
+                }
+                if App.gamuts.length > 1 && App.status.visual-supported: Group {
+                    title: "Gamut";
+                    ModeBox {
+                        accessible-label: "Gamut";
+                        enabled: root.on && Words.visual-blocked(App.status) == "" && (App.status.vivo || App.status.visual != 9);
+                        model: App.gamuts;
+                        actual: App.status.gamut;
+                        chosen(i) => { App.act("gamut", i, 0); }
+                    }
+                }
+                for row in App.option-lists: Group {
+                    title: Words.option(row.id);
+                    ModeBox {
+                        accessible-label: Words.option(row.id);
+                        enabled: root.on && App.busy == Busy.none;
+                        model: Words.option-choices(row);
+                        actual: row.value;
+                        chosen(i) => { App.act(row.id, i, 0); }
+                    }
+                }
+                if App.e-cores.length > 0: Group {
+                    title: @tr("CPU Cores Configuration");
+                    HorizontalLayout {
+                        spacing: 6px;
+                        p-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Pcores"; enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        e-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Ecores"; enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        Act { text: @tr("Apply"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("cores", e-cores.picked, p-cores.picked); } }
+                    }
+                }
+                if App.status.xgm-light >= 0: Switch {
+                    text: @tr("XG Mobile light");
+                    checked: App.status.xgm-light == 1;
+                    enabled: root.on;
+                    toggled(v) => { App.act("xgm-light", v ? 1 : 0, 0); }
+                }
+                Switch {
+                    text: @tr("Keep app window always on top");
+                    checked: App.status.topmost;
+                    toggled(v) => { App.act("topmost", v ? 1 : 0, 0); }
+                }
+                if App.status.asus-installed > 0: Switch {
+                    text: App.busy == Busy.services ? App.busy-text : @tr("ASUS background services");
+                    note: App.busy == Busy.services ? "" : App.status.admin ? App.status.asus-services + "/" + App.status.asus-installed : @tr("Needs administrator");
+                    checked: App.status.asus-services > 0;
+                    enabled: root.on;
+                    toggled(v) => { App.act("asus-services", v ? 1 : 0, 0); }
+                }
+                if App.status.hibernate >= 0: Group {
+                    title: @tr("Time to hibernate in sleep on battery");
+                    Amount {
+                        label: @tr("Time to hibernate in sleep on battery");
+                        unit: "min";
+                        maximum: 3000000;
+                        actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
+                        enabled: root.on;
+                        committed(minutes) => { App.act("hibernate", minutes, 0); }
+                    }
+                }
+            }
+        }
+
+        if root.page == 1 && root.sheet == 2: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            Sheet {
+                title: @tr("Readings over your game");
+                Switch { text: @tr("Overlay"); note: "Ctrl + Shift + Alt + O"; checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
+                Switch { text: @tr("Overlay only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
+                Group {
+                    title: @tr("Preset");
+                    Pick {
+                        label: @tr("Preset");
+                        model: [@tr("Overlay" => "Light"), @tr("Default"), @tr("Overlay" => "Full"), @tr("Overlay" => "Complete")];
+                        index: App.status.overlay-mode == 1 ? 0 : App.status.overlay-mode == 0 ? 1 : App.status.overlay-mode;
+                        selected(i) => { App.act("overlay-mode", i == 0 ? 1 : i == 1 ? 0 : i, 0); }
+                    }
+                }
+                Group {
+                    title: @tr("Size");
+                    value: size.value + "%";
+                    size := Range { label: @tr("Size"); minimum: 35; maximum: 300; step: 5; actual: App.status.overlay-size; committed(v) => { App.act("overlay-size", v, 0); } }
+                }
+                Group {
+                    title: @tr("Transparency");
+                    value: opacity-range.value + "%";
+                    opacity-range := Range { label: @tr("Transparency"); minimum: 0; maximum: 100; step: 5; actual: App.status.overlay-opacity; committed(v) => { App.act("overlay-opacity", v, 0); } }
+                }
+                HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    Swatch { width: 32px; slot: 10; label: "CPU " + @tr("Color"); line: Tone.quiet; clicked => { root.picking = 10; } }
+                    T { text: "CPU " + @tr("Color"); }
+                    Swatch { width: 32px; slot: 11; label: "GPU " + @tr("Color"); line: Tone.quiet; clicked => { root.picking = 11; } }
+                    T { text: "GPU " + @tr("Color"); }
+                    Rectangle { horizontal-stretch: 1; }
+                    Act { text: @tr("Reset"); clicked => { App.act("overlay-reset", 0, 0); } }
+                }
+                T { text: @tr("Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."); wrap: word-wrap; font-size: 12px; color: Tone.quiet; }
+            }
+            Sheet {
+                title: @tr("Shown in this preset");
+                for block[i] in [
+                    "FPS", @tr("Temperatures"), @tr("Fan"), @tr("Chart"), @tr("Power"), @tr("Load"),
+                    @tr("clocks" => "Clocks"), "RAM", @tr("Labels"), @tr("Overlay" => "Inline"),
+                ]: Switch {
+                    text: block;
+                    note: i == 0 && !App.status.admin ? @tr("Needs administrator") : "";
+                    checked: Math.mod(Math.floor(App.status.overlay-blocks / Math.pow(2, i)), 2) == 1;
+                    toggled(v) => { App.act("overlay-block", i, v ? 1 : 0); }
+                }
+                // 三种状态，点一次换一种。
+                Switch {
+                    text: Words.overlay-battery(App.status.overlay-battery);
+                    checked: App.status.overlay-battery != 0;
+                    toggled => { App.act("overlay-battery", 0, 0); }
+                }
+            }
+        }
+
+        if root.page == 2: Rectangle {
+            vertical-stretch: 1;
+            background: Tone.panel;
+            border-radius: 9px;
+            for reading[i] in App.readings: HorizontalLayout {
+                x: 18px + (i >= 14 ? parent.width / 2 : 0px);
+                y: 14px + (i >= 14 ? i - 14 : i) * 26px;
+                width: parent.width / 2 - 36px;
+                height: 26px;
+                spacing: 12px;
+                T { width: 114px; text: reading.name; color: Tone.quiet; font-size: 12.5px; }
+                T { text: reading.value; font-size: 12.5px; horizontal-stretch: 1; overflow: elide; accessible-role: AccessibleRole.text; }
+            }
+        }
+
+        if root.page == 2: Rectangle {
+            background: Tone.panel;
+            border-radius: 9px;
+            height: 132px;
+            clip: true;
+            if App.changes.length == 0: VerticalLayout {
+                padding: 14px;
+                alignment: center;
+                spacing: 3px;
+                T { text: App.status.locked ? @tr("Writes are locked") : @tr("No changes yet"); font-size: 14px; font-weight: 600; }
+                T {
+                    text: App.status.locked ? @tr("A previous value could not be restored. Restart the app before changing anything else.")
+                        : App.status.note != "" ? App.status.note
+                        : @tr("Each change is written at once, listed here, and can be undone.");
+                    color: Tone.quiet;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+            }
+            if App.changes.length > 0: ScrollView {
+                x: 14px; y: 10px; width: parent.width - 18px; height: parent.height - 18px;
+                content-width: self.width - 12px;
+                content-height: App.changes.length * 28px;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 3px;
+                    for change[i] in App.changes: Entry { change: change; index: i; }
+                }
+            }
+        }
+    }
+    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
+    AskSheet { }
+}

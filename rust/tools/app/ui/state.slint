@@ -1,0 +1,743 @@
+// 两套界面共用的状态和回调。每个窗口各有一份全局实例，由 Rust 逐个写入。
+
+import { Palette } from "std-widgets.slint";
+
+// 每次读数都会变的部分。不放进 `Status`：引用它的数组每变一次就重新建立，
+// 那时按着的按钮和打开的列表都会消失。
+export struct Gauges {
+    // 未知为 -1。
+    cpu-temp: int,
+    gpu-temp: int,
+    // 转速或百分比，按 `fan_rpm`；没有读数时为空。
+    cpu-fan: string,
+    gpu-fan: string,
+    mid-fan: string,
+    charge: float,
+    charge-wh: float,
+    power-flow: string,
+    health: string,
+}
+
+// 设置和机型，只在有东西改了才变。
+export struct Status {
+    model: string,
+    cpu-name: string,
+    // 中日韩文字用 Windows 的界面字体；自动替代的字体会缺字。
+    font: string,
+    // 捐款按钮上的数字；点过或选过菜单后按钮改为道谢。
+    donate-badge: int,
+    donate-thanks: bool,
+    // `NoGpu`：没有独显的机型。
+    no-gpu-model: bool,
+    // 固件有风扇曲线，可以测最高转速。
+    can-calibrate: bool,
+    // Windows 关闭了动画效果。
+    still: bool,
+    // 配置里的 `theme` 是 flat。
+    flat: bool,
+    bios: string,
+    // 第三个（中间）风扇，只有部分机型有。
+    has-mid: bool,
+    // 0 没有，1 AniMe Matrix，2 Slash；亮度和正在显示的画面。
+    matrix: int,
+    matrix-brightness: int,
+    matrix-running: int,
+    // ROG Ally：手柄模式、FPS 上限和 AutoTDP。
+    ally: bool,
+    controller: string,
+    fps-limit: string,
+    fps-limited: bool,
+    auto-tdp: bool,
+    // XG Mobile：-1 没有接，0 接着，1 启用；灯 -1 没有、0 关、1 开；有没有它的风扇曲线。
+    xgm: int,
+    xgm-light: int,
+    has-xgm-fan: bool,
+    // 没有独显的 AMD 机型：节能模式下也可以启用 XG Mobile。
+    amd-igpu: bool,
+    // 0 Balanced，1 Turbo，2 Silent。
+    // 3 以上是自定义模式；mode-base 是写给固件的模式（3 为全速），mode-index 是在
+    // App.modes 中的位置。
+    mode: int,
+    mode-base: int,
+    mode-index: int,
+    mode-name: string,
+    // 0 Standard，1 Eco，2 Ultimate，-1 未知。
+    gpu: int,
+    gpu-auto: bool,
+    gpu-supported: bool,
+    // `IsNVidiaGPU`
+    nvidia: bool,
+    // 没有独显或没有可切换的端点时不显示这一组；没有 Eco 时给出关闭程序的按钮。
+    no-gpu: bool,
+    stop-gpu: bool,
+    // 有 MUX，可以选 Ultimate；gpu-direct 是没有 MUX 但一直由独显输出的机型。
+    mux-supported: bool,
+    gpu-direct: bool,
+    hz: int,
+    max-hz: int,
+    screen-auto: bool,
+    power-mode: int,
+    boost: int,
+    // 平台功耗和第二个值（瓦），以及是否随模式写入。
+    power-total: int,
+    power-slow: int,
+    // 固件有没有功耗端点、有没有平台功耗；第二个值是 CPU 上限还是 sPPT；机型的范围。
+    power-known: bool,
+    total-known: bool,
+    second-cpu: bool,
+    total-min: int,
+    total-max: int,
+    second-min: int,
+    second-max: int,
+    // 标题上的瓦数；功耗上限经 PawnIO 写入。
+    power-watts: int,
+    smu-power: bool,
+    apply-power: bool,
+    apply-fans: bool,
+    // 套用曲线，或者这个机型写功耗时必须一起写曲线。
+    curves-used: bool,
+    // 装有 PawnIO 驱动；降压级数为 0 或负数，温度上限为 °C。
+    pawn: bool,
+    // 面板旁边展开的页：0 风扇和功耗、1 设置、2 读数，-1 没有展开。
+    side: int,
+    amd: bool,
+    undervolts: bool,
+    undervolts-igpu: bool,
+    temp-min: int,
+    temp-max: int,
+    undervolt-min: int,
+    undervolt-max: int,
+    igpu-min: int,
+    igpu-max: int,
+    undervolt: int,
+    igpu-undervolt: int,
+    // 从 CPU 读到的功耗上限，或读不到的原因。
+    tuning-note: string,
+    temp-limit: int,
+    // 随模式自动写入；选好的值已经生效。
+    auto-tuning: bool,
+    tuning-applied: bool,
+    clocks-known: bool,
+    gpu-name: string,
+    // 新版的标题放不下全名。
+    gpu-short: string,
+    // 驱动不给可调的偏移范围。
+    no-offsets: bool,
+    // 核心、显存偏移的上下限和频率上限的下限。
+    core-min: int,
+    core-max: int,
+    memory-min: int,
+    memory-max: int,
+    clock-min: int,
+    gpu-core: int,
+    gpu-memory: int,
+    gpu-clock-limit: int,
+    key-level: int,
+    key-mode: int,
+    // 有没有可选的灯效；颜色按钮各自是否显示；黑色是否表示随机。
+    key-effects: bool,
+    key-color: bool,
+    key-color2: bool,
+    key-random: bool,
+    // 逐键颜色：颜色按钮改为打开编辑器。
+    key-custom: bool,
+    // Windows 动态光效开着，会抢走键盘灯。
+    dynamic-lighting: bool,
+    ambient-light: bool,
+    // Z13 背面的灯。
+    rear: bool,
+    rear-mode: int,
+    // 灯效同步给鼠标，名称后面加上加号。
+    synced: bool,
+    // 可单独开关的灯区：1 键盘、2 标志、4 灯带、8 背板；只有键盘时为 0。
+    key-zones: int,
+    key-proof: int,
+    charge-limit: int,
+    // 充电上限只有 60 至 80 和 100 的机型（`IsChargeLimit6080`）。
+    charge-6080: bool,
+    // 这一次充到 100%。
+    charge-full: bool,
+    charge-proof: int,
+    startup: bool,
+    overlay: bool,
+    overlay-games: bool,
+    // 0 Default、1 Light、2 Full、3 Complete。
+    overlay-mode: int,
+    overlay-size: int,
+    overlay-opacity: int,
+    // -1 用电池时才显示、0 不显示、1 一直显示。
+    overlay-battery: int,
+    overlay-cpu-color: int,
+    overlay-gpu-color: int,
+    overlay-cpu-hex: string,
+    overlay-gpu-hex: string,
+    // overlay_data.rs 中 BLOCKS 的次序，按位组合。
+    overlay-blocks: int,
+    // 0 慢、1 正常、2 快。
+    key-speed: int,
+    // 1 使用中、2 睡眠、4 开关机，按位组合；往上每三位是标志、灯带、背板，再往上四位是
+    // 各灯区用电池时是否亮。
+    key-power: int,
+    stop-gpu-apps: bool,
+    nvidia-services: bool,
+    usbc-eco: bool,
+    clamshell: bool,
+    asus-services: int,
+    asus-installed: int,
+    // 秒；0 为不关。
+    key-timeout-ac: int,
+    key-timeout-battery: int,
+    fn-lock: int,
+    visual: int,
+    visual-supported: bool,
+    visual-temp: int,
+    // Vivobook、Zenbook 和 ProArt 的画面模式是另一组。
+    vivo: bool,
+    gamut: int,
+    // 没有色彩配置，但可以下载。
+    color-profiles: bool,
+    visual-forced: bool,
+    // OLED 调光，百分比；不是 OLED 时为 -1。
+    dimming: int,
+    energy-saver: bool,
+    // Armoury Crate 正在运行。
+    armoury: bool,
+    // 独显驱动报告的问题；没有时为空。
+    gpu-error: string,
+    charge-watt: bool,
+    fahrenheit: bool,
+    amd-oled: bool,
+    // 内屏开着。
+    screen-on: bool,
+    min-hz: int,
+    overdrive: bool,
+    // 最高刷新率会一起打开超速驱动。
+    overdrive-setting: bool,
+    // -1 没有、0 单区、1 多区、2 多区强；miniled-zones 为有两种多区的固件。
+    miniled: int,
+    miniled-zones: bool,
+    hdr: bool,
+    advanced-color: bool,
+    hdr-control: int,
+    // -1 没有、0 UHD、1 FHD。
+    fhd: int,
+    // 按键动作列表末尾是哪一组。
+    key-kind: int,
+    // 现在的核心数在列表中的位置。
+    e-core: int,
+    p-core: int,
+    boot-sound: int,
+    aspm: int,
+    standby-net: int,
+    hibernate: int,
+    topmost: bool,
+    admin: bool,
+    writable: bool,
+    locked: bool,
+    note: string,
+    version: string,
+    // 有新版本时是“旧 → 新”，否则为空。
+    update: string,
+}
+
+// 问题有“是”和“否”，说明只有“确定”。问题只有 app/questions.rs 里列出的几种。
+export struct Dialog {
+    open: bool,
+    question: bool,
+    title: string,
+    body: string,
+}
+
+// 要等几秒以上的写入正在哪一处进行。
+export enum Busy { none, gpu, fans, services }
+
+export struct CurvePoint { temp: int, percent: int }
+
+// state：0 已确认，1 失败并已恢复，2 已撤销。
+export struct Change {
+    time: string,
+    what: string,
+    before: string,
+    after: string,
+    proof: string,
+    state: int,
+    undoable: bool,
+}
+
+// state：0 已是最新，1 有更新，2 无法比较。
+export struct UpdateRow {
+    category: string,
+    title: string,
+    date: string,
+    version: string,
+    url: string,
+    installed: string,
+    state: int,
+}
+
+// action 是 keys.rs 中 ACTIONS 的序号。
+// slot 是 keys.rs 中 SLOTS 的位置。
+export struct Binding { slot: int, label: string, action: int, custom: string }
+
+// 只有部分机型有的开关（没有 options）或下拉框。
+export struct OptionRow { id: string, value: int, options: [string] }
+
+export struct Light {
+    value: int,
+    hex: string,
+}
+
+// 只有部分机型有的数值。id 是 Rust 中 Extra 的序号；kind：0 瓦、1 °C、2 五档高低。
+// 显示的数字是 base + value。
+export struct Extra {
+    id: int,
+    kind: int,
+    minimum: int,
+    maximum: int,
+    step: int,
+    value: int,
+    base: int,
+    // 还没有写完，见 `Waits`。
+    waits: bool,
+}
+
+// 哪些滑杆的改动还在写，或者排着队。这时到的是先前一次的结果，滑杆停在用户选的地方。
+export struct Waits { power: bool, clocks: bool, charge: bool }
+
+export struct Reading { name: string, value: string }
+
+// 外设设置窗口的一行，对应 peripherals/mod.rs 的 Row；kind 是 RowKind 的序号。
+export struct Field {
+    kind: int,
+    id: string,
+    label: string,
+    value: int,
+    minimum: int,
+    maximum: int,
+    step: int,
+    // 滑块显示 value * scale + base，再接 text；为 0 且 zero 不为空时显示 zero。
+    scale: int,
+    base: int,
+    text: string,
+    zero: string,
+    exponential: bool,
+    options: [string],
+    colors: [int],
+    removable: bool,
+    enabled: bool,
+}
+
+export struct KeyCap { legend: string, x: float, y: float, width: float, height: float, paint: int, bound: bool, tip: string }
+
+// 主窗口上的一个外设。kind：0 鼠标、1 键盘、2 耳机、3 底座；level 为 0 至 5 格电量，-1 没有。
+export struct Gadget { id: int, name: string, kind: int, ready: bool, charging: bool, level: int, percent: int, show-percent: bool }
+
+export global Words {
+    // 充电上限滑杆按一次方向键以后的值；有的机型没有 80 和 100 之间的值（`supportedValues`）。
+    pure public function limit-beside(status: Status, limit: float, by: int) -> float {
+        !status.charge-6080 ? limit + by * 5
+            : by > 0 ? (limit < 80 ? max(limit + 5, 60) : 100)
+            : limit > 80 ? 80 : limit > 60 ? limit - 5 : limit
+    }
+    // 主窗口的标题：以管理员身份运行时是长横线。
+    pure public function window-title(status: Status) -> string {
+        "GHelper_Rust " + (status.admin ? "—" : "-") + " " + status.model
+    }
+    // 开机和换电源时重新套用原来的设置，前后相同。
+    pure public function changed(change: Change) -> string {
+        change.before == change.after ? change.after : @tr("{0} to {1}", change.before, change.after)
+    }
+    // 显卡模式按钮下面的说明（`labelTipGPU`）；id 和按钮相同，4 是 XG Mobile。
+    pure public function gpu-tip(id: int) -> string {
+        id == 1 ? @tr("Disables dGPU to save battery") : id == 0 ? @tr("Enables dGPU for standard use")
+            : id == 2 ? @tr("Routes laptop screen to dGPU, maximizing FPS")
+            : id == 3 ? @tr("Switch to Eco on battery and to Standard when plugged in") : @tr("XGMobile toggle works only in Standard mode")
+    }
+    // `labelTipScreen`：0 自动、1 最低、2 最高、3 FHD 和 UHD。
+    pure public function screen-tip(id: int, status: Status) -> string {
+        id == 0 ? @tr("Sets {0}Hz to save battery, and back when plugged", status.min-hz)
+            : id == 1 ? @tr("{0}Hz refresh rate to save battery", status.min-hz) : id == 2 ? @tr("Max refresh rate for lower latency")
+            : status.fhd > 0 ? @tr("Switch to UHD Mode") : @tr("Switch to FHD Mode")
+    }
+    // `Extra` 窗口里的提示。
+    pure public function tip(id: string) -> string {
+        id == "aspm" ? @tr("Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware.")
+            : id == "standby" ? @tr("Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery.")
+            : id == "nvidia" ? @tr("Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled")
+            : @tr("Disable sleep on lid close when plugged in and external monitor is connected")
+    }
+    pure public function mode(id: int, name: string) -> string {
+        id == 0 ? @tr("Balanced") : id == 1 ? @tr("Turbo") : id == 2 ? @tr("Silent") : name
+    }
+    pure public function light(mode: int) -> string {
+        mode == 1 ? @tr("Breathe") : mode == 2 ? @tr("Color Cycle") : mode == 3 ? @tr("Rainbow") : mode == 4 ? @tr("light" => "Star")
+            : mode == 5 ? @tr("light" => "Rain") : mode == 6 ? @tr("light" => "Highlight") : mode == 7 ? @tr("light" => "Laser")
+            : mode == 8 ? @tr("light" => "Ripple") : mode == 10 ? @tr("Strobe") : mode == 11 ? @tr("Comet") : mode == 12 ? @tr("light" => "Flash")
+            : mode == 20 ? @tr("light" => "Heatmap") : mode == 21 ? @tr("GPU Mode") : mode == 22 ? @tr("light" => "Ambient")
+            : mode == 23 ? @tr("Battery") : mode == 24 ? @tr("light" => "Gradient") : mode == 25 ? @tr("light" => "Zone Test")
+            : mode == 26 ? @tr("light" => "Audio Spectrum") : mode == 27 ? @tr("light" => "Audio Pulse") : mode == 28 ? @tr("light" => "Custom") : @tr("Static")
+    }
+    pure public function zone(index: int) -> string {
+        index == 0 ? @tr("Keyboard") : index == 1 ? @tr("Logo") : index == 2 ? @tr("Lightbar") : @tr("Lid")
+    }
+    // 按键可选的动作，次序与 keys.rs 的 ACTIONS 相同；kind 是 Extras 的编号，决定末尾几个。
+    pure public function key-actions(kind: int) -> [string] {
+        kind == 1 ? [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+            "Controller Mode", "--------------",
+        ] : kind == 2 ? [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+            @tr("Screenpad Brightness Down"), @tr("Screenpad Brightness Up"),
+        ] : kind == 3 ? [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+            @tr("Calculator"),
+        ] : [
+            @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
+            @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
+            @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
+        ]
+    }
+    // 次序与 `visual_modes` 相同。
+    pure public function visual-modes(vivo: bool) -> [string] {
+        vivo ? [@tr("Default"), "Vivid", @tr("Manual"), @tr("Eyecare"), "E-Reading"]
+            : [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), "Vivid", @tr("Eyecare"), "E-Reading", @tr("Disabled")]
+    }
+    pure public function miniled(level: int) -> string {
+        level == 0 ? @tr("One Zone") : level == 1 ? @tr("Multi Zone") : @tr("Multi Zone Strong")
+    }
+    // 画面设置不能用的原因；可以用时为空。
+    pure public function visual-blocked(status: Status) -> string {
+        !status.screen-on ? @tr("Visual Modes are not available when laptop screen is off")
+            : status.advanced-color && !status.visual-forced ? @tr("Visual Modes are not available when HDR or ACM is active") : ""
+    }
+    // 只有部分机型有的设置，id 见 app/options.rs。
+    pure public function option(id: string) -> string {
+        id == "no-overdrive" ? @tr("Disable screen overdrive")
+            : id == "elmb" ? @tr("Extreme Low Motion Blur")
+            : id == "status-led" ? @tr("LED Status Indicators")
+            : id == "number-pad" ? "Touchpad NumberPad"
+            : id == "keystone" ? @tr("Keystone Sound")
+            : id == "ambient" ? @tr("Ambient light sensor")
+            : id == "optimal-brightness" ? @tr("Optimal Display Brightness")
+            : @tr("Memory assigned to iGPU")
+    }
+    pure public function option-choices(row: OptionRow) -> [string] {
+        row.id == "optimal-brightness" ? [@tr("Off"), @tr("On Always"), @tr("On Battery")] : row.options
+    }
+    // 浮层里电池那一格的勾选框。
+    pure public function overlay-battery(state: int) -> string {
+        state == 0 ? @tr("Battery") : state > 0 ? @tr("Battery, always") : @tr("Battery, when unplugged")
+    }
+    pure public function temp(celsius: int) -> string {
+        App.status.fahrenheit ? Math.round(celsius * 9 / 5 + 32) + "°F" : celsius + "°C"
+    }
+    // 曲线图横轴的刻度，不带单位。
+    pure public function degrees(celsius: int) -> int {
+        App.status.fahrenheit ? Math.round(celsius * 9 / 5 + 32) : celsius
+    }
+    pure public function unit() -> string { App.status.fahrenheit ? "°F" : "°C" }
+    // `bits` 中有没有 `bit`。
+    pure public function has(bits: int, bit: int) -> bool { Math.mod(Math.floor(bits / bit), 2) == 1 }
+    pure public function paint(value: int) -> color {
+        rgb(Math.floor(value / 65536), Math.mod(Math.floor(value / 256), 256), Math.mod(value, 256))
+    }
+    pure public function extra(id: int) -> string {
+        id == 0 ? @tr("GPU Power") : id == 1 ? @tr("Dynamic Boost") : id == 2 ? @tr("Temperature Target")
+            : id == 3 ? @tr("Cross Loading Processor Power") : id == 4 ? @tr("GPU to CPU Dynamic Boost") : id == 5 ? @tr("CPU Temperature Limit")
+            : id == 6 ? "fPPT (CPU short boost)" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
+    }
+    // 新版介面的一栏较窄，上方已有分组标题。
+    pure public function brief(id: int) -> string {
+        id == 0 ? @tr("extras" => "Power") : id == 1 ? @tr("extras" => "Boost") : id == 2 ? @tr("extras" => "Target")
+            : id == 3 ? @tr("extras" => "Cross load") : id == 4 ? @tr("extras" => "GPU to CPU") : id == 5 ? @tr("extras" => "CPU max") : id == 6 ? "fPPT" : id == 7 ? @tr("extras" => "Up")
+            : id == 8 ? @tr("extras" => "Down") : extra(id)
+    }
+    // 外设设置里的固定文字，原文与 G-Helper 相同。
+    // 灯板或灯条正在显示的画面。
+    pure public function matrix-modes(slash: bool) -> [string] {
+        slash ? [@tr("Bounce"), @tr("Slash"), @tr("Loading"), @tr("Bit Stream"), @tr("Transmission"), @tr("Flow"), @tr("Flux"), @tr("Phantom"), @tr("Spectrum"), @tr("Hazard"), @tr("Interfacing"), @tr("Ramp"), @tr("Game Over"), @tr("Slash" => "Start"), @tr("Buzzer"), @tr("Slash" => "Static"), "FX1", "FX2", "FX3", @tr("Battery Level"), @tr("Audio"), "Dark"]
+            : [@tr("Binary Banner"), @tr("Rog Logo"), @tr("Picture"), @tr("Clock"), @tr("Audio"), @tr("Text")]
+    }
+    pure public function text(name: string) -> string {
+        name == "Acceleration" ? @tr("Acceleration")
+            : name == "Adaptive ANC" ? @tr("Adaptive ANC")
+            : name == "All" ? @tr("All")
+            : name == "Always" ? @tr("Always")
+            : name == "Ambient" ? @tr("Ambient")
+            : name == "Angle Snapping / Tuning" ? @tr("Angle Snapping / Tuning")
+            : name == "Animation" ? @tr("Animation")
+            : name == "Animation Direction" ? @tr("Animation Direction")
+            : name == "Animation Pattern" ? @tr("Animation Pattern")
+            : name == "Animation Speed" ? @tr("Animation Speed")
+            : name == "Animations" ? @tr("Animations")
+            : name == "Anime Matrix" ? @tr("Anime Matrix")
+            : name == "Audio" ? @tr("Audio")
+            : name == "Auto" ? @tr("Auto")
+            : name == "Auto Power Off After" ? @tr("Auto Power Off After")
+            : name == "Background" ? @tr("Back")
+            : name == "Bars" ? @tr("Bars")
+            : name == "Battery Level" ? @tr("Battery Level")
+            : name == "Battery level indicator" ? @tr("Battery level indicator")
+            : name == "Battery State" ? @tr("Battery State")
+            : name == "Binding" ? @tr("Binding")
+            : name == "Boom" ? @tr("Boom")
+            : name == "Breathe" ? @tr("Breathe")
+            : name == "Brightness" ? @tr("Brightness")
+            : name == "Button Response" ? @tr("Button Response")
+            : name == "Clock" ? @tr("Clock")
+            : name == "Clockwise" ? @tr("Clockwise")
+            : name == "Color" ? @tr("Color")
+            : name == "Color Cycle" ? @tr("Color Cycle")
+            : name == "Combos" ? @tr("Combos")
+            : name == "Comet" ? @tr("Comet")
+            : name == "Contrast" ? @tr("Contrast")
+            : name == "Controller" ? @tr("Controller")
+            : name == "Counterclockwise" ? @tr("Counterclockwise")
+            : name == "Custom" ? @tr("Custom")
+            : name == "Date Format" ? @tr("Date Format")
+            : name == "Deceleration" ? @tr("Deceleration")
+            : name == "Default" ? @tr("Default")
+            : name == "Diagonal" ? @tr("Diagonal")
+            : name == "Dim on low battery" ? @tr("Dim on low battery")
+            : name == "Disable Controller" ? @tr("Disable Controller")
+            : name == "Disable on battery" ? @tr("Disable on battery")
+            : name == "Disable on lid close" ? @tr("Disable on lid close")
+            : name == "Dock" ? @tr("Dock")
+            : name == "Energy Settings" ? @tr("Energy Settings")
+            : name == "Enhanced Vibration" ? @tr("Enhanced Vibration")
+            : name == "Equalizer" ? @tr("Equalizer")
+            : name == "Export Profile" ? @tr("Export Profile")
+            : name == "External" ? @tr("External")
+            : name == "Fast" ? @tr("Fast")
+            : name == "Fill All" ? @tr("Fill All")
+            : name == "Font" ? @tr("Font")
+            : name == "Font Size" ? @tr("Font Size")
+            : name == "High" ? @tr("High")
+            : name == "Image Rotation" ? @tr("Image Rotation")
+            : name == "Import Profile" ? @tr("Import Profile")
+            : name == "Inline" ? @tr("Inline")
+            : name == "Interval" ? @tr("Interval")
+            : name == "Key Bindings" ? @tr("Key Bindings")
+            : name == "Keyboard" ? @tr("Keyboard")
+            : name == "Keys" ? @tr("Keys")
+            : name == "Laptop Keyboard" ? @tr("Laptop Keyboard")
+            : name == "Launch" ? @tr("Launch")
+            : name == "Left Stick Deadzones" ? @tr("Left Stick Deadzones")
+            : name == "Left Trigger Deadzones" ? @tr("Left Trigger Deadzones")
+            : name == "Lift Off Distance" ? @tr("Lift Off Distance")
+            : name == "Lighting" ? @tr("Lighting")
+            : name == "Lighting Mode" ? @tr("Lighting Mode")
+            : name == "Logo" ? @tr("Logo")
+            : name == "Low" ? @tr("Low")
+            : name == "Low battery alert" ? @tr("Low battery alert")
+            : name == "Low Battery Warning at" ? @tr("Low Battery Warning at")
+            : name == "Maximum" ? @tr("Maximum")
+            : name == "Medium" ? @tr("Medium")
+            : name == "Microphone" ? @tr("Microphone")
+            : name == "Minimum" ? @tr("Minimum")
+            : name == "Minute" ? @tr("Minute")
+            : name == "Minutes" ? @tr("Minutes")
+            : name == "Motion Sync" ? @tr("Motion Sync")
+            : name == "Mouse" ? @tr("Mouse")
+            : name == "Multimedia" ? @tr("Multimedia")
+            : name == "Music" ? @tr("Music")
+            : name == "Never" ? @tr("Never")
+            : name == "Noise Reduction" ? @tr("Noise Reduction")
+            : name == "Normal" ? @tr("Normal")
+            : name == "Off" ? @tr("Off")
+            : name == "On" ? @tr("On")
+            : name == "Performance" ? @tr("Performance")
+            : name == "Picture" ? @tr("Picture")
+            : name == "Picture / Gif" ? @tr("Picture / Gif")
+            : name == "Polling Rate" ? @tr("Polling Rate")
+            : name == "Power" ? @tr("Power")
+            : name == "Primary" ? @tr("Primary")
+            : name == "Profile" ? @tr("Profile")
+            : name == "Prompt Sound" ? @tr("Prompt Sound")
+            : name == "Rainbow" ? @tr("Rainbow")
+            : name == "Random" ? @tr("Random")
+            : name == "React" ? @tr("React")
+            : name == "Repeat (ms)" ? @tr("Repeat (ms)")
+            : name == "Reset" ? @tr("Reset")
+            : name == "Right Stick Deadzones" ? @tr("Right Stick Deadzones")
+            : name == "Right Trigger Deadzones" ? @tr("Right Trigger Deadzones")
+            : name == "Rotate 180°" ? @tr("Rotate 180°")
+            : name == "Running Text" ? @tr("Running Text")
+            : name == "Scaling Quality" ? @tr("Scaling Quality")
+            : name == "Scrollwheel" ? @tr("Scrollwheel")
+            : name == "Secondary" ? @tr("Secondary")
+            : name == "Sidetone" ? @tr("Sidetone")
+            : name == "Sleep animation" ? @tr("Sleep animation")
+            : name == "Slow" ? @tr("Slow")
+            : name == "Spectrogram" ? @tr("Spectrogram")
+            : name == "Startup and shutdown animation" ? @tr("Startup and shutdown animation")
+            : name == "Static" ? @tr("Static")
+            : name == "Straight" ? @tr("Straight")
+            : name == "Strobe" ? @tr("Strobe")
+            : name == "Sync with laptop" ? @tr("Sync with laptop")
+            : name == "Test Layout" ? @tr("Test Layout")
+            : name == "Synchronize with mouse" ? @tr("Synchronize with mouse")
+            : name == "System Default" ? @tr("System Default")
+            : name == "Text" ? @tr("Text")
+            : name == "Time Format" ? @tr("Time Format")
+            : name == "Underglow" ? @tr("Underglow")
+            : name == "Vibration" ? @tr("Vibration")
+            : name == "Vibration Strength" ? @tr("Vibration Strength")
+            : name == "Visualizer Mode" ? @tr("Visualizer Mode")
+            : name == "Voice Prompt Language" ? @tr("Voice Prompt Language")
+            : name == "Zone Mode" ? @tr("Zone Mode")
+            : name == "Zoom" ? @tr("Zoom")
+            : name
+    }
+    pure public function amount(row: Extra, value: float) -> string {
+        row.kind == 0 ? row.base + value + "W" : row.kind == 1 ? temp(value)
+            : value <= 1 ? @tr("Very Low") : value <= 2 ? @tr("Low") : value <= 3 ? @tr("Medium") : value <= 4 ? @tr("High") : @tr("Very High")
+    }
+}
+
+// 只有外设设置窗口使用。
+export global Gear {
+    in property <string> title;
+    in property <string> battery;
+    in property <[Field]> side;
+    in property <[Field]> rows;
+    in property <[Field]> below;
+    in property <[KeyCap]> keys;
+    in property <int> selected-key: -1;
+    in property <bool> has-keys;
+    // 灯效预览；空时用按键自己的颜色。
+    in property <[int]> frame;
+    // 灯板预览图和它的高宽比；没有灯板时为 0。
+    in property <image> picture;
+    in property <float> picture-shape;
+    // 0 按下、1 移动、2 松开；位置以预览图的宽高为 1。
+    callback drag(int, float, float);
+    // 每更新一次加一，控件据此放弃没有被接受的值。
+    in property <int> turn;
+    // 工作区高度，内容更长时滚动。
+    in property <length> limit: 900px;
+    callback change(string, int);
+    callback write(string, string);
+}
+
+export global App {
+    in property <Gauges> gauges: { cpu-temp: -1, gpu-temp: -1 };
+    in property <Status> status: { gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
+    in-out property <Dialog> dialog;
+    in property <Busy> busy;
+    in property <Waits> waits;
+    // 有几项改动没有写成；滑杆和列表据此换回真正的值。
+    in property <int> refused;
+    // 写过几次充电上限。每次写完，滑杆都换成真正的值（`VisualiseBattery`）。
+    in property <int> charge-writes;
+    // 进行中换掉那一处标签的文字。
+    in property <string> busy-text;
+    // 风扇曲线图下面的一行：测量最高转速的进度和结果，或机型不支持曲线。
+    in property <string> fans-result;
+
+    in property <[CurvePoint]> cpu-curve;
+    in property <[CurvePoint]> gpu-curve;
+    in property <[CurvePoint]> mid-curve;
+    in property <[CurvePoint]> xgm-curve;
+    in property <[string]> xgm-rpm;
+    in property <[CurvePoint]> cpu-floor;
+    in property <[CurvePoint]> gpu-floor;
+    in property <[CurvePoint]> mid-floor;
+    in property <[string]> cpu-rpm;
+    in property <[string]> gpu-rpm;
+    in property <[string]> mid-rpm;
+    // 曲线图的纵轴是转速还是百分比，点一下纵轴切换；不保存。
+    in property <bool> chart-rpm: true;
+    pure callback speed-label(int, int, bool) -> string;
+    // 最近几分钟的温度和转速，旧的在前。
+    in property <[CurvePoint]> cpu-trail;
+    in property <[CurvePoint]> gpu-trail;
+    in property <[CurvePoint]> mid-trail;
+    in property <int> cpu-fan-percent: -1;
+    in property <int> gpu-fan-percent: -1;
+    in property <int> mid-fan-percent: -1;
+    // 只列出固件有的：fPPT、其余的 CPU 功耗、独显、风扇迟滞。
+    in property <[Extra]> fast-power;
+    in property <[Extra]> cpu-extras;
+    // 主色、第二色、背面的灯；灯效名称。
+    in property <[Light]> lights;
+    in property <[string]> light-modes;
+    // 全部性能模式；自定义的另有一份。
+    in property <[string]> modes;
+    in property <[string]> custom-modes;
+    callback rename-mode(string);
+    // `aura_color_custom` 里的 14 个颜色，在颜色选择器里直接改；松开鼠标时保存。
+    in property <[int]> custom-colors;
+    callback save-colors();
+    // `#RRGGBB`；写错时为 -1。
+    pure callback parse-color(string) -> int;
+    pure callback color-text(int) -> string;
+    in property <[Extra]> gpu-extras;
+    in property <[Extra]> fan-extras;
+    in property <bool> clamp: true;
+
+    // 已连接的外设，最多三个；没有时为空。
+    in property <[Gadget]> gadgets;
+    callback open-gadget(int);
+    // 指到没有就绪的设备时重读电量。
+    callback hover-gadget(int);
+
+    in property <[Change]> changes;
+    in property <[Reading]> readings;
+    in property <[Binding]> bindings;
+    in property <[OptionRow]> option-checks;
+    in property <[OptionRow]> option-lists;
+    // CPU 核心数的选项；机型不支持时为空。
+    in property <[string]> e-cores;
+    in property <[string]> p-cores;
+    in property <[string]> gamuts;
+    in property <[UpdateRow]> bios-updates;
+    in property <[UpdateRow]> driver-updates;
+    in property <int> new-updates;
+    // 正在查询时为空，失败时是原因。
+    in property <string> updates-error;
+    in property <bool> updates-loading;
+    in property <string> serial;
+
+    // 配置里有 `debug=1`：显示 ACPI 测试一栏；最近一次的结果，没有时为空。
+    in property <bool> debug;
+    in property <string> acpi-result;
+    // 十六进制的指令和数值。
+    callback test-acpi(string, string);
+
+    // 请求一次写入，随后由对话框或提案区确认。
+    callback act(string, int, int);
+    // CPU 的功耗滑杆一起保存：总功耗、第二个值、fPPT，没有 fPPT 时为 -1。
+    callback power-limits(int, int, int);
+    callback answer(bool);
+    callback undo(int);
+    callback set-custom(int, string);
+    // 风扇、第几点、温度、百分比、对齐到格子、全部点一起上下移动。
+    callback move-point(int, int, int, int, bool, bool);
+    /// 松开曲线上的点。
+    callback commit-curve();
+    callback open-window(string);
+    callback open-link(string);
+    callback refresh-updates();
+    // 配置里的 `ui_mode` 指定了深浅，不再跟随 Windows。
+    public function set-dark(dark: bool) { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    /// Windows 的浅色、深色切换后，标题栏也要跟着换。
+    callback themed(bool);
+    /// 主窗口的高度变了，要重新靠到角落。
+    callback resized();
+    callback quit();
+}

@@ -1,0 +1,892 @@
+msgid ""
+msgstr ""
+"Language: hu\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Acceleration"
+msgstr "Gyorsítás"
+
+msgid "Adaptive ANC"
+msgstr "Adaptív ANC"
+
+msgid "All"
+msgstr "Mindegyik"
+
+msgid "Ally Controller"
+msgstr "Ally vezérlő"
+
+msgid "Always"
+msgstr "Mindig"
+
+msgid "Ambient"
+msgstr "Környezeti"
+
+msgid "Ambient light sensor"
+msgstr "Környezeti fényérzékelő"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Az Ambient (környezeti) mód növelheti az erőforrás-használatot"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Szögbeállítás / hangolás"
+
+msgid "Animation"
+msgstr "Animáció"
+
+msgid "Animation Direction"
+msgstr "Animáció iránya"
+
+msgid "Animation Pattern"
+msgstr "Animációs minta"
+
+msgid "Animation Speed"
+msgstr "Animáció sebessége"
+
+msgid "Animations"
+msgstr "Animációk"
+
+msgid "Anime Matrix"
+msgstr "Anime Mátrix"
+
+msgid "Apply"
+msgstr "Alkalmaz"
+
+msgid "Apply Fan Curve"
+msgstr "Ventigörbe használata"
+
+msgid "Apply Power Limits"
+msgstr "Teljesítménykorlátok alkalmazása"
+
+msgid "Asus Services Running"
+msgstr "Asus szolgáltatások futnak"
+
+msgid "Audio"
+msgstr "Hang vizualizáció"
+
+msgid "Auto"
+msgstr "Automata"
+
+msgid "Auto Apply"
+msgstr "Automatikus alkalmazás"
+
+msgid "Auto Power Off After"
+msgstr "Automatikus kikapcsolás idő múlva"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Alvás letiltása lecsukott fedélnél"
+
+msgid "Awake"
+msgstr "Ébren"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS és illesztőprogram frissítések"
+
+msgid "Back"
+msgstr "Háttér"
+
+msgid "Backlight Down"
+msgstr "Hátvilágítás ki"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Háttérvilágítás időkorlátja akkumulátoros üzemmódban"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Háttérvilágítás időkorlátja hálózati áramról való üzemeléskor"
+
+msgid "Backlight Up"
+msgstr "Hátvilágítás be"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Háttérvilágítás késleltetése töltés / akku"
+
+msgid "Balanced"
+msgstr "Teljesítmény"
+
+msgid "Battery"
+msgstr "Akkumulátor"
+
+msgid "Battery Charge Limit"
+msgstr "Töltési korlát"
+
+msgid "Battery Health"
+msgstr "Akku állapot"
+
+msgid "Battery Level"
+msgstr "Akkumulátor szint"
+
+msgid "Battery State"
+msgstr "Akkuállapot"
+
+msgid "Battery level indicator"
+msgstr "Töltöttségjelző"
+
+msgid "Binary Banner"
+msgstr "Bináris logó"
+
+msgid "Binding"
+msgstr "Hozzárendelés"
+
+msgid "Bit Stream"
+msgstr "Bitfolyam"
+
+msgid "Black and white tray icon"
+msgstr "Fekete-fehér tálca ikon"
+
+msgid "Boom"
+msgstr "Karos"
+
+msgid "Boot"
+msgstr "Indítás"
+
+msgid "Boot Sound"
+msgstr "Rendszerindítási hang"
+
+msgid "Bounce"
+msgstr "Hullámzás"
+
+msgid "Breathe"
+msgstr "Lélegző"
+
+msgid "Bright"
+msgstr "Fényes"
+
+msgid "Brightness"
+msgstr "Fényerő"
+
+msgid "Brightness Down"
+msgstr "Fényerő csökkentése"
+
+msgid "Brightness Up"
+msgstr "Fényerő növelése"
+
+msgid "Button Response"
+msgstr "Gomb funkciója"
+
+msgid "Buzzer"
+msgstr "Vibrálás "
+
+msgid "CPU Boost"
+msgstr "CPU gyorsítás"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU magok konfigurálása"
+
+msgid "CPU Fan Profile"
+msgstr "CPU ventilátor profil"
+
+msgid "Calibrate"
+msgstr "Kalibrálás"
+
+msgid "Can't check local version"
+msgstr "Helyi verzió ellenőrzése sikertelen"
+
+msgid "Charge"
+msgstr "Töltés"
+
+msgid "Chart"
+msgstr "Diagram"
+
+msgid "Clamp to Grid"
+msgstr "Rácshoz"
+
+msgid "Clock"
+msgstr "Óra"
+
+msgid "Clockwise"
+msgstr "Jobbra forog"
+
+msgid "Color"
+msgstr "Szín"
+
+msgid "Color Cycle"
+msgstr "Színváltás"
+
+msgid "Comet"
+msgstr "Üstökös"
+
+msgid "Contrast"
+msgstr "Kontraszt"
+
+msgid "Controller"
+msgstr "Kontroller"
+
+msgid "Core Clock Offset"
+msgstr "Magórajel eltolás"
+
+msgid "Counterclockwise"
+msgstr "Balra forog"
+
+msgid "Custom"
+msgstr "Egyéni"
+
+msgid "Date Format"
+msgstr "Dátum formátum"
+
+msgid "Deceleration"
+msgstr "Lassítás"
+
+msgid "Default"
+msgstr "Alapért."
+
+msgid "Dim"
+msgstr "Halvány"
+
+msgid "Dim on low battery"
+msgstr "Halványítás alacsony töltöttségnél"
+
+msgid "Disable Controller"
+msgstr "Kontoller letiltása"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "PCIe energiagazdálkodás letiltása (hálózati áramellátáskor)"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Hálózat letiltása Modern Standby módban"
+
+msgid "Disable on battery"
+msgstr "Akkus üzemmódban kikapcsol"
+
+msgid "Disable on lid close"
+msgstr "Letiltása képernyő lehajtásakor"
+
+msgid "Disable screen overdrive"
+msgstr "Képernyőtúlhajtás letiltása"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Ne aludjon el a fedél lecsukásakor, ha hálózati áramellátás és külső monitor van csatlakoztatva"
+
+msgid "Disables dGPU to save battery"
+msgstr "Letiltja a dGPU-t, hogy spóroljon az akkuval"
+
+msgid "Dock"
+msgstr "Dokk"
+
+msgid "Donate"
+msgstr "Támogatás"
+
+msgid "Download"
+msgstr "Letöltés"
+
+msgid "Download Color Profiles"
+msgstr "Színprofilok letöltése"
+
+msgid "Drivers and Software"
+msgstr "Illesztőprogramok és alkalmazások"
+
+msgid "Dynamic Boost"
+msgstr "Dinamikus gyorsítás"
+
+msgid "Eco"
+msgstr "Takarékos mód"
+
+msgid "Enables dGPU for standard use"
+msgstr "Általános használathoz engedélyezi a dGPU-t"
+
+msgid "Energy Settings"
+msgstr "Energia beállítások"
+
+msgid "Enhanced Vibration"
+msgstr "Fokozott rezgés"
+
+msgid "Equalizer"
+msgstr "Hangszínszabályzó"
+
+msgid "Export Profile"
+msgstr "Profil exportálása"
+
+msgid "External"
+msgstr "Külső"
+
+msgid "Extra Settings"
+msgstr "Extra beállítások"
+
+msgid "Extreme Low Motion Blur"
+msgstr "Extrém alacsony mozgás okozta elmosódás"
+
+msgid "Factory Defaults"
+msgstr "Gyári alapértékek"
+
+msgid "Fan"
+msgstr "Venti"
+
+msgid "Fan Curves"
+msgstr "Ventilátorgörbe"
+
+msgid "Fans + Power"
+msgstr "Venti + energia"
+
+msgid "Fans and Power"
+msgstr "Ventilátor és energia"
+
+msgid "Fast"
+msgstr "Gyors"
+
+msgid "Fill All"
+msgstr "Összes kitöltése"
+
+msgid "Flicker-free Dimming"
+msgstr "Villogásmentes halványítás"
+
+msgid "Flow"
+msgstr "Áramlás"
+
+msgid "Flux"
+msgstr "Fluxus"
+
+msgid "GPU Fan Profile"
+msgstr "GPU ventilátor profil"
+
+msgid "GPU Mode"
+msgstr "GPU mód"
+
+msgid "GPU Power"
+msgstr "GPU erő"
+
+msgid "GPU Settings"
+msgstr "GPU beállítások"
+
+msgid "Game Over"
+msgstr "Játék vége"
+
+msgid "Hazard"
+msgstr "Veszély"
+
+msgid "High"
+msgstr "Magas"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Tartsa lenyomva a SHIFT-et az összes pont együttes mozgatásához"
+
+msgid "Hysteresis Down"
+msgstr "Hiszterézis le"
+
+msgid "Hysteresis Up"
+msgstr "Hiszterézis fel"
+
+msgid "Image Rotation"
+msgstr "Kép elforgatás"
+
+msgid "Import Profile"
+msgstr "Profil importálása"
+
+msgid "Inline"
+msgstr "Kábeles"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "PawnIO illesztőprogram telepítése (pawnio.eu)"
+
+msgid "Interfacing"
+msgstr "Összekapcsolás"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "Optimalizált módban USB-C-s töltés közben tartsa letiltva a GPU-t"
+
+msgid "Keep app window always on top"
+msgstr "Alkalmazás maradjon mindig felül"
+
+msgid "Key Bindings"
+msgstr "Gyorsbillentyűk"
+
+msgid "Keyboard"
+msgstr "Billentyűzet"
+
+msgid "Keys"
+msgstr "Billentyűk"
+
+msgid "Keystone Sound"
+msgstr "Keystone hang"
+
+msgid "LED Status Indicators"
+msgstr "LED Állapotjelzők"
+
+msgid "Labels"
+msgstr "Címkék"
+
+msgid "Laptop Backlight"
+msgstr "Laptop háttérvilágítás"
+
+msgid "Laptop Keyboard"
+msgstr "Laptop billentyűzet"
+
+msgid "Left Stick Deadzones"
+msgstr "Bal kar irányító holtjátékai"
+
+msgid "Left Trigger Deadzones"
+msgstr "Bal ravasz holtjátékai"
+
+msgid "Legend"
+msgstr "Jelmagyarázat"
+
+msgid "Lid"
+msgstr "Fedél"
+
+msgid "Lift Off Distance"
+msgstr "Emelési távolság"
+
+msgid "Lightbar"
+msgstr "Fénysáv"
+
+msgid "Lighting"
+msgstr "Világítás"
+
+msgid "Lighting Mode"
+msgstr "Világítás típusa"
+
+msgid "Load"
+msgstr "Betöltés"
+
+msgid "Loading"
+msgstr "Betöltés"
+
+msgid "Lock Screen"
+msgstr "Képernyő zarolása"
+
+msgid "Logo"
+msgstr "Logó"
+
+msgid "Low"
+msgstr "Alacsony"
+
+msgid "Low Battery Warning at"
+msgstr "Alacsony akkumulátor figyelmeztetés ekkor"
+
+msgid "Low battery alert"
+msgstr "Alacsony töltöttség figyelmeztetés"
+
+msgid "Max"
+msgstr "Maximum"
+
+msgid "Max refresh rate for lower latency"
+msgstr "Max frissítési gyakoriság kevés késleltetéshez"
+
+msgid "Medium"
+msgstr "Közepes"
+
+msgid "Memory Clock Offset"
+msgstr "Memória órajel eltolás"
+
+msgid "Memory assigned to iGPU"
+msgstr "Az iGPU-nak kiosztott memória"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Közepes"
+
+msgid "Mid Fan Profile"
+msgstr "Középső ventilátor profil"
+
+msgid "Minute"
+msgstr "perc"
+
+msgid "Minutes"
+msgstr "perc"
+
+msgid "Mode"
+msgstr "Üzemmód"
+
+msgid "Motion Sync"
+msgstr "Mozgás szinkronizálása"
+
+msgid "Multi Zone"
+msgstr "Multi Zóna"
+
+msgid "Multi Zone Strong"
+msgstr "Erős Multi Zóna"
+
+msgid "Mute Mic"
+msgstr "Mikrofon némítása"
+
+msgid "Never"
+msgstr "Soha"
+
+msgid "New updates"
+msgstr "Új frissítés"
+
+msgid "No"
+msgstr "Nem"
+
+msgid "No new updates"
+msgstr "Nincs új frissítés"
+
+msgid "Noise Reduction"
+msgstr "Zajcsökkentés"
+
+msgid "Normal"
+msgstr "Normál"
+
+msgid "Off"
+msgstr "Ki"
+
+msgid "On"
+msgstr "Be"
+
+msgid "On Always"
+msgstr "Mindig bekapcsolva"
+
+msgid "On Battery"
+msgstr "Akkumulátoron"
+
+msgid "One Zone"
+msgstr "Egy Zóna"
+
+msgid "One time charge to 100%"
+msgstr "Egyszeri 100%-os feltöltés"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rust ablak megnyitása"
+
+msgid "Optimal Display Brightness"
+msgstr "Optimális kijelző fényerő"
+
+msgid "Optimized"
+msgstr "Optimalizált"
+
+msgid "Other"
+msgstr "Egyéb"
+
+msgid "Overdrive"
+msgstr "Túlhajtás"
+
+msgid "Overlay"
+msgstr "Átfedés"
+
+msgid "Overlay only in games"
+msgstr "Csak a játékokban jelenítse meg"
+
+msgid "Performance"
+msgstr "Teljesítmény"
+
+msgid "Phantom"
+msgstr "Fantom"
+
+msgid "Picture"
+msgstr "Kép"
+
+msgid "Picture / Gif"
+msgstr "Kép / Gif"
+
+msgid "Play / Pause"
+msgstr "Indít / Megállít"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Kérjük, tiltsd le a Windows Dinamikus megvilágítás funkcióját"
+
+msgid "Polling Rate"
+msgstr "Lekérdezési gyakoriság"
+
+msgid "Power"
+msgstr "Energiaellátás"
+
+msgid "Power Limits"
+msgstr "Teljesítménykorlátok"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Megakadályozza, hogy a PCIe eszközök alacsony fogyasztású tétlen állapotba lépjenek.\nAjánlott, ha véletlenszerű lefagyásokat vagy nem reagáló hardvert tapasztal."
+
+msgid "Primary"
+msgstr "Elsődleges"
+
+msgid "PrintScreen"
+msgstr "Képernyő-másolás"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Prompt Sound"
+msgstr "Hangjelzés"
+
+msgid "Quit"
+msgstr "Bezárás"
+
+msgid "Rainbow"
+msgstr "Szivárvány"
+
+msgid "Ramp"
+msgstr "Fokozatos"
+
+msgid "Random"
+msgstr "Véletlen"
+
+msgid "React"
+msgstr "Reagál"
+
+msgid "Read Limits"
+msgstr "Korlátok beolvasása"
+
+msgid "Rear Light"
+msgstr "Hátsó világítás"
+
+msgid "Reset"
+msgstr "Visszaállítás"
+
+msgid "Right Stick Deadzones"
+msgstr "Jobb kar irányító holtjátékai"
+
+msgid "Right Trigger Deadzones"
+msgstr "Jobb ravasz holtzónái"
+
+msgid "Rog Logo"
+msgstr "Rog logó"
+
+msgid "Rotate 180°"
+msgstr "Elforgatás 180°-kal"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "A jobb FPS érdekében a laptop kijelzőt közvetlenül a GPU-n keresztül működteti"
+
+msgid "Run on Startup"
+msgstr "Indítás a rendszerrel"
+
+msgid "Running Text"
+msgstr "Futó szöveg"
+
+msgid "Scaling Quality"
+msgstr "Méretezési minőség"
+
+msgid "Screen"
+msgstr "Kijelző"
+
+msgid "Screenpad Brightness Down"
+msgstr "Screenpad fényerő csökkentése"
+
+msgid "Screenpad Brightness Up"
+msgstr "Screenpad fényerő növelése"
+
+msgid "Scrollwheel"
+msgstr "Görgetés"
+
+msgid "Secondary"
+msgstr "Másodlagos"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Átállítja {0}Hz-re, hogy spóroljon az akku-val, majd töltőn vissza"
+
+msgid "Shutdown"
+msgstr "Leállítás"
+
+msgid "Sidetone"
+msgstr "Visszahallgatás"
+
+msgid "Silent"
+msgstr "Csendes"
+
+msgid "Size"
+msgstr "Méret"
+
+msgid "Slash"
+msgstr "Slash világítás"
+
+msgid "Sleep"
+msgstr "Alvás"
+
+msgid "Sleep animation"
+msgstr "Alvó mód animáció"
+
+msgid "Slow"
+msgstr "Lassú"
+
+msgid "Spectrum"
+msgstr "Spektrum"
+
+msgid "Standard"
+msgstr "Szabványos"
+
+msgid "Start"
+msgstr "Indítás"
+
+msgid "Startup and shutdown animation"
+msgstr "Indítási és leállítási animáció"
+
+msgid "Static"
+msgstr "Állandó"
+
+msgid "Stop"
+msgstr "Leállít"
+
+msgid "Stop GPU Applications"
+msgstr "GPU alkalmazások leállítása"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Eco módba lépéskor minden alkalmazást leállít, ami a GPU-t használja"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "NVIDIA szolgáltatások leállítása/indítása a dGPU állapotától függően"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Leállítja az NVIDIA szolgáltatásokat, ha a dedikált GPU le van tiltva,\nés automatikusan újraindítja, amikor a GPU engedélyezve van"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Megakadályozza, hogy a háttérfeladatok, mint a Windows Update,\nfelmelegítsék az alvó laptopot és lemerítsék az akkumulátort."
+
+msgid "Strobe"
+msgstr "Stroboszkóp"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "Akkus módban váltson Eco módra, töltéskor pedig Standard-ra"
+
+msgid "Sync with laptop"
+msgstr "Szinkronizálás laptoppal"
+
+msgid "Synchronize with mouse"
+msgstr "Szinkronizálás egérrel"
+
+msgid "System Default"
+msgstr "Alapértelmezett"
+
+msgid "Temperature Target"
+msgstr "Célhőmérséklet"
+
+msgid "Temperatures"
+msgstr "Hőmérsékletek"
+
+msgid "Test Layout"
+msgstr "Teszt elrendezés"
+
+msgid "Text"
+msgstr "Szöveg"
+
+msgid "Thank You"
+msgstr "Köszönöm"
+
+msgid "Time Format"
+msgstr "Időformátum"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Akku módban az alvó módból Hibernálásig eltelt idő"
+
+msgid "Toggle Aura"
+msgstr "AURA ki-/bekapcsolása"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lock ki-/bekapcsolása"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "MiniLED ki-/bekapcsolása (ha támogatott)"
+
+msgid "Toggle Screen"
+msgstr "Képernyő ki-/bekapcsolása"
+
+msgid "Toggle Touchpad"
+msgstr "Érintőpad kapcsoló"
+
+msgid "Toggle Touchscreen"
+msgstr "Érintőképernyő ki-/bekapcsolása"
+
+msgid "Transmission"
+msgstr "Átvitel"
+
+msgid "Transparency"
+msgstr "Átlátszóság"
+
+msgid "Turbo"
+msgstr "Turbó"
+
+msgid "Turned off"
+msgstr "Kikapcsolva"
+
+msgid "Ultimate"
+msgstr "Legjobb"
+
+msgid "Underglow"
+msgstr "Alsó világítás"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Az alacsonyabb feszültségű üzemmód egy kísérleti és kockázatos funkció. Ha a beállított értékek a hardverhez képest túl alacsonyak, a rendszer instabillá válhat, leállhat, vagy az adatok megsérülhetnek. Ha ki szeretné próbálni, kezdjen először alacsony értékekkel, kattintson az „Alkalmaz” gombra, és tesztelje, miként működik."
+
+msgid "Update Available"
+msgstr "Frissítés elérhető"
+
+msgid "Updated"
+msgstr "Naprakész"
+
+msgid "Updates"
+msgstr "Frissítések"
+
+msgid "Version"
+msgstr "Verzió"
+
+msgid "Very High"
+msgstr "Magas+"
+
+msgid "Very Low"
+msgstr "Alacsony-"
+
+msgid "Vibration Strength"
+msgstr "Rezgés erőssége"
+
+msgid "Visual Mode"
+msgstr "Képernyőszín Mód"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "A képernyőmódok nem érhetőek el aktív HDR vagy ACM mellett"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "A képernyőmódok nem érhetőek el, ha a laptop kijelzője ki van kapcsolva"
+
+msgid "Visualizer Mode"
+msgstr "Vizualizáló mód"
+
+msgid "Voice Prompt Language"
+msgstr "Hangüzenetek nyelve"
+
+msgid "Volume Down"
+msgstr "Lehalkítás"
+
+msgid "Volume Mute"
+msgstr "Némítás"
+
+msgid "Volume Up"
+msgstr "Hangosítás"
+
+msgid "Yes"
+msgstr "Igen"
+
+msgid "Zone Mode"
+msgstr "Zóna mód"
+
+msgid "Zoom"
+msgstr "Nagyítás"
+
+msgid "dGPU exclusive"
+msgstr "kizárólag dGPU"
+
+msgid "iGPU only"
+msgstr "Csak iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz-s frissítési gyakoriság, hogy spóroljon az akkuval"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Közepes"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Ki"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "Befejezve"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "Teljes"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "Világos"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Üzemmód"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "Indítás"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Statikus"

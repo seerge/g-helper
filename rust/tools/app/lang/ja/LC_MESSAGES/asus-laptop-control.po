@@ -1,0 +1,718 @@
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Adaptive ANC"
+msgstr "アダプティブANC"
+
+msgid "All"
+msgstr "全て"
+
+msgid "Ally Controller"
+msgstr "Allyコントローラ"
+
+msgid "Always"
+msgstr "常時"
+
+msgid "Ambient"
+msgstr "外音取り込み"
+
+msgid "Ambient light sensor"
+msgstr "環境光センサー"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "アンビエントモードはリソース使用量を増加させる可能性があります"
+
+msgid "Angle Snapping / Tuning"
+msgstr "アングルスナップ / 調整"
+
+msgid "Animation"
+msgstr "アニメーション"
+
+msgid "Animation Direction"
+msgstr "アニメーション方向"
+
+msgid "Animation Pattern"
+msgstr "アニメーションパターン"
+
+msgid "Animation Speed"
+msgstr "アニメーション速度"
+
+msgid "Animations"
+msgstr "アニメーション"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Apply"
+msgstr "適用"
+
+msgid "Apply Fan Curve"
+msgstr "ファンカーブの適用"
+
+msgid "Apply Power Limits"
+msgstr "電力制限を適用する"
+
+msgid "Asus Services Running"
+msgstr "Asusサービスを実行中"
+
+msgid "Audio"
+msgstr "オーディオビジュアライザー"
+
+msgid "Auto"
+msgstr "自動"
+
+msgid "Auto Apply"
+msgstr "自動的に適用"
+
+msgid "Auto Power Off After"
+msgstr "自動電源オフ"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "クランシェルモードの自動切り替え"
+
+msgid "Awake"
+msgstr "起動中"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS とドライバの更新"
+
+msgid "Back"
+msgstr "背景"
+
+msgid "Backlight Timeout when on battery"
+msgstr "バッテリー時のバックライトタイムアウト"
+
+msgid "Backlight Timeout when plugged"
+msgstr "電源接続時のバックライトのタイムアウト"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "バックライトのタイムアウト 接続時 / バッテリー"
+
+msgid "Balanced"
+msgstr "バランス"
+
+msgid "Battery"
+msgstr "バッテリー"
+
+msgid "Battery Charge Limit"
+msgstr "バッテリー充電制限"
+
+msgid "Battery Health"
+msgstr "バッテリー健康度"
+
+msgid "Battery Level"
+msgstr "バッテリー残量"
+
+msgid "Battery State"
+msgstr "バッテリーの状態"
+
+msgid "Battery level indicator"
+msgstr "バッテリー残量インジケーター"
+
+msgid "Black and white tray icon"
+msgstr "白黒トレイアイコン"
+
+msgid "Boom"
+msgstr "ブーム"
+
+msgid "Boot"
+msgstr "ブート"
+
+msgid "Boot Sound"
+msgstr "起動音"
+
+msgid "Breathe"
+msgstr "呼吸"
+
+msgid "Bright"
+msgstr "明度調整"
+
+msgid "Brightness"
+msgstr "明るさ"
+
+msgid "Brightness Down"
+msgstr "明るさダウン"
+
+msgid "Brightness Up"
+msgstr "明るさを上げる"
+
+msgid "Button Response"
+msgstr "ボタンの応答"
+
+msgid "CPU Boost"
+msgstr "CPUブースト"
+
+msgid "CPU Cores Configuration"
+msgstr "CPUコア構成"
+
+msgid "CPU Fan Profile"
+msgstr "CPUファンプロファイル"
+
+msgid "Calibrate"
+msgstr "キャリブレーション"
+
+msgid "Can't check local version"
+msgstr "ローカルバージョンを確認できません"
+
+msgid "Charge"
+msgstr "充電"
+
+msgid "Clamp to Grid"
+msgstr "グリッド吸着"
+
+msgid "Clock"
+msgstr "時計"
+
+msgid "Clockwise"
+msgstr "時計回り"
+
+msgid "Color"
+msgstr "カラー"
+
+msgid "Color Cycle"
+msgstr "カラーサイクル"
+
+msgid "Comet"
+msgstr "コメット"
+
+msgid "Contrast"
+msgstr "コントラスト"
+
+msgid "Controller"
+msgstr "コントローラー"
+
+msgid "Core Clock Offset"
+msgstr "コアクロックオフセット"
+
+msgid "Counterclockwise"
+msgstr "反時計回り"
+
+msgid "Custom"
+msgstr "カスタム"
+
+msgid "Default"
+msgstr "既定"
+
+msgid "Dim on low battery"
+msgstr "バッテリー低下時に減光"
+
+msgid "Disable Controller"
+msgstr "コントローラーを無効化"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "PCIe リンク状態管理を無効化（電源接続時）"
+
+msgid "Disable networking in Modern Standby"
+msgstr "モダンスタンバイ中のネットワークを無効化"
+
+msgid "Disable on battery"
+msgstr "バッテリーを無効にする"
+
+msgid "Disable on lid close"
+msgstr "フタを閉じた時に無効化"
+
+msgid "Disable screen overdrive"
+msgstr "スクリーンオーバードライブを無効にする"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "電源接続中かつ外部モニターが接続されているとき、画面を閉じてもスリープしません"
+
+msgid "Disables dGPU to save battery"
+msgstr "バッテリー節約のためにdGPUを無効にします"
+
+msgid "Dock"
+msgstr "ドック"
+
+msgid "Donate"
+msgstr "寄付"
+
+msgid "Download"
+msgstr "ダウンロード"
+
+msgid "Download Color Profiles"
+msgstr "カラープロファイルをダウンロード"
+
+msgid "Drivers and Software"
+msgstr "ドライバとソフトウェア"
+
+msgid "Eco"
+msgstr "エコ"
+
+msgid "Enables dGPU for standard use"
+msgstr "標準的な使用のために dGPU を有効にします"
+
+msgid "Energy Settings"
+msgstr "エネルギー設定"
+
+msgid "Equalizer"
+msgstr "イコライザー"
+
+msgid "Export Profile"
+msgstr "プロファイルをエクスポート"
+
+msgid "External"
+msgstr "外部"
+
+msgid "Extra"
+msgstr "その他"
+
+msgid "Extra Settings"
+msgstr "その他の設定"
+
+msgid "Factory Defaults"
+msgstr "出荷時のデフォルト設定"
+
+msgid "Fan"
+msgstr "ファン"
+
+msgid "Fan Curves"
+msgstr "ファンカーブ"
+
+msgid "Fans + Power"
+msgstr "ファン + パワー"
+
+msgid "Fans and Power"
+msgstr "ファンとパワー"
+
+msgid "Fast"
+msgstr "高速"
+
+msgid "Fill All"
+msgstr "すべて塗りつぶし"
+
+msgid "Flicker-free Dimming"
+msgstr "フリッカーフリー調光"
+
+msgid "GPU Fan Profile"
+msgstr "GPU ファンプロファイル"
+
+msgid "GPU Mode"
+msgstr "GPUモード"
+
+msgid "GPU Power"
+msgstr "GPU電力"
+
+msgid "GPU Settings"
+msgstr "GPU設定"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "SHIFTキーを押しながらドラッグするとすべてのポイントを一緒に移動できます"
+
+msgid "Hysteresis Down"
+msgstr "ヒステリシス（下降）"
+
+msgid "Hysteresis Up"
+msgstr "ヒステリシス（上昇）"
+
+msgid "Image Rotation"
+msgstr "画像の回転"
+
+msgid "Import Profile"
+msgstr "プロファイルをインポート"
+
+msgid "Inline"
+msgstr "インライン"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "PawnIO ドライバーをインストール (pawnio.eu)"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "最適化モードでUSB-C充電器でGPUを無効にする"
+
+msgid "Keep app window always on top"
+msgstr "アプリのウィンドウを常にトップに表示する"
+
+msgid "Key Bindings"
+msgstr "キー割り当て"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Keys"
+msgstr "キー"
+
+msgid "Keystone Sound"
+msgstr "Keystoneサウンド"
+
+msgid "LED Status Indicators"
+msgstr "LEDステータス表示"
+
+msgid "Laptop Backlight"
+msgstr "ラップトップのバックライト"
+
+msgid "Laptop Keyboard"
+msgstr "ラップトップキーボード"
+
+msgid "Left Stick Deadzones"
+msgstr "左スティックデッドゾーン"
+
+msgid "Left Trigger Deadzones"
+msgstr "左トリガーデッドゾーン"
+
+msgid "Legend"
+msgstr "凡例"
+
+msgid "Lid"
+msgstr "フタ"
+
+msgid "Lift Off Distance"
+msgstr "持ち上げ距離"
+
+msgid "Lightbar"
+msgstr "ライトバー"
+
+msgid "Lighting"
+msgstr "ライティング"
+
+msgid "Lighting Mode"
+msgstr "照明モード"
+
+msgid "Lock Screen"
+msgstr "ロック画面"
+
+msgid "Logo"
+msgstr "ロゴ"
+
+msgid "Low Battery Warning at"
+msgstr "バッテリー残量低下警告"
+
+msgid "Low battery alert"
+msgstr "バッテリー低下の警告"
+
+msgid "Max refresh rate for lower latency"
+msgstr "最大リフレッシュレートで低遅延を実現"
+
+msgid "Medium"
+msgstr "中"
+
+msgid "Memory Clock Offset"
+msgstr "メモリクロックオフセット"
+
+msgid "Memory assigned to iGPU"
+msgstr "iGPUに割り当てられたメモリ"
+
+msgid "Microphone"
+msgstr "マイク"
+
+msgid "Mid Fan Profile"
+msgstr "ミッドファンプロファイル"
+
+msgid "Minute"
+msgstr "分"
+
+msgid "Minutes"
+msgstr "分"
+
+msgid "Mode"
+msgstr "モード"
+
+msgid "Motion Sync"
+msgstr "モーションシンク"
+
+msgid "Mute Mic"
+msgstr "マイクをミュートする"
+
+msgid "Never"
+msgstr "なし"
+
+msgid "New updates"
+msgstr "新しい更新"
+
+msgid "No"
+msgstr "いいえ"
+
+msgid "No new updates"
+msgstr "アップデートはありません"
+
+msgid "Noise Reduction"
+msgstr "ノイズリダクション"
+
+msgid "Normal"
+msgstr "普通"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "On"
+msgstr "オン"
+
+msgid "On Always"
+msgstr "常にオン"
+
+msgid "On Battery"
+msgstr "バッテリー駆動時"
+
+msgid "One Zone"
+msgstr "1つのゾーン"
+
+msgid "One time charge to 100%"
+msgstr "100%までの一回限りの充電"
+
+msgid "Open GHelper_Rust window"
+msgstr "GHelper_Rustウィンドウを開く"
+
+msgid "Optimal Display Brightness"
+msgstr "最適な画面の明るさ"
+
+msgid "Optimized"
+msgstr "最適化"
+
+msgid "Other"
+msgstr "その他"
+
+msgid "Overdrive"
+msgstr "オーバードライブ"
+
+msgid "Performance"
+msgstr "パフォーマンス"
+
+msgid "Picture"
+msgstr "画像"
+
+msgid "Picture / Gif"
+msgstr "画像 / Gif"
+
+msgid "Play / Pause"
+msgstr "再生 / 一時停止"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Windows > 動的ライティングを無効にしてください"
+
+msgid "Polling Rate"
+msgstr "ポーリング レート"
+
+msgid "Power"
+msgstr "電源"
+
+msgid "Power Limits"
+msgstr "電力制限"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "PCIe デバイスが低電力アイドル状態に入るのを防ぎます。\nランダムなフリーズやハードウェアの無応答が発生する場合に推奨されます。"
+
+msgid "Profile"
+msgstr "プロファイル"
+
+msgid "Prompt Sound"
+msgstr "通知音"
+
+msgid "Quit"
+msgstr "終了"
+
+msgid "Rainbow"
+msgstr "虹"
+
+msgid "Random"
+msgstr "ランダム"
+
+msgid "React"
+msgstr "リアクト"
+
+msgid "Read Limits"
+msgstr "制限を読み取る"
+
+msgid "Rear Light"
+msgstr "背面ライト"
+
+msgid "Reset"
+msgstr "リセット"
+
+msgid "Right Stick Deadzones"
+msgstr "右スティックのデッドゾーン"
+
+msgid "Right Trigger Deadzones"
+msgstr "右トリガーデッドゾーン"
+
+msgid "Rog Logo"
+msgstr "Rog ロゴ"
+
+msgid "Rotate 180°"
+msgstr "180°回転"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "ラップトップ画面をdGPUにルーティングし、FPSを最大化"
+
+msgid "Run on Startup"
+msgstr "起動時に実行する"
+
+msgid "Scaling Quality"
+msgstr "スケーリング品質"
+
+msgid "Screen"
+msgstr "画面"
+
+msgid "Screenpad Brightness Down"
+msgstr "画面の明るさダウン"
+
+msgid "Screenpad Brightness Up"
+msgstr "画面の明るさを上げる"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "電源接続時にバッテリーを節約するために{0}Hzを設定する"
+
+msgid "Shutdown"
+msgstr "シャットダウン"
+
+msgid "Sidetone"
+msgstr "サイドトーン"
+
+msgid "Silent"
+msgstr "サイレント"
+
+msgid "Sleep"
+msgstr "スリープ"
+
+msgid "Sleep animation"
+msgstr "スリープアニメーション"
+
+msgid "Slow"
+msgstr "低速"
+
+msgid "Standard"
+msgstr "標準"
+
+msgid "Start"
+msgstr "スタート"
+
+msgid "Startup and shutdown animation"
+msgstr "起動・シャットダウン時のアニメーション"
+
+msgid "Static"
+msgstr "固定"
+
+msgid "Stop"
+msgstr "ストップ"
+
+msgid "Stop GPU Applications"
+msgstr "GPU アプリケーションを停止"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "エコに切り替えるときにGPUを使用しているすべてのアプリを停止します"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "dGPU の状態に応じて NVIDIA サービスを停止／開始"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "独立 GPU が無効化されたときに NVIDIA サービスを停止し、\nGPU が有効化されたときに自動的に再起動します"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Windows Update などのバックグラウンドタスクによる\nスリープ中の発熱やバッテリー消耗を防ぎます。"
+
+msgid "Strobe"
+msgstr "ストロボ"
+
+msgid "Sync with laptop"
+msgstr "ノートPCと同期"
+
+msgid "Synchronize with mouse"
+msgstr "マウスと同期"
+
+msgid "System Default"
+msgstr "システム既定"
+
+msgid "Temperature Target"
+msgstr "温度ターゲット"
+
+msgid "Test Layout"
+msgstr "テストレイアウト"
+
+msgid "Thank You"
+msgstr "ありがとう"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "スリープ時にバッテリーで休止状態になるまでの時間"
+
+msgid "Toggle Aura"
+msgstr "Auraを切り替える"
+
+msgid "Toggle Fn-Lock"
+msgstr "Fn-Lockを切り替える"
+
+msgid "Toggle Screen"
+msgstr "画面を切り替える"
+
+msgid "Toggle Touchscreen"
+msgstr "タッチスクリーンの切り替え"
+
+msgid "Turbo"
+msgstr "ターボ"
+
+msgid "Turned off"
+msgstr "無効"
+
+msgid "Underglow"
+msgstr "アンダーグロー"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "アンダーボルトは、実験的で危険な機能です。 適用される値がハードウェアに低すぎると、不安定になったり、シャットダウンしたり、データが破損したりする可能性があります。 試してみたい場合 - 最初に小さい値から始めて、適用をクリックして、何があなたに役立つかをテストします。"
+
+msgid "Update Available"
+msgstr "アップデートが利用できます"
+
+msgid "Updated"
+msgstr "更新"
+
+msgid "Updates"
+msgstr "アップデート"
+
+msgid "Version"
+msgstr "バージョン"
+
+msgid "Very High"
+msgstr "最高"
+
+msgid "Very Low"
+msgstr "最低"
+
+msgid "Vibration Strength"
+msgstr "振動の強さ"
+
+msgid "Visual Mode"
+msgstr "ビジュアルモード"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDRがアクティブな場合、ビジュアルモードは利用できません"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "ラップトップ画面がオフの場合、ビジュアルモードは使用できません"
+
+msgid "Voice Prompt Language"
+msgstr "音声ガイドの言語"
+
+msgid "Volume Down"
+msgstr "音量ダウン"
+
+msgid "Volume Mute"
+msgstr "音量ミュート"
+
+msgid "Volume Up"
+msgstr "音量アップ"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "Zone Mode"
+msgstr "Zoneモード"
+
+msgid "Zoom"
+msgstr "ズーム"
+
+msgid "dGPU exclusive"
+msgstr "dGPU 専用"
+
+msgid "iGPU only"
+msgstr "iGPU のみ"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "バッテリーを節約するために{0}Hzのリフレッシュレートを使用"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "オフ"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "モード"

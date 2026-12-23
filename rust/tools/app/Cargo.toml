@@ -1,0 +1,73 @@
+[package]
+name = "asus-laptop-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+asus-acpi = { path = "../../crates/asus-acpi" }
+asus-model = { path = "../../crates/asus-model" }
+asus-planner = { path = "../../crates/asus-planner" }
+config-compat = { path = "../../crates/config-compat" }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+asus-hid = { path = "../../crates/asus-hid" }
+raw-window-handle = "0.6"
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+    "system-tray",
+    "raw-window-handle-06",
+    "unstable-fontique-012",
+] }
+windows = { version = "0.62.2", features = [
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+# `implement` 展开后直接引用这个 crate。
+windows-core = "0.62.2"
+windows-sys = { workspace = true, features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_AppLocker",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Time",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemInformation",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls_Dialogs",
+] }
+
+# 只给 tests/previews.rs 用，不进程序。
+[target.'cfg(not(windows))'.dev-dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+slint-interpreter = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "bundle-translations"] }
+# 读出滑杆现在的值；不是稳定的接口，跟着 slint 的版本。
+i-slint-core = { version = "1.19.1", default-features = false }
+# 运行时才加载 fontconfig，编译不需要它的开发文件。
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1.34"

@@ -1,0 +1,11 @@
+[package]
+name = "asus-planner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+asus-acpi = { path = "../asus-acpi" }
+asus-model = { path = "../asus-model" }
+serde_json.workspace = true

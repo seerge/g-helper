@@ -1,0 +1,1458 @@
+msgid ""
+msgstr ""
+"Language: zh-TW\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A previous value could not be restored. Restart the app before changing anything else."
+msgstr "先前有一個值沒有恢復成功。請重新啟動程式後再做改動。"
+
+msgid "ACPI DEVS Test"
+msgstr "ACPI DEVS 測試"
+
+msgid "ASUS background services"
+msgstr "ASUS 背景服務"
+
+msgid "Acceleration"
+msgstr "滑鼠加速"
+
+msgid "Adaptive ANC"
+msgstr "自適應 ANC"
+
+msgid "Add"
+msgstr "新增"
+
+msgid "Address"
+msgstr "位址"
+
+msgid "Advanced"
+msgstr "進階"
+
+msgid "Aggressive"
+msgstr "積極"
+
+msgid "Aggressive at Guaranteed"
+msgstr "保證頻率下積極"
+
+msgid "All"
+msgstr "全部"
+
+msgid "All readings"
+msgstr "全部讀數"
+
+msgid "Ally Controller"
+msgstr "Ally控制器"
+
+msgid "Already donated"
+msgstr "已經捐過"
+
+msgid "Always"
+msgstr "一律"
+
+msgid "Ambient"
+msgstr "環境音"
+
+msgid "Ambient light sensor"
+msgstr "環境光感測器"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "環境音模式可能會增加效能損耗"
+
+msgid "Angle Snapping / Tuning"
+msgstr "直線修正/定位角度"
+
+msgid "Animation"
+msgstr "動畫"
+
+msgid "Animation Direction"
+msgstr "動畫方向"
+
+msgid "Animation Pattern"
+msgstr "動畫圖案"
+
+msgid "Animation Speed"
+msgstr "動畫速度"
+
+msgid "Animations"
+msgstr "動畫"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Applied"
+msgstr "已套用"
+
+msgid "Apply"
+msgstr "套用"
+
+msgid "Apply Fan Curve"
+msgstr "套用風扇曲線"
+
+msgid "Apply Power Limits"
+msgstr "套用功率限制"
+
+msgid "Asus Services Running"
+msgstr "執行中的華碩服務"
+
+msgid "Audio"
+msgstr "音效視覺化"
+
+msgid "Auto"
+msgstr "自動"
+
+msgid "Auto Apply"
+msgstr "自動套用"
+
+msgid "Auto Power Off After"
+msgstr "自動關閉電源"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "翻蓋模式 (蓋上筆電但有外接螢幕時，系統仍會持續運行)"
+
+msgid "Automatic"
+msgstr "自動"
+
+msgid "Automatic keeps the NVIDIA GPU off"
+msgstr "自動模式會讓 NVIDIA 顯示卡保持關閉"
+
+msgid "Automation and keys"
+msgstr "自動化與按鍵"
+
+msgid "Awake"
+msgstr "喚醒時"
+
+msgid "BIOS and Driver Updates"
+msgstr "BIOS 與驅動程式更新"
+
+msgid "Back"
+msgstr "背景"
+
+msgid "Backlight Down"
+msgstr "調暗背光"
+
+msgid "Backlight Timeout when on battery"
+msgstr "使用電池時的背光逾時"
+
+msgid "Backlight Timeout when plugged"
+msgstr "接上電源時的背光逾時"
+
+msgid "Backlight Up"
+msgstr "調亮背光"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "鍵盤背光關閉時間：插電 / 使用電池"
+
+msgid "Balanced"
+msgstr "效能"
+
+msgid "Bars"
+msgstr "長條"
+
+msgid "Battery"
+msgstr "電池"
+
+msgid "Battery Charge Limit"
+msgstr "電池充電上限"
+
+msgid "Battery Health"
+msgstr "電池健康度"
+
+msgid "Battery Level"
+msgstr "電池電量"
+
+msgid "Battery State"
+msgstr "電池狀態"
+
+msgid "Battery level indicator"
+msgstr "電量指示"
+
+msgid "Battery, always"
+msgstr "電池（一直顯示）"
+
+msgid "Battery, when unplugged"
+msgstr "電池（未接電源時）"
+
+msgid "Best performance"
+msgstr "最佳效能"
+
+msgid "Best power efficiency"
+msgstr "最佳電源效率"
+
+msgid "Binary Banner"
+msgstr "横幅"
+
+msgid "Binding"
+msgstr "綁定"
+
+msgid "Bit Stream"
+msgstr "位元流"
+
+msgid "Black and white tray icon"
+msgstr "工作列圖示黑白化"
+
+msgid "Boom"
+msgstr "懸臂"
+
+msgid "Boost off"
+msgstr "關閉睿頻"
+
+msgid "Boost on"
+msgstr "開啟睿頻"
+
+msgid "Boot"
+msgstr "開機時"
+
+msgid "Boot Sound"
+msgstr "開機音效"
+
+msgid "Bounce"
+msgstr "乒乓"
+
+msgid "Breathe"
+msgstr "呼吸"
+
+msgid "Bright"
+msgstr "明亮"
+
+msgid "Brightness"
+msgstr "亮度"
+
+msgid "Brightness Down"
+msgstr "螢幕亮度降低"
+
+msgid "Brightness Up"
+msgstr "螢幕亮度提高"
+
+msgid "Button Response"
+msgstr "按鍵回應"
+
+msgid "Buzzer"
+msgstr "蜂鳴器"
+
+msgid "CPU Boost"
+msgstr "CPU 睿頻"
+
+msgid "CPU Cores Configuration"
+msgstr "CPU 核心配置"
+
+msgid "CPU Fan Profile"
+msgstr "CPU 風扇設定檔"
+
+msgid "CPU Temp Limit"
+msgstr "CPU 溫度上限"
+
+msgid "CPU Temperature Limit"
+msgstr "CPU 溫度上限"
+
+msgid "CPU power limit"
+msgstr "CPU 功耗上限"
+
+msgid "CPU temperature and undervolt"
+msgstr "CPU 溫度與降壓"
+
+msgid "CPU temperature limit"
+msgstr "CPU 溫度上限"
+
+msgid "CPU: {0}  Fan: {1}"
+msgstr "CPU：{0}  風扇：{1}"
+
+msgid "Calculator"
+msgstr "計算機"
+
+msgid "Calibrate"
+msgstr "校準"
+
+msgid "Can't check local version"
+msgstr "無法檢查本機版本"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Charge"
+msgstr "充電"
+
+msgid "Chart"
+msgstr "圖表"
+
+msgid "Check failed"
+msgstr "查詢失敗"
+
+msgid "Checking"
+msgstr "正在查詢"
+
+msgid "Cinema"
+msgstr "電影"
+
+msgid "Clamp to Grid"
+msgstr "對齊格線"
+
+msgid "Classic view"
+msgstr "經典介面"
+
+msgid "Clock"
+msgstr "時鐘"
+
+msgid "Clock changes need this app to run as administrator."
+msgstr "變更時脈需要以系統管理員身分執行本程式。"
+
+msgid "Clockwise"
+msgstr "順時針"
+
+msgid "Close programs that keep the NVIDIA GPU on"
+msgstr "關閉佔用 NVIDIA 顯示卡的程式"
+
+msgid "Cold"
+msgstr "偏冷"
+
+msgid "Colder"
+msgstr "較冷"
+
+msgid "Coldest"
+msgstr "最冷"
+
+msgid "Color"
+msgstr "顏色"
+
+msgid "Color Cycle"
+msgstr "色彩循環"
+
+msgid "Color Temperature"
+msgstr "色溫"
+
+msgid "Combos"
+msgstr "組合鍵"
+
+msgid "Comet"
+msgstr "彗星"
+
+msgid "Confirmed"
+msgstr "已確認"
+
+msgid "Contrast"
+msgstr "對比"
+
+msgid "Controller"
+msgstr "控制器"
+
+msgid "Core"
+msgstr "核心"
+
+msgid "Core Clock Limit"
+msgstr "核心時脈上限"
+
+msgid "Core Clock Offset"
+msgstr "核心時脈偏移量(Offset)"
+
+msgid "Counterclockwise"
+msgstr "逆時針"
+
+msgid "Cross Loading Processor Power"
+msgstr "交叉負載處理器功耗"
+
+msgid "Curve in use"
+msgstr "曲線已套用"
+
+msgid "Custom"
+msgstr "自定義設置"
+
+msgid "Custom modes"
+msgstr "自訂模式"
+
+msgid "Date Format"
+msgstr "日期格式"
+
+msgid "Deceleration"
+msgstr "滑鼠減速"
+
+msgid "Default"
+msgstr "預設"
+
+msgid "Diagonal"
+msgstr "斜向"
+
+msgid "Dim"
+msgstr "黯淡"
+
+msgid "Dim on low battery"
+msgstr "低電量時降低亮度"
+
+msgid "Disable Controller"
+msgstr "停用控制器"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "停用 PCIe 連結狀態管理（接上電源時）"
+
+msgid "Disable networking in Modern Standby"
+msgstr "在新式待命時停用網路"
+
+msgid "Disable on battery"
+msgstr "電池模式時關閉"
+
+msgid "Disable on lid close"
+msgstr "蓋上螢幕時取消"
+
+msgid "Disable screen overdrive"
+msgstr "禁用螢幕加速OD"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "接上電源且連接外部顯示器時，闔上螢幕不進入睡眠"
+
+msgid "Disabled"
+msgstr "停用"
+
+msgid "Disables dGPU to save battery"
+msgstr "禁用獨顯以節省電池電量"
+
+msgid "Dock"
+msgstr "底座"
+
+msgid "Donate"
+msgstr "捐贈"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Download"
+msgstr "下載"
+
+msgid "Download Color Profiles"
+msgstr "下載色彩設定檔"
+
+msgid "Download: {0}"
+msgstr "可下載：{0}"
+
+msgid "Drivers and Software"
+msgstr "驅動程式與軟體"
+
+msgid "Dynamic Boost"
+msgstr "動態加速 (Dynamic Boost)"
+
+msgid "Each change is written at once, listed here, and can be undone."
+msgstr "改動會立刻寫入並列在這裡，可以復原。"
+
+msgid "Eco"
+msgstr "節能模式"
+
+msgid "Efficiency"
+msgstr "省電"
+
+msgid "Efficient Aggressive"
+msgstr "高效積極"
+
+msgid "Efficient Enabled"
+msgstr "高效開啟"
+
+msgid "Efficient at Guaranteed"
+msgstr "保證頻率下高效"
+
+msgid "Enabled"
+msgstr "啟用"
+
+msgid "Enables dGPU for standard use"
+msgstr "自動切換獨立顯卡以及整合式顯卡 (MS-Hybrid)"
+
+msgid "Energy Settings"
+msgstr "電源設定"
+
+msgid "Enhanced Vibration"
+msgstr "強化震動"
+
+msgid "Equalizer"
+msgstr "等化器"
+
+msgid "Export Profile"
+msgstr "匯出設定檔"
+
+msgid "External"
+msgstr "外接"
+
+msgid "Extra"
+msgstr "更多"
+
+msgid "Extra Settings"
+msgstr "更多設定"
+
+msgid "Extreme Low Motion Blur"
+msgstr "極低動態模糊"
+
+msgid "Eyecare"
+msgstr "護眼"
+
+msgid "Factory Defaults"
+msgstr "恢復原廠設定"
+
+msgid "Fan"
+msgstr "風扇"
+
+msgid "Fan Curves"
+msgstr "風扇曲線"
+
+msgid "Fan curve"
+msgstr "風扇曲線"
+
+msgid "Fan hysteresis"
+msgstr "風扇遲滯"
+
+msgid "Fans + Power"
+msgstr "自定義"
+
+msgid "Fans and Power"
+msgstr "風扇和電源"
+
+msgid "Fast"
+msgstr "快速"
+
+msgid "Fast only when plugged in"
+msgstr "接電源時才用高更新率"
+
+msgid "Fill All"
+msgstr "全部填滿"
+
+msgid "Firmware default"
+msgstr "韌體預設"
+
+msgid "Firmware minimum speed"
+msgstr "韌體最低轉速"
+
+msgid "Flicker-free Dimming"
+msgstr "不閃屏調光(Flicker-free Dimming)"
+
+msgid "Flow"
+msgstr "流動"
+
+msgid "Flux"
+msgstr "流動"
+
+msgid "Font"
+msgstr "字型"
+
+msgid "Font Size"
+msgstr "字型大小"
+
+msgid "GPU Fan Profile"
+msgstr "GPU 風扇設定檔"
+
+msgid "GPU Mode"
+msgstr "GPU 模式"
+
+msgid "GPU Power"
+msgstr "顯卡功耗"
+
+msgid "GPU Settings"
+msgstr "顯卡設定"
+
+msgid "GPU clocks"
+msgstr "GPU 時脈"
+
+msgid "GPU to CPU Dynamic Boost"
+msgstr "GPU 轉給 CPU 的動態加速"
+
+msgid "GPU: {0}  Fan: {1}"
+msgstr "GPU：{0}  風扇：{1}"
+
+msgid "Game Over"
+msgstr "遊戲結束"
+
+msgid "HDR Color Control"
+msgstr "HDR 色彩控制"
+
+msgid "Hazard"
+msgstr "命運"
+
+msgid "Help"
+msgstr "說明"
+
+msgid "High"
+msgstr "高"
+
+msgid "High performance plan"
+msgstr "高效能計畫"
+
+msgid "Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."
+msgstr "在它上面按住 Ctrl + Shift + Alt：拖曳移動，點擊切換預設組合，滾輪調整大小。"
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "按住 SHIFT 可同時拖曳所有點"
+
+msgid "Hysteresis Down"
+msgstr "遲滯（下降）"
+
+msgid "Hysteresis Up"
+msgstr "遲滯（上升）"
+
+msgid "Image Rotation"
+msgstr "圖像旋轉"
+
+msgid "Import Profile"
+msgstr "匯入設定檔"
+
+msgid "Inline"
+msgstr "線控"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "安裝 PawnIO 驅動（pawnio.eu）"
+
+msgid "Installed: {0}"
+msgstr "已安裝：{0}"
+
+msgid "Interfacing"
+msgstr "介面"
+
+msgid "Interval"
+msgstr "間隔"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "自動調節模式下，使用USB-C充電時持續關閉獨顯"
+
+msgid "Keep app window always on top"
+msgstr "視窗置頂"
+
+msgid "Key Bindings"
+msgstr "按鍵綁定"
+
+msgid "Keyboard"
+msgstr "鍵盤"
+
+msgid "Keyboard brightness"
+msgstr "鍵盤亮度"
+
+msgid "Keyboard light"
+msgstr "鍵盤燈"
+
+msgid "Keys"
+msgstr "按鍵"
+
+msgid "Keystone Sound"
+msgstr "Keystone 音效"
+
+msgid "LED Status Indicators"
+msgstr "LED狀態指示器"
+
+msgid "Labels"
+msgstr "標籤"
+
+msgid "Laptop Backlight"
+msgstr "背光"
+
+msgid "Laptop Keyboard"
+msgstr "鍵盤背光"
+
+msgid "Launch"
+msgstr "啟動程式"
+
+msgid "Left Stick Deadzones"
+msgstr "左搖桿死區"
+
+msgid "Left Trigger Deadzones"
+msgstr "左扳機(LT)死區"
+
+msgid "Legend"
+msgstr "圖例"
+
+msgid "Lid"
+msgstr "螢幕背蓋"
+
+msgid "Lift Off Distance"
+msgstr "響應高度(LOD)"
+
+msgid "Light and Windows"
+msgstr "燈光與 Windows"
+
+msgid "Lightbar"
+msgstr "燈條"
+
+msgid "Lighting"
+msgstr "亮度"
+
+msgid "Lighting Mode"
+msgstr "燈效模式"
+
+msgid "Limit"
+msgstr "上限"
+
+msgid "Load"
+msgstr "負載"
+
+msgid "Loading"
+msgstr "載入中"
+
+msgid "Lock Screen"
+msgstr "鎖定螢幕"
+
+msgid "Logo"
+msgstr "標誌"
+
+msgid "Low"
+msgstr "低"
+
+msgid "Low Battery Warning at"
+msgstr "低電量警告"
+
+msgid "Low battery alert"
+msgstr "低電量提醒"
+
+msgid "Manual"
+msgstr "手動"
+
+msgid "Max"
+msgstr "高"
+
+msgid "Max refresh rate for lower latency"
+msgstr "更高的更新率和更低延遲"
+
+msgid "Maximum"
+msgstr "上限"
+
+msgid "Medium"
+msgstr "中"
+
+msgid "Memory Clock Offset"
+msgstr "顯示卡記憶體偏移量(Offset)"
+
+msgid "Memory assigned to iGPU"
+msgstr "分配給 iGPU 的記憶體"
+
+msgid "Microphone"
+msgstr "麥克風"
+
+msgid "Mid"
+msgstr "中"
+
+msgid "Mid Fan Profile"
+msgstr "中間風扇設定檔"
+
+msgid "Mid Fan: {0}"
+msgstr "中間風扇：{0}"
+
+msgid "Minimum"
+msgstr "下限"
+
+msgid "Minute"
+msgstr "分鐘"
+
+msgid "Minutes"
+msgstr "分鐘"
+
+msgid "Mode"
+msgstr "性能模式"
+
+msgid "Motion Sync"
+msgstr "動態同步"
+
+msgid "Mouse"
+msgstr "滑鼠"
+
+msgid "Multi Zone"
+msgstr "多區"
+
+msgid "Multi Zone Strong"
+msgstr "多區強化"
+
+msgid "Multimedia"
+msgstr "多媒體"
+
+msgid "Music"
+msgstr "隨音樂變化"
+
+msgid "Mute Mic"
+msgstr "麥克風開關"
+
+msgid "Needs administrator"
+msgstr "需要系統管理員"
+
+msgid "Needs the PawnIO driver"
+msgstr "需要 PawnIO 驅動"
+
+msgid "Neutral"
+msgstr "中性"
+
+msgid "Never"
+msgstr "永不"
+
+msgid "New look"
+msgstr "新介面"
+
+msgid "New updates"
+msgstr "新的更新"
+
+msgid "No"
+msgstr "否"
+
+msgid "No changes yet"
+msgstr "還沒有改動"
+
+msgid "No new updates"
+msgstr "沒有新的更新"
+
+msgid "Noise Reduction"
+msgstr "降噪"
+
+msgid "None"
+msgstr "無"
+
+msgid "Normal"
+msgstr "正常"
+
+msgid "Not interested"
+msgstr "不感興趣"
+
+msgid "Now {0}, {1}"
+msgstr "目前 {0}，{1}"
+
+msgid "OK"
+msgstr "確定"
+
+msgid "Off"
+msgstr "關閉"
+
+msgid "On"
+msgstr "開"
+
+msgid "On Always"
+msgstr "一律開啟"
+
+msgid "On Battery"
+msgstr "使用電池時"
+
+msgid "On only when plugged in"
+msgstr "接電源時才開啟"
+
+msgid "One Zone"
+msgstr "單區"
+
+msgid "One time charge to 100%"
+msgstr "僅本次將電力充滿"
+
+msgid "Only with an external screen and the charger connected"
+msgstr "只在接上外接螢幕和充電器時有效"
+
+msgid "Open"
+msgstr "開啟視窗"
+
+msgid "Open GHelper_Rust window"
+msgstr "開啟GHelper_Rust視窗"
+
+msgid "Open log"
+msgstr "開啟日誌"
+
+msgid "Optimal Display Brightness"
+msgstr "最佳顯示亮度"
+
+msgid "Optimized"
+msgstr "自動調節"
+
+msgid "Other"
+msgstr "其他"
+
+msgid "Overdrive"
+msgstr "OD"
+
+msgid "Overlay"
+msgstr "效能監控"
+
+msgid "Overlay only in games"
+msgstr "只在遊戲中顯示"
+
+msgid "Performance"
+msgstr "性能設定"
+
+msgid "Performance mode"
+msgstr "效能模式"
+
+msgid "Phantom"
+msgstr "幻影"
+
+msgid "Picture"
+msgstr "圖片"
+
+msgid "Picture / Gif"
+msgstr "圖片/動圖"
+
+msgid "Platform (CPU + GPU)"
+msgstr "平台（CPU + GPU）"
+
+msgid "Play / Pause"
+msgstr "播放/暫停"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "請關閉「Windows設定」裡的「動態光效」"
+
+msgid "Polling Rate"
+msgstr "輪詢率"
+
+msgid "Power"
+msgstr "電源"
+
+msgid "Power Limits"
+msgstr "功率限制"
+
+msgid "Preset"
+msgstr "預設組合"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "防止 PCIe 裝置進入低功耗閒置狀態。\n若遇隨機當機或硬體無回應，建議啟用。"
+
+msgid "Primary"
+msgstr "主要"
+
+msgid "PrintScreen"
+msgstr "截圖"
+
+msgid "Profile"
+msgstr "設定檔"
+
+msgid "Program or link to open"
+msgstr "要開啟的程式或連結"
+
+msgid "Prompt Sound"
+msgstr "提示音"
+
+msgid "Quit"
+msgstr "退出"
+
+msgid "Racing"
+msgstr "競速"
+
+msgid "Rainbow"
+msgstr "彩虹"
+
+msgid "Ramp"
+msgstr "斜坡"
+
+msgid "Random"
+msgstr "隨機"
+
+msgid "React"
+msgstr "觸發"
+
+msgid "Read Limits"
+msgstr "讀取上限"
+
+msgid "Read from Windows"
+msgstr "由 Windows 讀取"
+
+msgid "Read from driver"
+msgstr "由驅動讀取"
+
+msgid "Read from firmware"
+msgstr "由韌體讀取"
+
+msgid "Readings over your game"
+msgstr "在遊戲上顯示讀數"
+
+msgid "Rear Light"
+msgstr "背面燈光"
+
+msgid "Refresh"
+msgstr "重新整理"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Rename"
+msgstr "重新命名"
+
+msgid "Repeat (ms)"
+msgstr "連發（毫秒）"
+
+msgid "Reset"
+msgstr "重設"
+
+msgid "Resolution"
+msgstr "解析度"
+
+msgid "Right Stick Deadzones"
+msgstr "右搖桿死區"
+
+msgid "Right Trigger Deadzones"
+msgstr "右扳機(RT)死區"
+
+msgid "Rog Logo"
+msgstr "ROG logo"
+
+msgid "Rotate 180°"
+msgstr "旋轉180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "開啟獨顯輸出獲得最佳幀數"
+
+msgid "Run on Startup"
+msgstr "開機時自動執行"
+
+msgid "Running Text"
+msgstr "跑馬燈文字"
+
+msgid "Saved, not applied"
+msgstr "已儲存，未套用"
+
+msgid "Saved, not applied yet"
+msgstr "已儲存，尚未套用"
+
+msgid "Scaling Quality"
+msgstr "縮放品質"
+
+msgid "Scan device IDs"
+msgstr "掃描裝置 ID"
+
+msgid "Scenery"
+msgstr "風景"
+
+msgid "Screen"
+msgstr "螢幕"
+
+msgid "Screenpad Brightness Down"
+msgstr "第二觸控螢幕亮度降低"
+
+msgid "Screenpad Brightness Up"
+msgstr "第二觸控螢幕亮度提高"
+
+msgid "Scrollwheel"
+msgstr "滾輪"
+
+msgid "Secondary"
+msgstr "次要"
+
+msgid "Send"
+msgstr "傳送"
+
+msgid "Serial"
+msgstr "序號"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "使用電池時設定為 {0}Hz，並在插上電源時恢復"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Shown in this preset"
+msgstr "這個組合顯示的項目"
+
+msgid "Shutdown"
+msgstr "關機時"
+
+msgid "Sidetone"
+msgstr "側音"
+
+msgid "Silent"
+msgstr "靜音"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Slash"
+msgstr "切割"
+
+msgid "Sleep"
+msgstr "睡眠時"
+
+msgid "Sleep animation"
+msgstr "睡眠動畫"
+
+msgid "Slow"
+msgstr "慢"
+
+msgid "Spectrogram"
+msgstr "頻譜圖"
+
+msgid "Spectrum"
+msgstr "光譜"
+
+msgid "Standard"
+msgstr "標準模式"
+
+msgid "Start"
+msgstr "啟動"
+
+msgid "Startup and shutdown animation"
+msgstr "開機與關機動畫"
+
+msgid "Static"
+msgstr "靜態恆亮"
+
+msgid "Stay awake with the lid closed"
+msgstr "闔上螢幕時不休眠"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Stop GPU Applications"
+msgstr "停止GPU相關程式"
+
+msgid "Stop NVIDIA services while the GPU is off"
+msgstr "顯示卡關閉時停止 NVIDIA 服務"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "切換至節能模式時，關閉所有正在使用獨顯的程式"
+
+msgid "Stop charging at"
+msgstr "充電到多少停止"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "根據獨顯狀態停止/啟動 NVIDIA 服務"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "在獨顯被停用時停止 NVIDIA 服務，\n並在獨顯啟用時自動重新啟動"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "防止 Windows Update 等背景工作\n使睡眠中的筆電發熱並消耗電池。"
+
+msgid "Straight"
+msgstr "水平"
+
+msgid "Strobe"
+msgstr "閃爍"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "使用電池時切換到，插入電源時切換到標準模式"
+
+msgid "Switch to FHD Mode"
+msgstr "切換到 FHD 模式"
+
+msgid "Switch to UHD Mode"
+msgstr "切換到 UHD 模式"
+
+msgid "Sync with laptop"
+msgstr "與筆電同步"
+
+msgid "Synchronize with mouse"
+msgstr "與滑鼠同步"
+
+msgid "System Default"
+msgstr "系統預設"
+
+msgid "Temp Limit"
+msgstr "溫度上限"
+
+msgid "Temperature Target"
+msgstr "溫度目標"
+
+msgid "Temperatures"
+msgstr "溫度"
+
+msgid "Test Layout"
+msgstr "測試佈局"
+
+msgid "Text"
+msgstr "文字"
+
+msgid "Thank You"
+msgstr "謝謝"
+
+msgid "The frame rate needs this app to run as administrator."
+msgstr "以系統管理員身分執行本程式才能顯示幀率。"
+
+msgid "They are closed at once, without saving"
+msgstr "會立刻關閉，不存檔"
+
+msgid "Time Format"
+msgstr "時間格式"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "使用電池時進入休眠的時間"
+
+msgid "Toggle Aura"
+msgstr "切換 Aura 模式"
+
+msgid "Toggle Fn-Lock"
+msgstr "切換 Fn-Lock"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "切換 mini-LED (若有支援)"
+
+msgid "Toggle Screen"
+msgstr "切換螢幕"
+
+msgid "Toggle Touchpad"
+msgstr "開關觸控板"
+
+msgid "Toggle Touchscreen"
+msgstr "切換螢幕觸控"
+
+msgid "Toggle overlay"
+msgstr "切換浮層"
+
+msgid "Transmission"
+msgstr "傳遞"
+
+msgid "Transparency"
+msgstr "透明度"
+
+msgid "Tray icon by performance mode"
+msgstr "匣圖示隨性能模式變色"
+
+msgid "Treat a USB-C charger as battery"
+msgstr "把 USB-C 充電器當作電池供電"
+
+msgid "Turbo"
+msgstr "極速"
+
+msgid "Turn off when idle, on battery"
+msgstr "閒置後關閉（使用電池）"
+
+msgid "Turn off when idle, plugged in"
+msgstr "閒置後關閉（接上電源）"
+
+msgid "Turned off"
+msgstr "已關閉"
+
+msgid "Ultimate"
+msgstr "獨顯輸出"
+
+msgid "Underglow"
+msgstr "底光"
+
+msgid "Undervolt"
+msgstr "降壓"
+
+msgid "Undervolting"
+msgstr "降壓"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "降壓是一項實驗性且有風險的功能，若設定的值過低，可能造成系統不穩定甚至無預警關機，建議可先嘗試較小的降壓數值，並點擊\"套用\"來測試適合你的使用狀況"
+
+msgid "Undo"
+msgstr "撤銷"
+
+msgid "Update Available"
+msgstr "有可用的更新"
+
+msgid "Updated"
+msgstr "已更新"
+
+msgid "Updates"
+msgstr "更新驅動"
+
+msgid "Use this curve"
+msgstr "套用這條曲線"
+
+msgid "Value"
+msgstr "數值"
+
+msgid "Version"
+msgstr "版本"
+
+msgid "Very High"
+msgstr "最高"
+
+msgid "Very Low"
+msgstr "最低"
+
+msgid "Vibration"
+msgstr "震動"
+
+msgid "Vibration Strength"
+msgstr "震動強度"
+
+msgid "Visual Mode"
+msgstr "色域模式"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "HDR開啟時不支援色域模式"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "筆電螢幕闔上時不支援色域模式"
+
+msgid "Visualizer Mode"
+msgstr "視覺化模式"
+
+msgid "Voice Prompt Language"
+msgstr "語音提示語言"
+
+msgid "Volume Down"
+msgstr "音量降低"
+
+msgid "Volume Mute"
+msgstr "靜音"
+
+msgid "Volume Up"
+msgstr "音量增加"
+
+msgid "Warm"
+msgstr "偏暖"
+
+msgid "Warmer"
+msgstr "較暖"
+
+msgid "Warmest"
+msgstr "最暖"
+
+msgid "Windows Power Mode"
+msgstr "Windows 電源模式"
+
+msgid "Windows and firmware"
+msgstr "Windows 與韌體"
+
+msgid "Windows power mode"
+msgstr "Windows 電源模式"
+
+msgid "Writes are locked"
+msgstr "已鎖定寫入"
+
+msgid "XG Mobile light"
+msgstr "XG Mobile 燈光"
+
+msgid "XGMobile toggle works only in Standard mode"
+msgstr "只有在標準模式才能切換 XG Mobile"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "Zone Mode"
+msgstr "Zone 模式"
+
+msgid "Zoom"
+msgstr "縮放"
+
+msgid "dGPU exclusive"
+msgstr "獨立顯卡"
+
+msgid "iGPU + dGPU"
+msgstr "內顯 + 獨顯"
+
+msgid "iGPU only"
+msgstr "僅限內顯"
+
+msgid "{0} to {1}"
+msgstr "{0} 改為 {1}"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "維持{0}Hz以節省電量"
+
+msgid "•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size"
+msgstr "•  Ctrl + Shift + Alt + O - 開關浮層\n•  Ctrl + Shift + Alt + 滑鼠拖曳 - 移動浮層\n•  Ctrl + Shift + Alt + 滑鼠點擊 - 切換模式\n•  Ctrl + Shift + Alt + 滾輪 - 調整浮層大小\n•  Ctrl + Shift + Alt + 按下滾輪 - 還原大小"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "中"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "關閉"
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "完整"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "詳細"
+
+msgctxt "Overlay"
+msgid "Inline"
+msgstr "單行"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "精簡"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "性能模式"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "啟動"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "恆亮"
+
+msgctxt "clocks"
+msgid "Clocks"
+msgstr "時脈"
+
+msgctxt "clocks"
+msgid "Memory"
+msgstr "顯示記憶體"
+
+msgctxt "extras"
+msgid "Boost"
+msgstr "動態加速"
+
+msgctxt "extras"
+msgid "CPU max"
+msgstr "CPU 溫度"
+
+msgctxt "extras"
+msgid "Cross load"
+msgstr "交叉負載"
+
+msgctxt "extras"
+msgid "Down"
+msgstr "降速"
+
+msgctxt "extras"
+msgid "GPU to CPU"
+msgstr "GPU 轉給 CPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "功耗"
+
+msgctxt "extras"
+msgid "Target"
+msgstr "溫度目標"
+
+msgctxt "extras"
+msgid "Up"
+msgstr "升速"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "跟隨螢幕"
+
+msgctxt "light"
+msgid "Audio Pulse"
+msgstr "音樂律動"
+
+msgctxt "light"
+msgid "Audio Spectrum"
+msgstr "音樂頻譜"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "自訂"
+
+msgctxt "light"
+msgid "Flash"
+msgstr "閃光"
+
+msgctxt "light"
+msgid "Gradient"
+msgstr "漸層"
+
+msgctxt "light"
+msgid "Heatmap"
+msgstr "溫度顏色"
+
+msgctxt "light"
+msgid "Highlight"
+msgstr "按鍵高亮"
+
+msgctxt "light"
+msgid "Laser"
+msgstr "雷射"
+
+msgctxt "light"
+msgid "Rain"
+msgstr "雨滴"
+
+msgctxt "light"
+msgid "Ripple"
+msgstr "漣漪"
+
+msgctxt "light"
+msgid "Star"
+msgstr "星光"
+
+msgctxt "light"
+msgid "Zone Test"
+msgstr "燈區測試"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "平衡"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "最佳效能"
