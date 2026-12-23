@@ -102,6 +102,7 @@ namespace GHelper
             panelPawnIO = new Panel();
             panelPower = new Panel();
             panelApplyPower = new Panel();
+            checkManualMode = new RCheckBox();
             checkApplyPower = new RCheckBox();
             panelCPU = new Panel();
             labelCPU = new Label();
@@ -1100,13 +1101,28 @@ namespace GHelper
             // panelApplyPower
             // 
             panelApplyPower.AutoSize = true;
+            panelApplyPower.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            panelApplyPower.Controls.Add(checkManualMode);
             panelApplyPower.Controls.Add(checkApplyPower);
             panelApplyPower.Dock = DockStyle.Top;
             panelApplyPower.Location = new Point(0, 804);
             panelApplyPower.Name = "panelApplyPower";
             panelApplyPower.Padding = new Padding(15);
-            panelApplyPower.Size = new Size(520, 76);
+            panelApplyPower.Size = new Size(520, 122);
             panelApplyPower.TabIndex = 9;
+            //
+            // checkManualMode
+            //
+            checkManualMode.BackColor = SystemColors.ControlLight;
+            checkManualMode.Dock = DockStyle.Top;
+            checkManualMode.Location = new Point(15, 61);
+            checkManualMode.Margin = new Padding(0);
+            checkManualMode.Name = "checkManualMode";
+            checkManualMode.Padding = new Padding(16, 6, 16, 6);
+            checkManualMode.Size = new Size(490, 46);
+            checkManualMode.TabIndex = 46;
+            checkManualMode.Text = "Use Manual mode";
+            checkManualMode.UseVisualStyleBackColor = false;
             // 
             // checkApplyPower
             // 
@@ -2205,6 +2221,7 @@ namespace GHelper
         private PictureBox pictureGPU;
         private Label labelGPU;
         private RCheckBox checkApplyPower;
+        private RCheckBox checkManualMode;
         private Panel panelGPUBoost;
         private Label labelGPUBoost;
         private Label labelGPUBoostTitle;

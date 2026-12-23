@@ -7,6 +7,8 @@
             { "mode_base", "_" },
             { "mode_name", "_" },
             { "powermode", "string" },
+            { "scheme", "string" },
+            { "scheme_usbc", "string" },
             { "limit_total", "int" },
             { "limit_slow", "int" },
             { "limit_fast", "int" },
@@ -30,6 +32,7 @@
             { "auto_boost", "int" },
             { "auto_apply", "int" },
             { "auto_apply_power", "int" },
+            { "manual_mode", "_" }, // Each new profile starts with the global setting.
             { "auto_uv", "_" },
             { "hysteresis_up", "int" },
             { "hysteresis_down", "int" }

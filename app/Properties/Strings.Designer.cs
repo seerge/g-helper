@@ -1548,6 +1548,15 @@ namespace GHelper.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use Manual mode.
+        /// </summary>
+        internal static string ManualMode {
+            get {
+                return ResourceManager.GetString("ManualMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Audio.
         /// </summary>
         internal static string MatrixAudio {

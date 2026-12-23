@@ -126,6 +126,7 @@ namespace GHelper.Mode
             if (!Modes.Exists(mode)) mode = 0;
 
             Modes.SetCurrent(mode);
+            bool manualMode = AppConfig.IsManualModeRequired();
 
             settings.ShowMode(mode);
 
@@ -155,7 +156,7 @@ namespace GHelper.Mode
                     ct.ThrowIfCancellationRequested();
 
                     if (AppConfig.Is("status_mode")) Program.acpi.DeviceSet(AsusACPI.StatusMode, [0x00, Modes.GetBase(mode) == AsusACPI.PerformanceSilent ? (byte)0x02 : (byte)0x03], "StatusMode");
-                    Program.acpi.SetPerformanceMode(AppConfig.IsManualModeRequired() ? AsusACPI.PerformanceManual : Modes.GetBase(mode));
+                    Program.acpi.SetPerformanceMode(manualMode ? AsusACPI.PerformanceManual : Modes.GetBase(mode));
 
                     SetGPUClocks();
 
