@@ -1,4 +1,4 @@
-﻿using GHelper.Display;
+using GHelper.Display;
 using GHelper.Gpu.NVidia;
 using GHelper.Helpers;
 using GHelper.USB;
@@ -200,6 +200,15 @@ namespace GHelper.Gpu
                         {
                             settings.LockGPUModes(Properties.Strings.RestartingNVServices);
                             await Task.Delay(TimeSpan.FromMilliseconds(AppConfig.Get("nv_delay", 5000)));
+
+                            // Services must be restarted only after the GPU is powered on and ready.
+                            // If they start too early, display container stays without GPU and
+                            // brightness / NVIDIA Control Panel stop working
+                            var watch = Stopwatch.StartNew();
+                            bool gpuReady = await HardwareControl.WaitForGpuReady(45000);
+                            Logger.WriteLine($"GPU ready before NV restart: {gpuReady} ({watch.ElapsedMilliseconds} ms)");
+                            if (gpuReady) await Task.Delay(2000);
+
                             if (AppConfig.IsNVPlatform()) NvidiaGpuControl.RestartNVService();
                             else NvidiaGpuControl.RestartNvContainer();
                             nvRestartPending = false;

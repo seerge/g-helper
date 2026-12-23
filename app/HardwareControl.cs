@@ -1097,6 +1097,28 @@ public static class HardwareControl
         }
     }
 
+    public static async Task<bool> WaitForGpuReady(int timeoutMs = 45000, int intervalMs = 1000)
+    {
+        var watch = Stopwatch.StartNew();
+        long pnpSince = -1;
+
+        while (watch.ElapsedMilliseconds < timeoutMs)
+        {
+            bool present = DeviceHelper.IsDgpuPresent();
+            if (!present) pnpSince = -1;
+            else if (pnpSince < 0) pnpSince = watch.ElapsedMilliseconds;
+
+            // nvidia-smi answers only when the driver has initialized the GPU.
+            // If it is not available, treat GPU as ready after 8s in OK state
+            if (present && (NvidiaGpuControl.IsGpuReady() || watch.ElapsedMilliseconds - pnpSince >= 8000))
+                return true;
+
+            await Task.Delay(intervalMs);
+        }
+
+        return false;
+    }
+
     public static void RecreateGpuControl()
     {
         if (AppConfig.NoGpu()) return;
