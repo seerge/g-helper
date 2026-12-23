@@ -1,7 +1,9 @@
 //! `Extra` 窗口里按机型出现的设置：状态灯、数字键盘、开合提示音、环境光、CPU 核心数和
 //! 核显显存（`Extra.cs`、`NumberPad.cs`、`Keystone.cs`、`IntelVram.cs`）。
 
-use crate::control::{Action, Control, Proposal, accepted_proof, differs, immediate, not_reported};
+use crate::control::{
+    Action, Control, Proposal, Undo, accepted_proof, differs, immediate, not_reported,
+};
 use crate::registry::{self, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use crate::screen::Choice;
 use crate::snapshot::wide;
@@ -263,7 +265,7 @@ impl Control {
                 what,
                 on_or_off(was),
                 on_or_off(now),
-                Some(Action::Option(undo)),
+                Undo::To(Action::Option(undo)),
                 run,
             ))
         };
@@ -332,7 +334,7 @@ impl Control {
                     t!("CPU cores", "CPU 核心數", "CPU 核心数"),
                     name(p, e),
                     name(limits.p_min + p_index, limits.e_min + e_index),
-                    None,
+                    Undo::Never,
                     move |control: &Control| control.write_steps(steps),
                 ))
             }
@@ -349,7 +351,7 @@ impl Control {
                     t!("Memory for the integrated GPU", "內顯記憶體", "核显显存"),
                     label(menu.selected_index).unwrap_or_default(),
                     after,
-                    Some(Action::Option(Choice::Vram(menu.selected_index as i32))),
+                    Undo::To(Action::Option(Choice::Vram(menu.selected_index as i32))),
                     move |control| control.write_vram(index as usize),
                 ))
             }

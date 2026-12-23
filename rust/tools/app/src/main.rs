@@ -1,4 +1,5 @@
-#![cfg_attr(windows, windows_subsystem = "windows")]
+// 测试是控制台程序：窗口程序没有人等它结束，也就看不到结果。
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod ally;
 #[cfg_attr(not(windows), allow(dead_code))]

@@ -5,6 +5,7 @@ import { Swatch, ColorLayer } from "color.slint";
 import { Plot } from "chart.slint";
 import { GadgetButton } from "gadget.slint";
 import { DonateBadge } from "donate.slint";
+import { Clocks, Count, FocusHome, Grip, Hit, Power, Slide } from "input.slint";
 
 export global Tone {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -125,7 +126,7 @@ export component Act inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea {
+    touch := Hit {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -166,6 +167,8 @@ export component Pick inherits Rectangle {
     property <float> at: root.held ? root.drag : root.shown;
     animate at { enabled: Tone.moves && !root.held; duration: 320ms; easing: spring(0.18); }
     property <length> squeeze: touch.pressed && (root.held || touch.over == root.shown) ? 3.5px : 2px;
+    // 选中的文字要留在胶囊框内：最长的一个放不下时，一起缩小字号，还放不下才缩短。
+    property <length> size: 12.5px * Math.clamp((root.cell - 8px) / names.preferred-width, 0.84, 1);
     animate squeeze { enabled: Tone.moves; duration: 120ms; easing: ease-out; }
 
     changed index => { root.wanted = -1; }
@@ -187,6 +190,14 @@ export component Pick inherits Rectangle {
         v < 0 ? v * 0.18 : v > root.last ? root.last + (v - root.last) * 0.18 : v
     }
 
+    // 只用来量宽度。写明位置以后不影响外面的布局。
+    Rectangle {
+        x: 0px;
+        visible: false;
+        names := VerticalLayout {
+            for text in root.model: T { text: text; font-size: 12.5px; font-weight: 600; accessible-role: none; }
+        }
+    }
     if root.shown >= 0: Rectangle {
         x: root.at * root.cell + root.squeeze;
         y: root.squeeze;
@@ -209,13 +220,12 @@ export component Pick inherits Rectangle {
         accessible-enabled: root.enabled;
         accessible-action-default => { root.choose(i); }
         T {
-            // 选中的文字留在胶囊框内。
-            x: under ? 4px : 0px;
-            width: parent.width - 2 * self.x;
+            x: 4px;
+            width: parent.width - 8px;
             text: text;
             horizontal-alignment: center;
             overflow: elide;
-            font-size: 12.5px;
+            font-size: root.size;
             font-weight: under ? 600 : 400;
             color: under || (touch.has-hover && touch.over == i) ? Tone.ink : Tone.quiet;
             opacity: !root.enabled && !under ? 0.6 : touch.pressed && !root.held && touch.over == i && !under ? 0.6 : 1;
@@ -233,7 +243,7 @@ export component Pick inherits Rectangle {
             border-color: Tone.cpu;
         }
     }
-    touch := TouchArea {
+    touch := Grip {
         enabled: root.enabled;
         mouse-cursor: root.held ? grabbing : pointer;
         property <int> over: min(root.last, max(0, floor(self.mouse-x / root.cell)));
@@ -249,23 +259,18 @@ export component Pick inherits Rectangle {
                 touch.before = touch.mouse-x;
             }
         }
-        pointer-event(event) => {
-            if (event.button != PointerEventButton.left) { return; }
-            if (event.kind == PointerEventKind.down) {
-                self.ready = self.over == root.shown;
-            } else if (event.kind == PointerEventKind.up) {
-                if (root.held) {
-                    // 甩动时多算约 0.2 秒的惯性距离。
-                    root.wanted = min(root.last, max(0, round(root.drag + self.speed * 8)));
-                    root.held = false;
-                    if (root.wanted != root.index) { root.selected(root.wanted); } else { root.wanted = -1; }
-                } else if (self.has-hover) {
-                    root.choose(self.over);
-                }
-            } else if (event.kind == PointerEventKind.cancel) {
+        grabbed => { self.ready = self.over == root.shown; }
+        released => {
+            if (root.held) {
+                // 甩动时多算约 0.2 秒的惯性距离。
+                root.wanted = min(root.last, max(0, round(root.drag + self.speed * 8)));
                 root.held = false;
+                if (root.wanted != root.index) { root.selected(root.wanted); } else { root.wanted = -1; }
+            } else if (self.has-hover) {
+                root.choose(self.over);
             }
         }
+        dropped => { root.held = false; }
         moved => {
             if (!self.pressed || !self.ready) { return; }
             if (!root.held && abs((self.mouse-x - self.pressed-x) / 1px) > 3) {
@@ -279,54 +284,19 @@ export component Pick inherits Rectangle {
     }
 }
 
-export component Range inherits Rectangle {
-    in property <float> minimum;
-    in property <float> maximum: 100;
-    in property <float> step: 1;
-    in property <float> actual;
-    in property <string> label;
-    in property <bool> enabled: true;
+export component Range inherits Slide {
     in property <color> accent: Tone.ink;
     // 从零点向两侧填充，用于时钟偏移。
     in property <bool> centred: false;
-    out property <float> value: root.actual;
+    pause: 700ms;
     // 旋钮位置：按住时逐点跟随指针，数值仍按步长取整；松开后弹到取整后的位置。
     property <bool> held;
     property <float> raw;
     property <float> shown: root.held ? root.raw : root.value;
     animate shown { enabled: Tone.moves && !root.held; duration: 280ms; easing: spring(0.12); }
-    callback committed(float);
     height: 22px;
-    property <bool> settled: !App.dialog.open;
-    changed actual => { root.value = root.actual; }
-    changed settled => { root.value = root.actual; }
-    pure function at(v: float) -> length { (root.width - 12px) * ((v - root.minimum) / (root.maximum - root.minimum)).clamp(-0.02, 1.02) + 6px }
-    function nudge(by: float) {
-        root.value = (root.value + by).clamp(root.minimum, root.maximum);
-        commit.restart();
-    }
-    accessible-role: slider;
-    accessible-label: root.label;
-    accessible-value: root.value;
-    accessible-value-minimum: root.minimum;
-    accessible-value-maximum: root.maximum;
-    accessible-value-step: root.step;
-    accessible-enabled: root.enabled;
-    accessible-action-set-value(v) => {
-        if (v.is-float()) {
-            root.value = v.to-float().clamp(root.minimum, root.maximum);
-            if (root.value != root.actual) { root.committed(root.value); }
-        }
-    }
-    // 连按方向键时，停下来才提交。
-    commit := Timer {
-        interval: 700ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            if (root.value != root.actual) { root.committed(root.value); }
-        }
-    }
+    pressed: touch.pressed;
+    pure function at(v: float) -> length { (root.width - 12px) * root.part(v).clamp(-0.02, 1.02) + 6px }
     Rectangle { x: 6px; width: parent.width - 12px; height: 2px; background: Tone.line; }
     Rectangle {
         x: root.centred ? min(root.at(0), root.at(root.shown)) : 6px;
@@ -344,40 +314,31 @@ export component Range inherits Rectangle {
         height: 18px + self.grown;
         border-radius: 5px;
         background: Tone.raised;
-        border-width: touch.has-hover || focus.has-focus || root.held ? 2px : 1.5px;
-        border-color: focus.has-focus ? Tone.cpu : root.value != root.actual && !root.held ? Tone.ask : Tone.ink;
+        border-width: touch.has-hover || root.focused || root.held ? 2px : 1.5px;
+        border-color: root.focused ? Tone.cpu : root.value != root.actual && !root.held ? Tone.ask : Tone.ink;
         opacity: root.enabled ? 1 : 0.4;
     }
-    focus := FocusScope {
-        enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.nudge(-root.step); return accept; }
-            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.nudge(root.step); return accept; }
-            reject
-        }
-    }
-    touch := TouchArea {
+    touch := Grip {
         enabled: root.enabled;
         // 抓住旋钮时保留指针与旋钮的距离，不会跳一下。
         property <length> grip;
-        function place() {
-            root.raw = root.minimum + (self.mouse-x - self.grip - 6px) / (root.width - 12px) * (root.maximum - root.minimum);
-            root.value = ((root.raw.clamp(root.minimum, root.maximum) / root.step).round() * root.step);
+        function follow() {
+            root.raw = root.value-at((self.mouse-x - self.grip - 6px) / (root.width - 12px));
+            root.place(root.raw);
         }
-        moved => { if (self.pressed) { self.place(); } }
-        pointer-event(event) => {
-            if (event.button != PointerEventButton.left) { return; }
-            if (event.kind == PointerEventKind.down) {
-                self.grip = abs((self.mouse-x - root.at(root.value)) / 1px) <= 9 ? self.mouse-x - root.at(root.value) : 0px;
-                self.place();
-                root.held = true;
-            } else if (event.kind == PointerEventKind.up) {
-                root.held = false;
-                if (root.value != root.actual) { root.committed(root.value); }
-            } else if (event.kind == PointerEventKind.cancel) {
-                root.held = false;
-                root.value = root.actual;
-            }
+        moved => { if (self.pressed) { self.follow(); } }
+        grabbed => {
+            self.grip = abs((self.mouse-x - root.at(root.value)) / 1px) <= 9 ? self.mouse-x - root.at(root.value) : 0px;
+            self.follow();
+            root.held = true;
+        }
+        released => {
+            root.held = false;
+            root.commit();
+        }
+        dropped => {
+            root.held = false;
+            root.reset();
         }
     }
 }
@@ -398,46 +359,38 @@ component Group inherits VerticalLayout {
 }
 
 // 可以直接输入，也可以每次加减 10；0 为关闭。
-component Amount inherits HorizontalLayout {
+component Amount inherits Count {
     in property <string> label;
     in property <string> unit;
-    in property <int> maximum;
-    in property <int> actual;
-    in property <bool> enabled: true;
-    callback committed(int);
-    property <int> now: root.actual;
-    changed actual => { root.now = root.actual; root.show(); }
-    function show() { edit.text = root.now == 0 ? "" : root.now; }
-    function set(to: int) {
-        root.now = Math.clamp(to, 0, root.maximum);
-        root.show();
-        root.committed(root.now);
-    }
-    function commit() {
-        if (edit.text == "") { if (root.now != 0) { root.set(0); } }
-        else if (edit.text.is-float() && edit.text.to-float() != root.now) { root.set(edit.text.to-float().clamp(0, root.maximum)); }
-        else { root.show(); }
-    }
-    init => { root.show(); }
-    spacing: 6px;
+    step: 10;
+    empty: 0;
+    digits: self.now == 0 ? "" : self.now;
+    idle: self.digits;
     height: 30px;
-    edit := LineEdit {
-        horizontal-stretch: 1;
-        accessible-label: root.label;
-        enabled: root.enabled;
-        input-type: number;
-        placeholder-text: @tr("Off");
-        accepted => { root.commit(); }
-        changed has-focus => { if (!self.has-focus) { root.commit(); } }
+    HorizontalLayout {
+        spacing: 6px;
+        LineEdit {
+            horizontal-stretch: 1;
+            accessible-label: root.label;
+            enabled: root.enabled;
+            input-type: number;
+            placeholder-text: @tr("Off");
+            text <=> root.text;
+            edited => { root.edited(); }
+            accepted => { root.take(); self.select-all(); }
+            key-pressed(event) => { root.key(event) }
+            changed has-focus => { root.focus-changed(self.has-focus); }
+        }
+        T { text: root.unit; color: Tone.quiet; }
+        Act { width: 32px; height: 30px; text: "−"; enabled: root.enabled; clicked => { root.move(-1); } }
+        Act { width: 32px; height: 30px; text: "+"; enabled: root.enabled; clicked => { root.move(1); } }
     }
-    T { text: root.unit; color: Tone.quiet; }
-    Act { width: 32px; height: 30px; text: "−"; enabled: root.enabled; clicked => { root.set(root.now - 10); } }
-    Act { width: 32px; height: 30px; text: "+"; enabled: root.enabled; clicked => { root.set(root.now + 10); } }
 }
 
 // 名称、滑杆和数值排成一行。
 component Dial inherits HorizontalLayout {
     in property <string> name;
+    in property <string> label: root.name;
     in property <string> unit;
     // 代替数值和单位的文字。
     in property <string> shown;
@@ -447,25 +400,27 @@ component Dial inherits HorizontalLayout {
     in property <int> maximum;
     in property <int> step: 1;
     in property <int> actual;
+    in property <bool> waits;
     in property <bool> centred;
     in property <bool> enabled: true;
     in property <color> accent: Tone.ink;
-    out property <int> value: range.value;
-    callback committed(int);
+    in-out property <float> value <=> range.value;
+    callback committed <=> range.committed;
+    callback scrolled <=> range.scrolled;
     spacing: 8px;
     height: 24px;
     T { width: 66px; text: root.name; font-size: 12px; color: Tone.quiet; overflow: elide; }
     range := Range {
         horizontal-stretch: 1;
-        label: root.name;
+        label: root.label;
         minimum: root.minimum;
         maximum: root.maximum;
         step: root.step;
         actual: root.actual;
+        waits: root.waits;
         centred: root.centred;
         enabled: root.enabled;
         accent: root.accent;
-        committed(v) => { root.committed(v); }
     }
     T {
         width: 62px;
@@ -476,26 +431,17 @@ component Dial inherits HorizontalLayout {
     }
 }
 
-// 一项附加数值，外形与 Dial 相同。
-component ExtraDial inherits HorizontalLayout {
+component ExtraDial inherits Dial {
     in property <Extra> item;
-    in property <color> tint;
-    in property <bool> enabled: true;
-    spacing: 8px;
-    height: 24px;
-    T { width: 66px; text: Words.brief(root.item.id); font-size: 12px; color: Tone.quiet; overflow: elide; }
-    range := Range {
-        horizontal-stretch: 1;
-        label: Words.extra(root.item.id);
-        minimum: root.item.minimum;
-        maximum: root.item.maximum;
-        step: root.item.step;
-        actual: root.item.value;
-        enabled: root.enabled;
-        accent: root.tint;
-        committed(v) => { App.act("extra", root.item.id, v); }
-    }
-    T { width: 62px; horizontal-alignment: right; font-size: 12px; overflow: elide; text: Words.amount(root.item, range.value); }
+    name: Words.brief(root.item.id);
+    label: Words.extra(root.item.id);
+    shown: Words.amount(root.item, self.value);
+    minimum: root.item.minimum;
+    maximum: root.item.maximum;
+    step: root.item.step;
+    actual: root.item.value;
+    waits: root.item.waits;
+    committed(v) => { App.act("extra", root.item.id, v); }
 }
 
 component Entry inherits Rectangle {
@@ -613,7 +559,7 @@ export component Switch inherits Rectangle {
         }
         Rectangle { visible: parent.has-focus; border-width: 1px; border-color: Tone.ink; border-radius: 3px; }
     }
-    touch := TouchArea {
+    touch := Grip {
         enabled: root.enabled;
         mouse-cursor: pointer;
         property <bool> dragged;
@@ -621,16 +567,9 @@ export component Switch inherits Rectangle {
             if (self.pressed && abs((self.mouse-x - self.pressed-x) / 1px) > 5) { self.dragged = true; }
             if (self.pressed && self.dragged) { root.flipped = (self.mouse-x > self.pressed-x) != root.checked; }
         }
-        pointer-event(event) => {
-            if (event.button != PointerEventButton.left) { return; }
-            if (event.kind == PointerEventKind.down) {
-                self.dragged = false;
-            } else if (event.kind == PointerEventKind.up) {
-                if (self.dragged ? root.flipped : self.has-hover) { root.flip(); }
-            } else if (event.kind == PointerEventKind.cancel) {
-                root.flipped = false;
-            }
-        }
+        grabbed => { self.dragged = false; }
+        released => { if (self.dragged ? root.flipped : self.has-hover) { root.flip(); } }
+        dropped => { root.flipped = false; }
     }
 }
 
@@ -673,9 +612,9 @@ component Gauge inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Hit { mouse-cursor: pointer; clicked => { root.clicked(); } }
     // 与经典界面一样，点转速切换转速和百分比。
-    if root.rpm != "": TouchArea {
+    if root.rpm != "": Hit {
         x: speed.x; y: speed.y; width: speed.preferred-width; height: speed.preferred-height;
         mouse-cursor: pointer;
         clicked => { App.act("fan-rpm", 0, 0); }
@@ -731,7 +670,31 @@ export component ModeBox inherits ComboBox {
     callback chosen(int);
     current-index: self.actual;
     changed actual => { self.current-index = self.actual; }
+    property <int> refused: App.refused;
+    changed refused => { self.current-index = self.actual; }
     selected => { self.chosen(self.current-index); }
+}
+
+// 名称在上面的下拉列表。
+component Listed inherits VerticalLayout {
+    in property <string> label;
+    in property <[string]> model;
+    in property <int> actual;
+    in property <bool> enabled;
+    callback chosen(int);
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    spacing: 3px;
+    T { text: root.label; font-size: 12px; color: Tone.quiet; overflow: elide; }
+    ModeBox {
+        height: 30px;
+        min-width: 0px;
+        accessible-label: root.label;
+        model: root.model;
+        actual: root.actual;
+        enabled: root.enabled;
+        chosen(i) => { root.chosen(i); }
+    }
 }
 
 // 问题和说明从底部盖上来，高度随文字增长。
@@ -800,7 +763,7 @@ export component ModernPanel inherits Window {
         level == 1 ? @tr("Confirmed") : level == 2 ? @tr("Firmware default") : level == 3 ? @tr("Applied") : @tr("Saved, not applied yet")
     }
 
-    keys := FocusScope {
+    keys := FocusHome {
         key-pressed(event) => {
             if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
             if (event.text == Key.Escape && !App.dialog.open) { App.open-window("hide"); return accept; }
@@ -815,10 +778,10 @@ export component ModernPanel inherits Window {
             height: 18px;
             spacing: 8px;
             T { text: App.status.model; font-weight: 600; horizontal-stretch: 1; overflow: elide; min-width: 0px; }
-            T { text: App.status.power-flow; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
-            if App.status.charge > 0: T {
-                text: @tr("Battery") + " " + App.status.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
-                if App.status.health != "": Tooltip { Hint { text: @tr("Battery Health") + ": " + App.status.health; } }
+            T { text: App.gauges.power-flow; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
+            if App.gauges.charge > 0: T {
+                text: @tr("Battery") + " " + App.gauges.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
+                if App.gauges.health != "": Tooltip { Hint { text: @tr("Battery Health") + ": " + App.gauges.health; } }
             }
         }
         HorizontalLayout {
@@ -827,13 +790,13 @@ export component ModernPanel inherits Window {
             Gauge {
                 horizontal-stretch: 1;
                 name: "CPU"; fan: 0; tint: Tone.cpu; points: App.cpu-curve;
-                temp: App.status.cpu-temp; rpm: App.status.cpu-fan-text; percent: App.cpu-fan-percent;
+                temp: App.gauges.cpu-temp; rpm: App.gauges.cpu-fan; percent: App.cpu-fan-percent;
                 clicked => { App.open-window("cpu"); }
             }
             if !App.status.no-gpu: Gauge {
                 horizontal-stretch: 1;
                 name: "GPU"; fan: 1; tint: Tone.gpu; points: App.gpu-curve;
-                temp: App.status.gpu-temp; rpm: App.status.gpu-fan-text; percent: App.gpu-fan-percent;
+                temp: App.gauges.gpu-temp; rpm: App.gauges.gpu-fan; percent: App.gpu-fan-percent;
                 clicked => { App.open-window("gpu"); }
             }
         }
@@ -968,10 +931,12 @@ export component ModernPanel inherits Window {
         }
         if App.status.visual-supported && Words.visual-blocked(App.status) != "": Line {
             title: @tr("Visual Mode");
+            // 有的语言要两三行。
+            height: max(30px, reason.preferred-height);
             Rectangle {
                 horizontal-stretch: 1;
-                T { width: 100%; height: 100%; vertical-alignment: center; wrap: word-wrap; overflow: elide; font-size: 11.5px; color: Tone.quiet; text: Words.visual-blocked(App.status); }
-                TouchArea { enabled: App.status.screen-on; clicked => { App.act("force-visual", 0, 0); } }
+                reason := T { width: 100%; height: 100%; vertical-alignment: center; wrap: word-wrap; font-size: 11.5px; color: Tone.quiet; text: Words.visual-blocked(App.status); }
+                Hit { enabled: App.status.screen-on; clicked => { App.act("force-visual", 0, 0); } }
             }
         }
         if App.status.visual-supported && Words.visual-blocked(App.status) == "": Line {
@@ -1037,7 +1002,7 @@ export component ModernPanel inherits Window {
             Pick {
                 horizontal-stretch: 1;
                 label: @tr("Keyboard brightness");
-                model: [@tr("Off"), @tr("Low"), @tr("Medium"), @tr("High")];
+                model: [@tr("Off"), @tr("Low"), @tr("Mid"), @tr("Max")];
                 index: App.status.key-level;
                 enabled: root.on;
                 selected(i) => { App.act("key-level", i, 0); }
@@ -1103,7 +1068,11 @@ export component ModernPanel inherits Window {
                     minimum: 40;
                     step: 5;
                     actual: App.status.charge-limit;
+                    waits: App.waits.charge;
                     enabled: root.on;
+                    beside(limit, by) => { Words.limit-beside(App.status, limit, by) }
+                    property <int> written: App.charge-writes;
+                    changed written => { self.settle(); }
                     committed(v) => { App.act("charge", v, 0); }
                 }
             }
@@ -1185,7 +1154,7 @@ export component ModernWindow inherits Window {
     changed covered => { if (!self.covered) { keys.focus(); } }
     property <color> fan-tint: root.fan == 0 ? Tone.cpu : root.fan == 1 ? Tone.gpu : root.fan == 3 ? #e08a00 : Tone.cpu;
 
-    keys := FocusScope {
+    keys := FocusHome {
         key-pressed(event) => {
             if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
             if (event.text == Key.Escape && !App.dialog.open) { App.open-window("close"); return accept; }
@@ -1255,7 +1224,7 @@ export component ModernWindow inherits Window {
                             min-height: 130px;
                             property <[string]> speeds: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
                             // 点纵轴切换转速和百分比。
-                            TouchArea { x: 0; width: 38px; mouse-cursor: pointer; clicked => { App.act("chart-rpm", 0, 0); } }
+                            Hit { x: 0; width: 38px; mouse-cursor: pointer; clicked => { App.act("chart-rpm", 0, 0); } }
                             for i in 6: T {
                                 x: 0; y: plot.y + plot.height * (1 - i / 5) - 8px; width: 34px; height: 16px;
                                 horizontal-alignment: right;
@@ -1276,7 +1245,7 @@ export component ModernWindow inherits Window {
                                 floor-label: @tr("Firmware minimum speed");
                                 floor-ink: Tone.quiet;
                                 trail: root.fan == 0 ? App.cpu-trail : root.fan == 1 ? App.gpu-trail : root.fan == 2 ? App.mid-trail : [];
-                                live-temp: root.fan == 3 ? -1 : root.fan != 1 ? App.status.cpu-temp : App.status.gpu-temp;
+                                live-temp: root.fan == 3 ? -1 : root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp;
                                 live-percent: root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1;
                                 accent: App.status.curves-used ? root.fan-tint : Tone.quiet;
                                 grid-color: Tone.line.with-alpha(0.7);
@@ -1300,7 +1269,7 @@ export component ModernWindow inherits Window {
                             note := Rectangle {
                                 visible: self.show;
                                 property <bool> show: area.tip >= 0 || (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1) >= 0;
-                                property <float> temp: area.tip >= 0 ? plot.points[area.tip].temp : max(20, root.fan != 1 ? App.status.cpu-temp : App.status.gpu-temp);
+                                property <float> temp: area.tip >= 0 ? plot.points[area.tip].temp : max(20, root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp);
                                 property <float> percent: area.tip >= 0 ? plot.points[area.tip].percent : (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1);
                                 x: (plot.x + plot.width * (self.temp - 20) / 90 + 14px).min(parent.width - self.width);
                                 y: (plot.y + plot.height * (1 - self.percent / 100) - 32px).max(0px);
@@ -1312,7 +1281,7 @@ export component ModernWindow inherits Window {
                                     font-size: 12px;
                                     color: Tone.on-accent;
                                     text: area.tip >= 0 ? Words.temp(note.temp) + ", " + App.speed-label(root.fan, note.percent, App.chart-rpm)
-                                        : @tr("Now {0}, {1}", Words.temp(note.temp), root.fan == 0 ? App.status.cpu-fan-text : root.fan == 1 ? App.status.gpu-fan-text : App.status.mid-fan-text);
+                                        : @tr("Now {0}, {1}", Words.temp(note.temp), root.fan == 0 ? App.gauges.cpu-fan : root.fan == 1 ? App.gauges.gpu-fan : App.gauges.mid-fan);
                                 }
                             }
                         }
@@ -1334,7 +1303,6 @@ export component ModernWindow inherits Window {
                             if App.status.power-known: Group {
                                 title: @tr("CPU power limit");
                                 proof: !App.status.smu-power ? "" : !App.status.pawn ? @tr("Needs the PawnIO driver") : !App.status.admin ? @tr("Needs administrator") : "";
-                                // 两个滑杆互相推动：sPPT 不低于 SPL，CPU 上限不高于平台功耗。
                                 Dial {
                                     name: App.status.second-cpu ? "CPU + GPU" : App.status.amd ? "SPL" : "PL1";
                                     unit: " W";
@@ -1342,8 +1310,12 @@ export component ModernWindow inherits Window {
                                     maximum: App.status.total-max;
                                     accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
                                     actual: App.status.power-total;
+                                    waits: App.waits.power;
+                                    value <=> Power.total;
+                                    init => { self.value = self.actual; }
                                     enabled: root.on && App.status.total-known;
-                                    committed(v) => { App.act("power-limit", v, App.status.second-cpu ? min(v, App.status.power-slow) : max(v, App.status.power-slow)); }
+                                    scrolled => { Power.total-moved(); }
+                                    committed => { Power.total-moved(); Power.save(); }
                                 }
                                 Dial {
                                     name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT" : "PL2";
@@ -1352,10 +1324,27 @@ export component ModernWindow inherits Window {
                                     maximum: App.status.second-max;
                                     accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
                                     actual: App.status.power-slow;
+                                    waits: App.waits.power;
+                                    value <=> Power.second;
+                                    init => { self.value = self.actual; }
                                     enabled: root.on;
-                                    committed(v) => { App.act("power-limit", App.status.second-cpu ? max(v, App.status.power-total) : min(v, App.status.power-total), v); }
+                                    scrolled => { Power.second-moved(); }
+                                    committed => { Power.second-moved(); Power.save(); }
                                 }
-                                for row in App.cpu-extras: ExtraDial { item: row; tint: App.status.apply-power ? Tone.cpu : Tone.quiet; enabled: root.on; }
+                                for row in App.fast-power: ExtraDial {
+                                    item: row;
+                                    value <=> Power.fast;
+                                    init => { self.value = self.actual; }
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    enabled: root.on;
+                                    scrolled => { Power.fast-moved(); }
+                                    committed => { Power.fast-moved(); Power.save(); }
+                                }
+                                for row in App.cpu-extras: ExtraDial {
+                                    item: row;
+                                    accent: App.status.apply-power ? Tone.cpu : Tone.quiet;
+                                    enabled: root.on;
+                                }
                                 Switch {
                                     text: @tr("Apply Power Limits");
                                     checked: App.status.apply-power;
@@ -1419,37 +1408,57 @@ export component ModernWindow inherits Window {
                                 title: App.status.gpu-short != "" ? App.status.gpu-short : @tr("GPU clocks");
                                 level: 1;
                                 proof: !App.status.admin ? @tr("Needs administrator") : @tr("Read from driver");
-                                for row in App.status.no-offsets ? [
-                                    { id: 2, name: @tr("Limit"), min: App.status.clock-min, max: 3000, step: 5 },
-                                ] : [
-                                    { id: 0, name: @tr("Core"), min: App.status.core-min, max: App.status.core-max, step: 5 },
-                                    { id: 1, name: @tr("clocks" => "Memory"), min: App.status.memory-min, max: App.status.memory-max, step: 5 },
-                                    { id: 2, name: @tr("Limit"), min: App.status.clock-min, max: 3000, step: 5 },
-                                ]: Dial {
-                                    name: row.name;
+                                if !App.status.no-offsets: Dial {
+                                    name: @tr("Core");
                                     unit: " MHz";
-                                    minimum: row.min;
-                                    maximum: row.max;
-                                    step: row.step;
-                                    centred: row.id < 2;
-                                    none: row.id == 2 && self.value >= 3000;
-                                    accent: row.id == 2 && self.value >= 3000 ? Tone.quiet : Tone.gpu;
-                                    actual: row.id == 0 ? App.status.gpu-core : row.id == 1 ? App.status.gpu-memory : App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+                                    minimum: App.status.core-min;
+                                    maximum: App.status.core-max;
+                                    step: 5;
+                                    centred: true;
+                                    accent: Tone.gpu;
+                                    actual: App.status.gpu-core;
+                                    waits: App.waits.clocks;
+                                    value <=> Clocks.core;
+                                    init => { self.value = self.actual; }
                                     enabled: root.on && App.status.clocks-known;
-                                    committed(v) => {
-                                        if (row.id == 0) { App.act("clock-offsets", v, App.status.gpu-memory); }
-                                        if (row.id == 1) { App.act("clock-offsets", App.status.gpu-core, v); }
-                                        if (row.id == 2) { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
-                                    }
+                                    committed => { Clocks.save(); }
+                                }
+                                if !App.status.no-offsets: Dial {
+                                    name: @tr("clocks" => "Memory");
+                                    unit: " MHz";
+                                    minimum: App.status.memory-min;
+                                    maximum: App.status.memory-max;
+                                    step: 5;
+                                    centred: true;
+                                    accent: Tone.gpu;
+                                    actual: App.status.gpu-memory;
+                                    waits: App.waits.clocks;
+                                    value <=> Clocks.memory;
+                                    init => { self.value = self.actual; }
+                                    enabled: root.on && App.status.clocks-known;
+                                    committed => { Clocks.save(); }
+                                }
+                                Dial {
+                                    name: @tr("Limit");
+                                    unit: " MHz";
+                                    minimum: App.status.clock-min;
+                                    maximum: 3000;
+                                    step: 5;
+                                    none: self.value >= 3000;
+                                    accent: self.value >= 3000 ? Tone.quiet : Tone.gpu;
+                                    actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+                                    waits: App.waits.clocks;
+                                    enabled: root.on && App.status.clocks-known;
+                                    committed(v) => { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
                                 }
                             }
                             if App.status.clocks-known && App.gpu-extras.length > 0: Group {
                                 title: @tr("GPU Power");
-                                for row in App.gpu-extras: ExtraDial { item: row; tint: Tone.gpu; enabled: root.on; }
+                                for row in App.gpu-extras: ExtraDial { item: row; accent: Tone.gpu; enabled: root.on; }
                             }
                             if App.fan-extras.length > 0: Group {
                                 title: @tr("Fan hysteresis");
-                                for row in App.fan-extras: ExtraDial { item: row; tint: Tone.ink; enabled: root.on; }
+                                for row in App.fan-extras: ExtraDial { item: row; enabled: root.on; }
                             }
                             Switch {
                                 text: @tr("Clamp to Grid");
@@ -1458,26 +1467,20 @@ export component ModernWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 8px;
-                                for list in [
-                                    { id: "boost", label: @tr("CPU Boost"), now: App.status.boost, model: [@tr("Boost off"), @tr("Boost on"), @tr("Aggressive"), @tr("Efficient Enabled"), @tr("Efficient Aggressive"), @tr("Aggressive at Guaranteed"), @tr("Efficient at Guaranteed")] },
-                                    { id: "power-mode", label: @tr("Windows power mode"), now: App.status.energy-saver ? 0 : App.status.power-mode, model: [@tr("power mode" => "Balanced"), @tr("power mode" => "Performance"), @tr("Efficiency"), @tr("High performance plan")] },
-                                ]: VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    preferred-width: 0px;
-                                    spacing: 3px;
-                                    T { text: list.label; font-size: 12px; color: Tone.quiet; overflow: elide; }
-                                    ComboBox {
-                                        height: 30px;
-                                        min-width: 0px;
-                                        accessible-label: list.label;
-                                        // 省电模式开着时不能换电源模式。
-                                        enabled: root.on && !(list.id == "power-mode" && App.status.energy-saver);
-                                        model: list.model;
-                                        property <int> actual: list.now;
-                                        current-index: list.now;
-                                        changed actual => { self.current-index = self.actual; }
-                                        selected => { App.act(list.id, self.current-index, 0); }
-                                    }
+                                Listed {
+                                    label: @tr("CPU Boost");
+                                    model: [@tr("Boost off"), @tr("Boost on"), @tr("Aggressive"), @tr("Efficient Enabled"), @tr("Efficient Aggressive"), @tr("Aggressive at Guaranteed"), @tr("Efficient at Guaranteed")];
+                                    actual: App.status.boost;
+                                    enabled: root.on;
+                                    chosen(i) => { App.act("boost", i, 0); }
+                                }
+                                Listed {
+                                    label: @tr("Windows power mode");
+                                    model: [@tr("power mode" => "Balanced"), @tr("power mode" => "Performance"), @tr("Efficiency"), @tr("High performance plan")];
+                                    actual: App.status.energy-saver ? 0 : App.status.power-mode;
+                                    // 省电模式开着时不能换电源模式。
+                                    enabled: root.on && !App.status.energy-saver;
+                                    chosen(i) => { App.act("power-mode", i, 0); }
                                 }
                             }
                         }
@@ -1591,7 +1594,7 @@ export component ModernWindow inherits Window {
                         width: 114px;
                         accessible-label: key.label + " " + @tr("Program or link to open");
                         placeholder-text: @tr("Program or link to open");
-                        text: key.custom;
+                        text <=> key.custom;
                         edited(text) => { App.set-custom(key.slot, text); }
                     }
                 }
@@ -1646,15 +1649,18 @@ export component ModernWindow inherits Window {
                         Swatch { width: 32px; slot: 2; label: @tr("Rear Light"); enabled: root.on; line: Tone.quiet; clicked => { root.picking = 2; } }
                     }
                 }
-                for state in App.status.key-zones != 0 ? [] : [
-                    { bit: 1, name: @tr("Awake") },
-                    { bit: 2, name: @tr("Sleep") },
-                    { bit: 4, name: @tr("Boot") + "/" + @tr("Shutdown") },
-                ]: Switch {
-                    text: state.name;
-                    checked: Words.has(App.status.key-power, state.bit);
-                    enabled: root.on;
-                    toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
+                if App.status.key-zones == 0: VerticalLayout {
+                    spacing: 10px;
+                    for state in [
+                        { bit: 1, name: @tr("Awake") },
+                        { bit: 2, name: @tr("Sleep") },
+                        { bit: 4, name: @tr("Boot") + "/" + @tr("Shutdown") },
+                    ]: Switch {
+                        text: state.name;
+                        checked: Words.has(App.status.key-power, state.bit);
+                        enabled: root.on;
+                        toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
+                    }
                 }
                 Group {
                     title: @tr("Animation Speed");

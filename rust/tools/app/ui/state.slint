@@ -2,6 +2,23 @@
 
 import { Palette } from "std-widgets.slint";
 
+// 每次读数都会变的部分。不放进 `Status`：引用它的数组每变一次就重新建立，
+// 那时按着的按钮和打开的列表都会消失。
+export struct Gauges {
+    // 未知为 -1。
+    cpu-temp: int,
+    gpu-temp: int,
+    // 转速或百分比，按 `fan_rpm`；没有读数时为空。
+    cpu-fan: string,
+    gpu-fan: string,
+    mid-fan: string,
+    charge: float,
+    charge-wh: float,
+    power-flow: string,
+    health: string,
+}
+
+// 设置和机型，只在有东西改了才变。
 export struct Status {
     model: string,
     cpu-name: string,
@@ -19,22 +36,8 @@ export struct Status {
     // 配置里的 `theme` 是 flat。
     flat: bool,
     bios: string,
-    // 未知温度和转速为 -1。
-    cpu-temp: int,
-    gpu-temp: int,
-    cpu-fan: int,
-    gpu-fan: int,
     // 第三个（中间）风扇，只有部分机型有。
     has-mid: bool,
-    mid-fan: int,
-    // 转速或百分比，按 `fan_rpm`；没有读数时为空。
-    cpu-fan-text: string,
-    gpu-fan-text: string,
-    mid-fan-text: string,
-    cpu-load: int,
-    cpu-watts: float,
-    gpu-watts: float,
-    ram: string,
     // 0 没有，1 AniMe Matrix，2 Slash；亮度和正在显示的画面。
     matrix: int,
     matrix-brightness: int,
@@ -51,14 +54,13 @@ export struct Status {
     has-xgm-fan: bool,
     // 没有独显的 AMD 机型：节能模式下也可以启用 XG Mobile。
     amd-igpu: bool,
-    // 0 Balanced，1 Turbo，2 Silent；mode-proof 说明依据。
+    // 0 Balanced，1 Turbo，2 Silent。
     // 3 以上是自定义模式；mode-base 是写给固件的模式（3 为全速），mode-index 是在
     // App.modes 中的位置。
     mode: int,
     mode-base: int,
     mode-index: int,
     mode-name: string,
-    mode-proof: int,
     // 0 Standard，1 Eco，2 Ultimate，-1 未知。
     gpu: int,
     gpu-auto: bool,
@@ -151,12 +153,11 @@ export struct Status {
     key-zones: int,
     key-proof: int,
     charge-limit: int,
+    // 充电上限只有 60 至 80 和 100 的机型（`IsChargeLimit6080`）。
+    charge-6080: bool,
     // 这一次充到 100%。
     charge-full: bool,
     charge-proof: int,
-    charge: float,
-    power-flow: string,
-    health: string,
     startup: bool,
     overlay: bool,
     overlay-games: bool,
@@ -205,7 +206,6 @@ export struct Status {
     gpu-error: string,
     charge-watt: bool,
     fahrenheit: bool,
-    charge-wh: float,
     amd-oled: bool,
     // 内屏开着。
     screen-on: bool,
@@ -238,7 +238,6 @@ export struct Status {
     version: string,
     // 有新版本时是“旧 → 新”，否则为空。
     update: string,
-    app-memory: string,
 }
 
 // 问题有“是”和“否”，说明只有“确定”。问题只有 app/questions.rs 里列出的几种。
@@ -298,7 +297,12 @@ export struct Extra {
     step: int,
     value: int,
     base: int,
+    // 还没有写完，见 `Waits`。
+    waits: bool,
 }
+
+// 哪些滑杆的改动还在写，或者排着队。这时到的是先前一次的结果，滑杆停在用户选的地方。
+export struct Waits { power: bool, clocks: bool, charge: bool }
 
 export struct Reading { name: string, value: string }
 
@@ -329,6 +333,12 @@ export struct KeyCap { legend: string, x: float, y: float, width: float, height:
 export struct Gadget { id: int, name: string, kind: int, ready: bool, charging: bool, level: int, percent: int, show-percent: bool }
 
 export global Words {
+    // 充电上限滑杆按一次方向键以后的值；有的机型没有 80 和 100 之间的值（`supportedValues`）。
+    pure public function limit-beside(status: Status, limit: float, by: int) -> float {
+        !status.charge-6080 ? limit + by * 5
+            : by > 0 ? (limit < 80 ? max(limit + 5, 60) : 100)
+            : limit > 80 ? 80 : limit > 60 ? limit - 5 : limit
+    }
     // 主窗口的标题：以管理员身份运行时是长横线。
     pure public function window-title(status: Status) -> string {
         "GHelper_Rust " + (status.admin ? "—" : "-") + " " + status.model
@@ -625,9 +635,15 @@ export global Gear {
 }
 
 export global App {
-    in property <Status> status: { cpu-temp: -1, gpu-temp: -1, cpu-fan: -1, gpu-fan: -1, mid-fan: -1, gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
+    in property <Gauges> gauges: { cpu-temp: -1, gpu-temp: -1 };
+    in property <Status> status: { gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
     in-out property <Dialog> dialog;
     in property <Busy> busy;
+    in property <Waits> waits;
+    // 有几项改动没有写成；滑杆和列表据此换回真正的值。
+    in property <int> refused;
+    // 写过几次充电上限。每次写完，滑杆都换成真正的值（`VisualiseBattery`）。
+    in property <int> charge-writes;
     // 进行中换掉那一处标签的文字。
     in property <string> busy-text;
     // 风扇曲线图下面的一行：测量最高转速的进度和结果，或机型不支持曲线。
@@ -654,7 +670,8 @@ export global App {
     in property <int> cpu-fan-percent: -1;
     in property <int> gpu-fan-percent: -1;
     in property <int> mid-fan-percent: -1;
-    // 只列出固件有的：CPU 功耗、独显、风扇迟滞。
+    // 只列出固件有的：fPPT、其余的 CPU 功耗、独显、风扇迟滞。
+    in property <[Extra]> fast-power;
     in property <[Extra]> cpu-extras;
     // 主色、第二色、背面的灯；灯效名称。
     in property <[Light]> lights;
@@ -704,6 +721,8 @@ export global App {
 
     // 请求一次写入，随后由对话框或提案区确认。
     callback act(string, int, int);
+    // CPU 的功耗滑杆一起保存：总功耗、第二个值、fPPT，没有 fPPT 时为 -1。
+    callback power-limits(int, int, int);
     callback answer(bool);
     callback undo(int);
     callback set-custom(int, string);

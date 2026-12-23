@@ -216,6 +216,34 @@ fn unreadable_clock_formats_are_not_saved() {
     assert_eq!(store.text("matrix_date").as_deref(), Some("dd.MM"));
 }
 
+/// 每一次改动以后窗口都重新显示，文字框里正在输入的不能变回保存过的。
+#[test]
+fn text_boxes_keep_what_was_typed() {
+    let shown = |engine: &Engine, id: &str| {
+        let row = engine.page().below.into_iter().find(|row| row.id == id);
+        row.unwrap().text
+    };
+    let (mut engine, store, _) = matrix(true);
+    store.set_int("matrix_running", TEXT);
+    engine.opened();
+    engine.write("matrix_text", "Hi");
+    assert_eq!(shown(&engine, "matrix_text"), "Hi");
+    later(&mut engine, 600);
+    assert_eq!(shown(&engine, "matrix_text"), "Hi");
+
+    engine.set("matrix_running", CLOCK);
+    engine.write("matrix_time", "'HH");
+    engine.write("matrix_date", "dd.MM");
+    later(&mut engine, 600);
+    // 只有文字的那个定时器才换到文字。
+    assert_eq!(store.int("matrix_running"), Some(CLOCK));
+    assert_eq!(shown(&engine, "matrix_time"), "'HH");
+    assert_eq!(shown(&engine, "matrix_date"), "dd.MM");
+    engine.set("matrix-reset", 0);
+    assert_eq!(shown(&engine, "matrix_time"), "HH:mm");
+    assert_eq!(shown(&engine, "matrix_date"), "yy.MM.dd");
+}
+
 #[test]
 fn typed_text_is_applied_once_typing_stops() {
     let (mut engine, store, written) = matrix(true);
@@ -235,6 +263,27 @@ fn typed_text_is_applied_once_typing_stops() {
     heads(&written, 3);
     later(&mut engine, 150);
     assert_eq!(heads(&written, 3), PAGES[..]);
+}
+
+/// 打完字马上选了别的画面：灯板换回文字时，窗口也要换到文字那一页。
+#[test]
+fn the_window_follows_when_typed_text_takes_over() {
+    let text_page = |engine: &Engine| engine.page().below[0].id == "matrix_text";
+    let (mut engine, _, _) = matrix(true);
+    engine.opened();
+    engine.set("matrix_running", TEXT);
+    engine.write("matrix_text", "Hi");
+    engine.set("matrix_running", CLOCK);
+    assert!(!text_page(&engine));
+    engine.events.clear();
+    later(&mut engine, 600);
+    assert!(text_page(&engine));
+    assert!(engine.events.contains(&Event::Page));
+    // 本来就在文字那一页：不用换。
+    engine.write("matrix_text", "Ho");
+    engine.events.clear();
+    later(&mut engine, 600);
+    assert!(!engine.events.contains(&Event::Page));
 }
 
 #[test]

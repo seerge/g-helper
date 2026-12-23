@@ -1,6 +1,7 @@
 // 经典版控件，尺寸和配色取自 G-Helper 的 UI/RForm.cs、RButton.cs、RComboBox.cs。
 import { Palette, ScrollView } from "std-widgets.slint";
 import { App } from "state.slint";
+import { Grip, Hit, Slide } from "input.slint";
 
 export global Classic {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -47,6 +48,8 @@ export component Title inherits Rectangle {
     in property <image> icon;
     in property <string> text;
     in property <color> tint: Classic.fore;
+    // 右边还有读数的标题填窗口的底色：标题太长时盖住读数，不和它叠在一起。
+    in property <color> cover: transparent;
     height: 20px;
     Image {
         x: 0;
@@ -55,7 +58,8 @@ export component Title inherits Rectangle {
         source: root.icon;
         colorize: root.tint;
     }
-    Label {
+    Rectangle { x: label.x; width: label.preferred-width + 4px; background: root.cover; }
+    label := Label {
         x: 18.5px;
         text: root.text;
         font-weight: 700;
@@ -155,7 +159,7 @@ export component RButton inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea {
+    touch := Hit {
         enabled: root.enabled;
         clicked => { root.clicked(); }
         pointer-event(event) => {
@@ -184,7 +188,15 @@ export component Combo inherits Rectangle {
     accessible-label: root.label;
     accessible-value: root.index >= 0 && root.index < root.model.length ? root.model[root.index] : "";
     accessible-enabled: root.enabled;
-    accessible-action-expand => { popup.show(); }
+    accessible-action-expand => { root.open(); }
+    // 焦点先到这里，与 `ComboBox` 一样。列表关上时，焦点回到打开它之前的地方；留在窗口上的话，
+    // 列表还开着、这一行就被移走时，Slint 要在清空各行的途中重算窗口的大小，程序会崩溃。
+    function open() {
+        focus.focus();
+        popup.show();
+    }
+    // 用 Tab 移过来的才画出焦点框。
+    property <bool> reached;
     accessible-action-set-value(v) => {
         // 自动化可用序号直接选取。
         if (v.is-float()) { root.selected(v.to-float()); }
@@ -222,12 +234,16 @@ export component Combo inherits Rectangle {
             }
             reject
         }
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) { root.reached = true; }
+            if (reason == FocusReason.programmatic) { root.reached = false; }
+        }
     }
-    TouchArea {
+    Hit {
         enabled: root.enabled;
-        clicked => { popup.show(); }
+        clicked => { root.open(); }
     }
-    if focus.has-focus: Rectangle {
+    if focus.has-focus && root.reached: Rectangle {
         border-width: 1px;
         border-color: Classic.custom;
     }
@@ -333,7 +349,7 @@ export component Check inherits Rectangle {
             reject
         }
     }
-    TouchArea {
+    Hit {
         enabled: root.enabled;
         clicked => { root.toggled(!root.checked); }
     }
@@ -343,44 +359,32 @@ export component Check inherits Rectangle {
     }
 }
 
-// 松开鼠标或按方向键时才提交，拖动中只更新 `value`。
-export component Slider inherits Rectangle {
-    in property <float> minimum: 0;
-    in property <float> maximum: 100;
-    in property <float> step: 1;
-    in-out property <float> value;
-    in property <string> label;
+export component Slider inherits Slide {
+    pressed: touch.pressed;
     in property <color> accent: Classic.standard;
-    in property <bool> enabled: true;
     // 原版 Power Limits 用系统 TrackBar，外观不同。
     in property <bool> trackbar: false;
     in property <length> inset: 0px;
-    callback committed(float);
+    // 指针在滑杆上时画出的刻度（`supportedValues`）。
+    in property <[int]> marks;
     height: 18px;
-    accessible-role: slider;
-    accessible-label: root.label;
-    accessible-value: root.value;
-    accessible-value-minimum: root.minimum;
-    accessible-value-maximum: root.maximum;
-    accessible-value-step: root.step;
-    accessible-enabled: root.enabled;
-    accessible-action-set-value(v) => {
-        if (v.is-float()) {
-            root.value = v.to-float().clamp(root.minimum, root.maximum);
-            root.committed(root.value);
-        }
-    }
-    function nudge(by: float) {
-        root.value = (root.value + by).clamp(root.minimum, root.maximum);
-        root.committed(root.value);
-    }
     property <length> track: root.width - 14px;
-    property <length> at: 7px + root.track * ((root.value - root.minimum) / (root.maximum - root.minimum)).clamp(0, 1);
+    pure function place-of(part: float) -> length { 7px + root.track * part.clamp(0, 1) }
+    // 拖动时旋钮跟着指针走，松开后停在取整的位置（`_dragX`）。
+    property <length> at: touch.pressed && !root.trackbar ? root.place-of((touch.mouse-x - 7px) / root.track) : root.place-of(root.part(root.value));
     Rectangle {
         x: root.inset;
         width: root.width - 2 * root.inset;
         height: root.trackbar ? 4px : 2.5px;
         background: root.trackbar ? #505050 : (Classic.dark ? #464646 : #c8c8c8);
+    }
+    if touch.has-hover: Rectangle {
+        for mark in root.marks: Rectangle {
+            x: root.place-of(root.part(mark)) - 0.5px;
+            width: 1px;
+            Rectangle { y: 4.7px; height: 1.9px; background: Classic.fore.with-alpha(0.47); }
+            Rectangle { y: 11.4px; height: 1.9px; background: Classic.fore.with-alpha(0.47); }
+        }
     }
     if !root.trackbar: Rectangle {
         x: root.inset;
@@ -394,10 +398,12 @@ export component Slider inherits Rectangle {
         height: 16px;
         border-radius: 8px;
         background: Classic.dark ? #323232 : #e0e0e0;
+        // `InnerHover`、`InnerPressed`
         Rectangle {
-            width: 9px;
-            height: 9px;
-            border-radius: 4.5px;
+            width: touch.pressed ? 7.3px : touch.has-hover ? 11.6px : 9px;
+            animate width { duration: 200ms; easing: ease-out; }
+            height: self.width;
+            border-radius: self.width / 2;
             background: root.accent;
         }
     }
@@ -411,32 +417,15 @@ export component Slider inherits Rectangle {
         fill: #0078d7;
         commands: "M 0 5.5 L 5.5 0 L 11 5.5 L 11 19 L 0 19 Z";
     }
-    focus := FocusScope {
+    touch := Grip {
         enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
-                root.nudge(-root.step);
-                return accept;
-            }
-            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
-                root.nudge(root.step);
-                return accept;
-            }
-            reject
-        }
+        function follow() { root.place(root.value-at(((self.mouse-x - 7px) / root.track).clamp(0, 1))); }
+        moved => { if (self.pressed) { self.follow(); } }
+        grabbed => { self.follow(); }
+        released => { root.commit(); }
+        dropped => { root.reset(); }
     }
-    touch := TouchArea {
-        enabled: root.enabled;
-        function place() {
-            root.value = (root.minimum + (((self.mouse-x - 7px) / root.track).clamp(0, 1) * (root.maximum - root.minimum) / root.step).round() * root.step);
-        }
-        moved => { if (self.pressed) { self.place(); } }
-        pointer-event(event) => {
-            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { self.place(); }
-            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { root.committed(root.value); }
-        }
-    }
-    if focus.has-focus: Rectangle {
+    if root.focused: Rectangle {
         border-width: 1px;
         border-color: Classic.gray;
     }

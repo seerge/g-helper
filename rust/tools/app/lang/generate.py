@@ -24,6 +24,8 @@ strings = Path(arguments[0]) / "app" / "Properties"
 CHINESE = {"zh-TW": 0, "zh-CN": 1}
 # 源码的错字和程序的名称；这里按移植版的写法查找。
 CHANGED = {"corrutpted": "corrupted", "G-Helper": "GHelper_Rust"}
+# 源码显示时才把这几条里的 60 换成最低刷新率。
+RATES = ("AutoRefreshTooltip", "MinRefreshTooltip")
 # 源码用 Windows 的 MessageBox，按钮文字由系统翻译，resx 里没有。
 BUTTONS = {
     "Yes": {
@@ -44,7 +46,7 @@ def read(path):
     found = {item.get("name"): item.findtext("value") for item in root.findall("data")}
     for theirs, ours in CHANGED.items():
         found = {key: text.replace(theirs, ours) for key, text in found.items()}
-    return found
+    return found | {key: found[key].replace("60", "{0}") for key in RATES if key in found}
 
 
 # 字符串字面量；与 resx 一样用真正的换行和引号比对。
@@ -83,12 +85,22 @@ def translation(language, text, context=""):
     return value if value and value != text else ""
 
 
+def written_out(text):
+    """源码把数字写在文字里，这里是 `{0}`：按原文查不到，其他语言就没有译文。"""
+    if "{0}" not in text or key_of(text):
+        return []
+    pattern = re.escape(text).replace(re.escape("{0}"), r"\d+")
+    return [value for value in english.values() if re.fullmatch(pattern, value)]
+
+
 def gettext(own):
     """`.slint` 的译文。"""
     # @tr("语境" => "原文") 在 chinese.json 中的键是 "语境|原文"。
     found = re.findall(rf"@tr\((?:{STRING} => )?{STRING}", sources("ui", "*.slint"))
     wanted = sorted({(plain(context), plain(text)) for context, text in found})
     names = {f"{context}|{text}" if context else text for context, text in wanted}
+    if hidden := {text: found for _, text in wanted if (found := written_out(text))}:
+        problems.append(f"源码有译文，但数字写在文字里：{hidden}")
     if unused := sorted(set(own) - names):
         problems.append(f"chinese.json 里没有用到：{unused}")
     for language in translations:

@@ -15,20 +15,26 @@ product or an official version of G-Helper. [简体中文](README.zh-CN.md)
 
 ![CPU, RAM and disk use compared with G-Helper](docs/images/footprint.svg)
 
-| Tray only, window never opened | Rust port | G-Helper |
+| Only the tray icon | Rust port | G-Helper |
 | --- | ---: | ---: |
-| CPU time in 60 seconds | 16 ms | 422 ms |
-| RAM, working set | 24.9 MB | 113.3 MB |
-| RAM, private memory | 7.3 MB | 37.2 MB |
-| Disk, program | 21.5 MB | 6.2 MB |
-| Disk, .NET 10 Desktop Runtime | not needed | 179.0 MB, shared with other apps |
+| CPU time in 60 seconds, soon after start | 16 ms | 422 ms |
+| RAM, working set, soon after start | 26.0 MB | 113.3 MB |
+| RAM, working set, later | 4.3 MB | 16.8 MB |
+| RAM, private memory, soon after start | 7.4 MB | 37.2 MB |
+| RAM, private memory, later | 13.0 MB | 35.3 MB |
+| Disk, program | 21.9 MB | 5.9 MB |
+| Disk, .NET 10 Desktop Runtime | not needed | 170.8 MB, shared with other apps |
 
-CPU and RAM were measured on the GA401QM with the NVIDIA GPU on. G-Helper was measured once.
-The port was measured twice, and the higher values are shown. After its classic window had been
-opened and closed, it used 12 MB of private memory. Showing GPU power, in the overlay or under
-All readings, loads NVIDIA's NVML, which adds about 12 MB until the port restarts. Disk sizes are for
-G-Helper 0.295 and .NET 10.0.16. The updater script also keeps the previous version of the port,
-which takes another 19 MB.
+CPU and RAM were measured on the GA401QM. The port is measured again for each release, with the NVIDIA
+GPU on. "Soon after start" begins 20 seconds after it, and "later" is 15 seconds after the window was
+opened and closed. Every number is the higher of two readings. G-Helper 0.291 was measured on two days,
+once each: less than a minute after start, and after it had been running for some time. That time it used
+no measurable CPU time in 20 seconds, so there is hardly a difference in CPU time once both are idle.
+Both programs return memory to Windows when a window is closed, so the working set says little. Private
+memory is the better number to compare.
+
+Showing GPU power, in the overlay or under All readings, loads NVIDIA's NVML, which adds about 12 MB
+until the port restarts. Disk sizes are for G-Helper 0.295 and .NET 10.0.16.
 
 ## The new interface
 
@@ -52,7 +58,8 @@ The new one opens from the tray and keeps a list of changes that you can undo. A
 the firmware's answers decide which features are shown, and a change takes effect at once.
 
 The [list of differences](docs/differences.md) covers what is missing, what behaves differently
-and what has been tested. Changes in each version are in the [changelog](CHANGELOG.md).
+and what has been tested. Changes in each version are in the [changelog](CHANGELOG.md). Each release
+since 0.295.3 comes with its test results in `TEST-RESULTS.txt`.
 
 ## Download
 

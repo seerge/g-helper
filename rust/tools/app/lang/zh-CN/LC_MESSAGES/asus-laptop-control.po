@@ -694,6 +694,9 @@ msgstr "低电量提醒"
 msgid "Manual"
 msgstr "手动"
 
+msgid "Max"
+msgstr "高"
+
 msgid "Max refresh rate for lower latency"
 msgstr "更高的刷新率和更低的延迟"
 
@@ -711,6 +714,9 @@ msgstr "分配给 iGPU 的内存"
 
 msgid "Microphone"
 msgstr "麦克风"
+
+msgid "Mid"
+msgstr "中"
 
 msgid "Mid Fan Profile"
 msgstr "中间风扇配置文件"

@@ -394,6 +394,9 @@ msgstr "Avertissement de batterie faible à"
 msgid "Low battery alert"
 msgstr "Alerte de batterie faible"
 
+msgid "Max"
+msgstr "Maximum"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Rafraîchissement maximum, faible latence"
 
@@ -405,6 +408,9 @@ msgstr "Ajustement fréq. mémoire"
 
 msgid "Memory assigned to iGPU"
 msgstr "Mémoire attribuée à l'iGPU"
+
+msgid "Mid"
+msgstr "Moyen"
 
 msgid "Mid Fan Profile"
 msgstr "Profil du ventilateur central"
@@ -562,6 +568,9 @@ msgstr "Molette"
 msgid "Secondary"
 msgstr "Secondaire"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Limite à {0} Hz pour éco. batterie, valeur normale sur secteur"
+
 msgid "Shutdown"
 msgstr "Arrêt"
 
@@ -708,6 +717,9 @@ msgstr "dGPU exclusif"
 
 msgid "iGPU only"
 msgstr "iGPU uniquement"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Rafraichîssement {0} Hz pour économiser de la batterie"
 
 msgctxt "Matrix"
 msgid "Medium"

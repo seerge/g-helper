@@ -550,6 +550,9 @@ msgstr "画面の明るさダウン"
 msgid "Screenpad Brightness Up"
 msgstr "画面の明るさを上げる"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "電源接続時にバッテリーを節約するために{0}Hzを設定する"
+
 msgid "Shutdown"
 msgstr "シャットダウン"
 
@@ -702,6 +705,9 @@ msgstr "dGPU 専用"
 
 msgid "iGPU only"
 msgstr "iGPU のみ"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "バッテリーを節約するために{0}Hzのリフレッシュレートを使用"
 
 msgctxt "Matrix"
 msgid "Off"

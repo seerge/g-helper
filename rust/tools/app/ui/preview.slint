@@ -1,5 +1,5 @@
 // 只给 tests/previews.rs 画图和测试按键，不参与构建。
-export { App } from "state.slint";
+export { App, Gear } from "state.slint";
 import { Palette } from "std-widgets.slint";
 import { App, Busy, Words } from "state.slint";
 import { ModernWindow, ModernPanel } from "modern.slint";
@@ -8,14 +8,14 @@ import { ClassicWindow, ClassicFans, ClassicExtra, ClassicUpdates, ClassicOverla
 // GA401QM 平时的样子。没有的功能要写 -1：没写到的数字是 0，表示有这个功能。
 component Fill {
     init => {
+        App.gauges = { cpu-temp: 62, gpu-temp: 59, cpu-fan: "2900RPM", gpu-fan: "0RPM", charge: 96.4, health: "91%" };
         App.status = {
-            model: "ROG Zephyrus G14 GA401QM", cpu-temp: 62, cpu-fan: 2900, gpu-temp: 59, gpu-fan: 0, cpu-fan-text: "2900RPM", gpu-fan-text: "0RPM", gpu-name: "NVIDIA GeForce RTX 3060 Laptop GPU", gpu-short: "RTX 3060",
+            model: "ROG Zephyrus G14 GA401QM", gpu-name: "NVIDIA GeForce RTX 3060 Laptop GPU", gpu-short: "RTX 3060",
             mode: 0, gpu: 0, gpu-auto: true, gpu-supported: true, hz: 120, max-hz: 120, screen-auto: true,
-            power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, charge: 96.4, startup: true, fn-lock: 0,
-            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295", writable: true, cpu-load: 7, cpu-watts: 11.4, gpu-watts: 9.8,
+            power-mode: 0, boost: 0, clocks-known: true, admin: true, charge-limit: 60, startup: true, fn-lock: 0,
+            visual-supported: true, visual: 0, visual-temp: 3, version: "0.295", writable: true,
             xgm: -1, xgm-light: -1, apply-fans: true, curves-used: true, nvidia: true, power-total: 45, power-slow: 45, power-known: true, total-known: true, total-min: 5, total-max: 150, second-min: 5, second-max: 150, power-watts: 45, temp-min: 75, undervolt-min: -40, igpu-min: -30, amd: true, pawn: true, side: -1, undervolts: true, temp-max: 93, key-effects: true, temp-limit: 93, tuning-applied: true, key-level: 1, aspm: 0, key-power: 7, overlay: true, overlay-size: 100, overlay-opacity: 50, overlay-battery: -1, overlay-cpu-color: 3988735, overlay-gpu-color: 65360, overlay-cpu-hex: "#3CDCFF", overlay-gpu-hex: "#00FF50", overlay-blocks: 1087, key-speed: 1, key-timeout-battery: 60, standby-net: 0, boot-sound: 1, hibernate: 60, can-calibrate: true,
-            screen-on: true, min-hz: 60, overdrive: true, miniled: -1, fhd: -1, dimming: -1, hdr-control: -1, mid-fan: -1, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, undervolt-max: 0, matrix: 0,
-            ram: "6.0 / 15.4 GB", health: "91%", power-flow: "", app-memory: "18 MB",
+            screen-on: true, min-hz: 60, overdrive: true, miniled: -1, fhd: -1, dimming: -1, hdr-control: -1, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, undervolt-max: 0, matrix: 0,
             // 不播动画，图上才是动画结束后的样子。
             still: true
         };
@@ -91,7 +91,7 @@ component Changes {
         App.changes = [
             { time: "06:42", what: "CPU power limit", before: "80 W", after: "18 W", proof: "Accepted by the firmware", state: 0, undoable: true },
             { time: "06:41", what: "Refresh rate", before: "120 Hz", after: "60 Hz", proof: "Read back from Windows", state: 0, undoable: false },
-            { time: "06:38", what: "Keyboard brightness", before: "Low", after: "High", proof: "ACPI write returned status 0, expected 1. The previous value was written back.", state: 1, undoable: false },
+            { time: "06:38", what: "Keyboard brightness", before: "Low", after: "Max", proof: "ACPI write returned status 0, expected 1. The previous value was written back.", state: 1, undoable: false },
         ];
     }
 }
@@ -163,13 +163,13 @@ export component PreviewClosedPanel inherits ModernPanel { Fill { } Closed { } }
 component Third {
     init => {
         App.status.has-mid = true;
-        App.status.mid-fan = 3100;
-        App.status.mid-fan-text = "3100RPM";
+        App.gauges.mid-fan = "3100RPM";
         App.mid-curve = App.cpu-curve;
         App.mid-floor = App.cpu-floor;
         App.mid-rpm = App.cpu-rpm;
         App.mid-fan-percent = 30;
-        App.cpu-extras = [{id: 6, kind: 0, minimum: 5, maximum: 150, step: 1, value: 80}, {id: 3, kind: 0, minimum: 0, maximum: 40, step: 1, value: 40}, {id: 4, kind: 0, minimum: 0, maximum: 10, step: 5, value: 10}, {id: 5, kind: 1, minimum: 75, maximum: 97, step: 1, value: 97}];
+        App.fast-power = [{id: 6, kind: 0, minimum: 5, maximum: 150, step: 1, value: 80}];
+        App.cpu-extras = [{id: 3, kind: 0, minimum: 0, maximum: 40, step: 1, value: 40}, {id: 4, kind: 0, minimum: 0, maximum: 10, step: 5, value: 10}, {id: 5, kind: 1, minimum: 75, maximum: 97, step: 1, value: 97}];
         App.gpu-extras = [{id: 0, kind: 0, minimum: 0, maximum: 20, step: 1, value: 15, base: 80}, {id: 1, kind: 0, minimum: 5, maximum: 25, step: 1, value: 25}, {id: 2, kind: 1, minimum: 75, maximum: 87, step: 1, value: 87}];
         App.fan-extras = [{id: 7, kind: 2, minimum: 1, maximum: 5, step: 1, value: 3}, {id: 8, kind: 2, minimum: 1, maximum: 5, step: 1, value: 4}];
     }
@@ -214,8 +214,8 @@ component MousePage {
             {kind: 5, id: "profile", value: 0, options: ["Profile 1", "Profile 2", "Profile 3"], enabled: true},
             {kind: 0, label: "Performance"},
             {kind: 5, id: "dpi", label: "DPI", value: 1, options: ["DPI 1\n800", "DPI 2\n1600", "DPI 3\n3200", "+"], colors: [16711680, 65280, 255], removable: true, enabled: true},
-            {kind: 2, id: "dpi-value", label: "DPI", value: 1600, minimum: 100, maximum: 36000, step: 50, scale: 1, exponential: true, enabled: true},
-            {kind: 4, id: "dpi-color", label: "Color", value: 65280, text: "#00FF00", enabled: true},
+            {kind: 2, id: "dpi-value-1", label: "DPI", value: 1600, minimum: 100, maximum: 36000, step: 50, scale: 1, exponential: true, enabled: true},
+            {kind: 4, id: "dpi-color-1", label: "Color", value: 65280, text: "#00FF00", enabled: true},
             {kind: 1, id: "polling", label: "Polling Rate", value: 1, options: ["500Hz", "1000Hz"], enabled: true},
             {kind: 3, id: "angle-snapping", label: "Angle Snapping / Tuning", value: 1, enabled: true},
             {kind: 2, id: "debounce", label: "Button Response", value: 3, minimum: 2, maximum: 7, step: 1, scale: 4, base: 4, text: "ms", enabled: true},

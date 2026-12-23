@@ -7,10 +7,9 @@ use crate::journal;
 use crate::prefs::{CustomMode, Memory, ModeSettings};
 use crate::services;
 use crate::windows_settings::{
-    PlanSetting, PowerMode, balanced_plan, on_ac_power, plan_id, read_plan_setting,
+    PlanSetting, PowerMode, balanced_plan, on_ac_power, plan_id, power_turn, read_plan_setting,
     set_plan_setting, switch_power_mode,
 };
-use crate::xgm::XGM_FAN;
 use asus_acpi::write::{
     BATTERY_LIMIT_MAX, BATTERY_LIMIT_MIN, Extra, Extras, MODE_FULL_SPEED, MODE_MANUAL,
     SavedSettings, WriteError,
@@ -20,8 +19,8 @@ use asus_planner::fan::default_curve;
 use asus_planner::mode::{Line, Profiles, performance_slot, reset_request};
 use asus_planner::silicon::pawn::CpuTuningLimits;
 use std::collections::BTreeMap;
-use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 /// `SetPerformanceMode` 和 `AutoPower` 中的等待。
@@ -211,7 +210,7 @@ impl Control {
         self.settings_of(self.mode())
     }
 
-    fn settings_of(&self, mode: i32) -> ModeSettings {
+    pub(crate) fn settings_of(&self, mode: i32) -> ModeSettings {
         let own = match self.memory().modes.get(mode as usize) {
             Some(settings) => *settings,
             None => self.customs().get(&mode).and_then(|mode| mode.settings),
@@ -224,9 +223,9 @@ impl Control {
         imported(mode, &firmware, self.cpu.amd, self.tuning_limits())
     }
 
-    /// `AppConfig.SetMode`：改当前模式的设置。
-    pub fn edit_mode(&self, change: impl FnOnce(&mut ModeSettings)) {
-        let mode = self.mode();
+    /// `AppConfig.SetMode`：改一个模式的设置。`mode` 是提出改动时的模式：轮到写的时候，
+    /// 选中的可能已经是另一个了。
+    pub fn edit_mode(&self, mode: i32, change: impl FnOnce(&mut ModeSettings)) {
         let mut settings = self.settings_of(mode);
         change(&mut settings);
         if mode <= 2 {
@@ -279,8 +278,14 @@ impl Control {
     }
 
     /// `IsFanRequired`：有的机型写功耗之前必须先写曲线，没有打开“套用风扇曲线”也写。
-    fn complete(&self, wanted: SavedSettings, settings: &ModeSettings) -> SavedSettings {
-        if settings.apply_fans || !self.model.needs_fans_for_power() {
+    fn forces_fans(&self, settings: &ModeSettings) -> bool {
+        !settings.apply_fans && self.model.needs_fans_for_power()
+    }
+
+    /// 写功耗时固件里该有的设置：`forces_fans` 时带上曲线。
+    fn complete(&self, settings: &ModeSettings) -> SavedSettings {
+        let wanted = self.firmware_settings(settings);
+        if !self.forces_fans(settings) {
             return wanted;
         }
         // `LoadProfile`：没有存过时是固件的默认曲线，读不到才用源码写死的。
@@ -315,16 +320,20 @@ impl Control {
     }
 
     /// `PowerLimit Fix`：有的机型写了曲线、但没有套用功耗时，要隔一秒补写功耗。
-    fn needs_power_fix(&self, wanted: &SavedSettings, settings: &ModeSettings) -> bool {
-        wanted.curves.is_some()
+    fn needs_power_fix(&self) -> bool {
+        let settings = self.settings();
+        self.firmware_settings(&settings).curves.is_some()
             && !settings.apply_power
             && (self.model.needs_power_for_fans() || self.xgm_fan_active())
     }
 
     fn write_power_fix(&self) -> Result<(), String> {
-        Self::coordinator(self.accepted_authority()?)?
-            .write_power_fix()
-            .map_err(|error| self.write_error(&error))
+        self.write(|writer| writer.write_power_fix())
+    }
+
+    /// 有功耗上限要写，经固件或经 SMU。
+    fn limits_power(&self, settings: &ModeSettings) -> bool {
+        self.firmware_settings(settings).power_limit.is_some() || self.has_smu_limits(settings)
     }
 
     /// `AutoBattery`：一次充满期间保持 100%，否则写用户的上限；没有设过就不写。
@@ -333,21 +342,28 @@ impl Control {
             return Ok(());
         }
         self.gate()?;
-        let mut settings = self.firmware_settings(&ModeSettings::default());
-        if self.memory().charge_full {
-            settings.charge_limit = BATTERY_LIMIT_MAX;
-        }
-        let result = Self::coordinator(self.accepted_authority()?)?
-            .write_charge_limit(&settings)
-            .map_err(|error| self.write_error(&error));
+        let result = self.write(|writer| {
+            let mut settings = self.firmware_settings(&ModeSettings::default());
+            if self.memory().charge_full {
+                settings.charge_limit = BATTERY_LIMIT_MAX;
+            }
+            writer.write_charge_limit(&settings)
+        });
         self.known().charge = result.is_ok();
         result
     }
 
     /// 开始一次新的模式写入；之前还没做完的会停下。
     pub fn begin_mode(&self) -> u64 {
-        self.known().mode = false;
         self.ticket.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// 停下还没做完的模式写入。`seen` 之后又开始了新的一次时不动它。
+    fn stop_mode(&self, seen: u64) {
+        let order = (Ordering::AcqRel, Ordering::Acquire);
+        let _ = self
+            .ticket
+            .compare_exchange(seen, seen + 1, order.0, order.1);
     }
 
     fn superseded(&self, ticket: u64) -> bool {
@@ -366,16 +382,19 @@ impl Control {
         !self.superseded(ticket)
     }
 
-    /// `WaitForApply`：切换独显之前等模式写完。
+    /// `WaitForApply`：切换独显之前等模式和显卡频率写完。
     pub fn wait_for_mode(&self) {
-        drop(self.applying.lock().unwrap_or_else(PoisonError::into_inner));
+        for turn in [&self.applying, &self.clocking] {
+            drop(turn.lock().unwrap_or_else(PoisonError::into_inner));
+        }
     }
 
     /// `SetPerformanceMode` 的后台部分。`accepted` 在固件接受模式和曲线后调用一次。
-    /// 返回 false 表示被更新的一次取消。
+    /// 返回 false 表示被更新的一次取消。从头到尾要一两秒，途中设置可能又改过，
+    /// 所以每一项都到写的时候才读，与源码一样。
     /// `asked`：用户选的模式，显卡频率写不进去时可以要求管理员权限。
     pub fn apply_mode(
-        &self,
+        self: &Arc<Self>,
         ticket: u64,
         asked: bool,
         accepted: impl FnOnce(),
@@ -385,26 +404,20 @@ impl Control {
             return Ok(false);
         }
         self.gate()?;
-        let (mode, base, settings) = (self.mode(), self.base(), self.settings());
-        let mut wanted = self.firmware_settings(&settings);
-        let bare = SavedSettings {
-            curves: None,
-            power_limit: None,
-            ..wanted
-        };
-        let open = || Self::coordinator(self.accepted_authority()?);
-        let checked = |result: Result<(), _>| result.map_err(|error| self.write_error(&error));
+        let (mode, base) = (self.mode(), self.base());
         let known = *self.known();
         if self.model.needs_mode_reset()
             && known.custom_power
             && known.written_mode == Some(base)
-            && !settings.apply_power
+            && !self.settings().apply_power
         {
-            let other = SavedSettings {
-                mode: i32::from(base != 1),
-                ..bare
-            };
-            if let Err(error) = checked(open()?.write_mode(&other)) {
+            let reset = self.write(|writer| {
+                writer.write_mode(&SavedSettings {
+                    mode: i32::from(base != 1),
+                    ..self.firmware_settings(&self.settings())
+                })
+            });
+            if let Err(error) = reset {
                 if self.locked() {
                     return Err(error);
                 }
@@ -417,11 +430,13 @@ impl Control {
         if self.is("status_mode") {
             log(
                 "status mode",
-                checked(open()?.write_status_mode(base == SILENT)),
+                self.write(|writer| writer.write_status_mode(base == SILENT)),
             );
         }
         let mut refused = None;
-        let accepts_mode = self.carry_on(&mut refused, checked(open()?.write_mode(&bare)))?;
+        let written =
+            self.write(|writer| writer.write_mode(&self.firmware_settings(&self.settings())));
+        let accepts_mode = self.carry_on(&mut refused, written)?;
         {
             let mut known = self.known();
             if accepts_mode {
@@ -429,28 +444,19 @@ impl Control {
             }
             known.custom_power = false;
         }
-        self.apply_windows(base, &settings);
-        if settings.clocks.is_some() || settings.clock_limit.is_some() {
-            log("GPU clocks", self.write_clocks(&settings, asked));
-        }
+        self.apply_windows(base);
+        // 唤醒独显要等一会儿：曲线、功耗和下一次换模式都不等它。
+        let control = Arc::clone(self);
+        std::thread::spawn(move || log("GPU clocks", control.write_clocks(asked, false)));
         if !self.wait(ticket, BEFORE_FANS) {
             return Ok(false);
         }
         log("XG Mobile fan", self.write_xgm_fan());
-        let power_fix = self.needs_power_fix(&wanted, &settings);
-        if wanted.curves.is_some() {
-            let curves = SavedSettings {
-                power_limit: None,
-                ..wanted
-            };
-            if !self.carry_on(&mut refused, self.write_custom(&curves))? {
-                wanted.curves = None;
-            }
-        }
+        let power_fix = self.needs_power_fix();
+        self.carry_on(&mut refused, self.write_curves(false))?;
         if self.superseded(ticket) {
             return Ok(false);
         }
-        self.known().mode = accepts_mode;
         if refused.is_none() {
             accepted();
         }
@@ -460,37 +466,27 @@ impl Control {
         if power_fix {
             log("power limit fix", self.write_power_fix());
         }
-        if wanted.power_limit.is_some() || self.has_smu_limits(&settings) {
-            let forced = self.complete(wanted, &settings);
-            if forced.curves.is_some() && wanted.curves.is_none() {
-                let curves = SavedSettings {
-                    power_limit: None,
-                    ..forced
-                };
-                if self.carry_on(&mut refused, self.write_custom(&curves))? {
-                    wanted = forced;
-                }
+        let settings = self.settings();
+        if self.limits_power(&settings) {
+            if self.forces_fans(&settings) {
+                self.carry_on(&mut refused, self.write_curves(true))?;
                 if !self.wait(ticket, AFTER_FANS) {
                     return Ok(false);
                 }
             }
-            match self.write_smu_power(&settings) {
+            match self.write_smu_power() {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => refused = refused.or(Some(error)),
                 // 没有驱动或不是管理员：源码也不提示，只有用户自己改数值时才说明。
                 Err(error) => log("CPU power limit", Err(error)),
             }
         }
-        if wanted.power_limit.is_some()
-            && self.carry_on(&mut refused, self.write_custom(&wanted))?
-        {
-            self.known().custom_power = self.reports_custom_power();
-        }
+        self.carry_on(&mut refused, self.write_limits())?;
         if !self.wait(ticket, BEFORE_TUNING) {
             return Ok(false);
         }
         log("GPU power", self.write_extras(&Extra::GPU));
-        if settings.apply_power {
+        if self.settings().apply_power {
             log("cross power", self.write_extras(&Extra::CROSS));
         }
         log("CPU tuning", self.auto_tuning());
@@ -500,6 +496,7 @@ impl Control {
                 journal::write("mode command: could not be started");
             }
         }
+        let settings = self.settings();
         if settings.apply_tuning && settings.temperature_limit.is_some() {
             if !self.wait(ticket, TUNING_CHECK) {
                 return Ok(false);
@@ -513,49 +510,55 @@ impl Control {
     pub fn write_fans(&self) -> Result<(), String> {
         log("XG Mobile fan", self.write_xgm_fan());
         self.gate()?;
-        let settings = self.settings();
-        let curves = SavedSettings {
-            power_limit: None,
-            ..self.firmware_settings(&settings)
-        };
-        if curves.curves.is_none() {
+        self.write_curves(false)
+    }
+
+    /// 只写曲线以后的 `PowerLimit Fix`。源码放在 `Task.Run` 里，后面的改动不等这一秒。
+    pub fn late_power_fix(&self) -> Result<(), String> {
+        if !self.needs_power_fix() {
             return Ok(());
         }
-        self.write_custom(&curves)?;
-        if self.needs_power_fix(&curves, &settings) {
-            std::thread::sleep(BEFORE_POWER);
-            log("power limit fix", self.write_power_fix());
-        }
-        Ok(())
+        std::thread::sleep(BEFORE_POWER);
+        self.gate()?;
+        self.write_power_fix()
     }
 
     /// `SetPower`：只写功耗上限。
     pub fn write_power(&self) -> Result<(), String> {
         self.gate()?;
         let settings = self.settings();
-        let wanted = self.firmware_settings(&settings);
-        if wanted.power_limit.is_none() && !self.has_smu_limits(&settings) {
+        if !self.limits_power(&settings) {
             return Ok(());
         }
-        let complete = self.complete(wanted, &settings);
-        if wanted.curves.is_none() && complete.curves.is_some() {
-            self.write_custom(&SavedSettings {
-                power_limit: None,
-                ..complete
-            })?;
+        if self.forces_fans(&settings) {
+            // 源码不看曲线有没有被接受，照样写功耗；不支持曲线时写在风扇窗口里。
+            let result = self.write_curves(true);
+            if self.locked() {
+                return result;
+            }
+            log("fan curves", result);
             std::thread::sleep(AFTER_FANS);
         }
-        let smu = self.write_smu_power(&settings).and_then(|written| written);
-        if wanted.power_limit.is_some() {
-            self.write_custom(&complete)?;
-            self.known().custom_power = self.reports_custom_power();
-        }
+        let smu = self.write_smu_power().and_then(|written| written);
+        self.write_limits()?;
         smu
     }
 
-    fn write_custom(&self, settings: &SavedSettings) -> Result<(), String> {
-        let result = Self::coordinator(self.accepted_authority()?)?.write_custom(settings);
-        if settings.curves.is_some() {
+    /// 写现在这个模式的曲线；没有设过或没有打开套用时不写，`forced` 时照样写。
+    fn write_curves(&self, forced: bool) -> Result<(), String> {
+        let wanted = || {
+            let settings = self.settings();
+            if forced {
+                self.complete(&settings)
+            } else {
+                self.firmware_settings(&settings)
+            }
+        };
+        if wanted().curves.is_none() {
+            return Ok(());
+        }
+        self.write(|writer| {
+            let result = writer.write_curves(&wanted());
             match result {
                 Ok(()) => self.results().fans.clear(),
                 Err(WriteError::FanCurvesUnsupported) => {
@@ -563,8 +566,19 @@ impl Control {
                 }
                 Err(_) => {}
             }
+            result
+        })
+    }
+
+    /// 写现在这个模式的功耗上限；没有设过或没有打开套用时不写。
+    fn write_limits(&self) -> Result<(), String> {
+        let wanted = || self.complete(&self.settings());
+        if wanted().power_limit.is_none() {
+            return Ok(());
         }
-        result.map_err(|error| self.write_error(&error))
+        self.write(|writer| writer.write_power(&wanted()))?;
+        self.known().custom_power = self.reports_custom_power();
+        Ok(())
     }
 
     /// `customPower`：只有 A0 和 B0 算，经 SMU 写的不算。
@@ -593,52 +607,63 @@ impl Control {
             return Ok(());
         }
         self.gate()?;
-        Self::coordinator(self.accepted_authority()?)?
-            .write_mode_reset(if sleep { self.base() } else { 0 })
-            .map_err(|error| self.write_error(&error))
+        self.write(|writer| writer.write_mode_reset(if sleep { self.base() } else { 0 }))
     }
 
     /// `SetGPUPower` 和 `SetCrossPower`。
     pub fn write_extras(&self, group: &[Extra]) -> Result<(), String> {
         let firmware = self.firmware().unwrap_or_default();
-        let mut extras = Extras(self.settings().extras);
-        for extra in Extra::CROSS {
-            // `InitPower` 打开窗口时就存下滑杆的位置，所以没有动过的也写。
-            extras.0[extra as usize].get_or_insert(self.extra_value(extra, None));
-        }
+        let wanted = || {
+            let mut extras = Extras(self.settings().extras);
+            for extra in Extra::CROSS {
+                // `InitPower` 打开窗口时就存下滑杆的位置，所以没有动过的也写。
+                extras.0[extra as usize].get_or_insert(self.extra_value(extra, None));
+            }
+            extras
+        };
+        let found = wanted();
         if group
             .iter()
-            .all(|extra| extras.within(&firmware, *extra).is_none())
+            .all(|extra| found.within(&firmware, *extra).is_none())
         {
             return Ok(());
         }
         self.gate()?;
-        Self::coordinator(self.accepted_authority()?)?
-            .write_extras(&extras, group)
-            .map_err(|error| self.write_error(&error))
+        self.write(|writer| writer.write_extras(&wanted(), group))
     }
 
     /// `SetFanHysteresis`。
     pub fn write_hysteresis(&self) -> Result<(), String> {
         self.gate()?;
-        Self::coordinator(self.accepted_authority()?)?
-            .write_hysteresis(&Extras(self.settings().extras))
-            .map_err(|error| self.write_error(&error))
+        self.write(|writer| writer.write_hysteresis(&Extras(self.settings().extras)))
     }
 
-    /// `SetGPUClocks`：节能模式下没有独显，跳过。`asked` 时写不进去就要求管理员权限。
-    pub fn write_clocks(&self, settings: &ModeSettings, asked: bool) -> Result<(), String> {
-        if self.read_scalar(gpu_eco_device(self.model.is_vivo_zen_pro())) == Some(1) {
+    /// `SetGPUClocks`：当前模式的显卡频率，`reset` 时写默认值。没有设过，或者节能模式下没有独显时
+    /// 跳过。`asked` 时写不进去就要求管理员权限。
+    pub fn write_clocks(&self, asked: bool, reset: bool) -> Result<(), String> {
+        // 轮到自己时才读设置：连着换模式时，最后写的一定是现在这个模式的。
+        let _turn = self.clocking.lock().unwrap_or_else(PoisonError::into_inner);
+        let settings = self.settings();
+        let (offsets, limit) = if reset {
+            (Some((0, 0)), Some(0))
+        } else {
+            (settings.clocks, settings.clock_limit)
+        };
+        if offsets.is_none() && limit.is_none()
+            || self.read_scalar(gpu_eco_device(self.model.is_vivo_zen_pro())) == Some(1)
+        {
             return Ok(());
         }
+        self.gate()?;
         let clocks = self.nvidia_clocks()?;
         clocks.wake();
         // 各写各的，一个失败不影响另一个。只设过一个时，源码把另一个当作 -1 写：
         // 上一个模式留下的频率上限就此解除。
         let results = [
-            clocks.set_offsets(settings.clocks.unwrap_or((-1, -1))),
-            clocks.set_limit(settings.clock_limit.unwrap_or(-1)),
+            clocks.set_offsets(offsets.unwrap_or((-1, -1))),
+            clocks.set_limit(limit.unwrap_or(-1)),
         ];
+        self.clock_writes.fetch_add(1, Ordering::AcqRel);
         let errors: Vec<_> = results.into_iter().filter_map(Result::err).collect();
         if errors.is_empty() {
             return Ok(());
@@ -653,16 +678,22 @@ impl Control {
         Err(errors.join(" "))
     }
 
-    /// `ButtonReset_Click`：当前模式恢复出厂设置。CPU 睿频保持不变，与源码相同。
-    pub fn factory_defaults(&self, firmware: Option<Curves>) -> Result<(), String> {
+    /// `ButtonReset_Click`：`mode` 恢复出厂设置。CPU 睿频保持不变，与源码相同。
+    /// `seen` 是按下时的编号。返回 false 表示途中换了模式，只改了存着的设置。
+    pub fn factory_defaults(
+        &self,
+        mode: i32,
+        seen: u64,
+        firmware: Option<Curves>,
+    ) -> Result<bool, String> {
         // `gpuVisible`：节能模式下，或者没有 NVIDIA 独显时，显卡的设置留着不动。
         let gpu = self.read_scalar(gpu_eco_device(self.model.is_vivo_zen_pro())) != Some(1)
             && self.nvidia_clocks().is_ok();
-        let xgm = self.is(XGM_FAN);
+        let xgm = self.has_xgm_fan();
         // 取消还没写完的模式，免得它在后面又写回旧曲线。
-        self.begin_mode();
+        self.stop_mode(seen);
         let _turn = self.applying.lock().unwrap_or_else(PoisonError::into_inner);
-        self.edit_mode(|settings| {
+        self.edit_mode(mode, |settings| {
             *settings = ModeSettings {
                 fans: firmware.map(|curves| curves.main),
                 mid_fan: firmware.and_then(|curves| curves.mid),
@@ -682,26 +713,26 @@ impl Control {
                 ..ModeSettings::default()
             };
         });
+        if self.mode() != mode {
+            // 固件里现在是另一个模式，由它自己的那一次写。显卡频率除外：没有设过频率的模式不写，
+            // 原来那个模式的就一直留在驱动里。
+            let now = self.settings();
+            if gpu && now.clocks.is_none() && now.clock_limit.is_none() {
+                log("GPU clocks", self.write_clocks(true, true));
+            }
+            return Ok(false);
+        }
         log("CPU tuning", self.reset_tuning());
         log("XG Mobile", self.reset_xgm());
-        let bare = self.firmware_settings(&ModeSettings::default());
-        Self::coordinator(self.accepted_authority()?)?
-            .write_mode(&bare)
-            .map_err(|error| self.write_error(&error))?;
-        self.known().mode = true;
+        self.write(|writer| writer.write_mode(&self.firmware_settings(&ModeSettings::default())))?;
         log(
             "power mode",
             switch_power_mode(PowerMode::default_for(self.base()), self.power_plan()),
         );
         if gpu {
-            let reset = ModeSettings {
-                clocks: Some((0, 0)),
-                clock_limit: Some(0),
-                ..ModeSettings::default()
-            };
-            log("GPU clocks", self.write_clocks(&reset, true));
+            log("GPU clocks", self.write_clocks(true, true));
         }
-        Ok(())
+        Ok(true)
     }
 
     /// `scheme_N`、`scheme_usbc_N`：这个模式用的电源计划。没有界面，只能写在配置里。
@@ -715,7 +746,9 @@ impl Control {
 
     /// 模式带来的 Windows 设置：电源模式、PCIe 省电、待机联网和睿频。
     /// `skip_powermode` 只保留睿频。
-    fn apply_windows(&self, base: i32, settings: &ModeSettings) {
+    fn apply_windows(&self, base: i32) {
+        let _turn = power_turn();
+        let settings = self.settings();
         let managed = !self.is("skip_powermode");
         if managed {
             let power = settings
@@ -861,6 +894,9 @@ fn imported(mode: i32, firmware: &Firmware, amd: bool, limits: CpuTuningLimits) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::control::tests::firmware;
+    use std::cell::Cell;
+    use std::rc::Rc;
 
     #[test]
     fn custom_modes_keep_their_own_settings() {
@@ -871,7 +907,7 @@ mod tests {
         };
         let model = asus_model::ModelIdentity::new("TEST", "");
         let control = Control::new(model, memory);
-        control.edit_mode(|settings| {
+        control.edit_mode(2, |settings| {
             settings.power = Some((40, 45));
             settings.undervolt = -10;
             settings.apply_tuning = true;
@@ -884,7 +920,7 @@ mod tests {
         let copied = control.settings();
         assert_eq!((copied.power, copied.undervolt), (Some((40, 45)), 0));
         assert!(!copied.apply_tuning);
-        control.edit_mode(|settings| settings.power = Some((60, 60)));
+        control.edit_mode(3, |settings| settings.power = Some((60, 60)));
         control.rename_mode(3, "Night");
         assert_eq!(control.mode_name(3), "Night");
         assert_eq!(control.mode_list(), [2, 0, 1, 3]);
@@ -900,5 +936,128 @@ mod tests {
             assert_eq!(control.add_mode(), Some(id));
         }
         assert_eq!(control.add_mode(), None);
+    }
+
+    /// 换模式要写一秒多，途中用户又改了设置，两边还会排队等着写。每一项写下的都要是
+    /// 轮到它时存着的值，否则固件里最后留下的是旧的。这里每轮到一次就改一遍设置。
+    #[test]
+    fn every_write_takes_the_settings_stored_when_its_turn_comes() {
+        let memory = Memory {
+            custom: Some(BTreeMap::new()),
+            ..Memory::default()
+        };
+        let model = asus_model::ModelIdentity::new("TEST", "1");
+        let control = Arc::new(Control::new(model, memory));
+        let mut found = Firmware {
+            performance: true,
+            apu_power: true,
+            fan_curve: true,
+            total_range: (5, 150),
+            ..Firmware::default()
+        };
+        for extra in [Extra::GpuBoost, Extra::HysteresisUp, Extra::HysteresisDown] {
+            found.extras[extra as usize] = Some((1, 100));
+        }
+        control.firmware.set(found).unwrap();
+        // 不动这台电脑的 Windows 设置和 XG Mobile。
+        control.set_option("skip_powermode", 1);
+        control.set_option("xgm_fan", 0);
+
+        let store = |control: &Control, value: u8| {
+            let mut curve = [30, 40, 50, 60, 70, 80, 90, 100, 0, 0, 0, 0, 0, 0, 0, 0];
+            curve[15] = value;
+            let watts = i32::from(value);
+            control.edit_mode(0, |settings| {
+                *settings = ModeSettings {
+                    fans: Some([curve; 2]),
+                    apply_fans: true,
+                    power: Some((watts, watts)),
+                    apply_power: true,
+                    extras: [Some(watts); Extra::COUNT],
+                    ..ModeSettings::default()
+                };
+            });
+            control.remember(|memory| memory.charge_limit = Some(watts));
+        };
+        let turn = Rc::new(Cell::new(40));
+        store(&control, turn.get());
+        let ticket = control.begin_mode();
+        firmware::replace({
+            let (control, turn) = (Arc::clone(&control), Rc::clone(&turn));
+            move || {
+                turn.set(turn.get() + 1);
+                store(&control, turn.get());
+                // 功耗写完就停下，后面几项会碰到真正的硬件。
+                if turn.get() == 43 {
+                    control.begin_mode();
+                }
+            }
+        });
+        let last = |device, byte: usize| firmware::written(device).last().unwrap()[byte];
+
+        // 依次写模式、曲线和功耗。
+        assert_eq!(control.apply_mode(ticket, false, || {}), Ok(false));
+        assert_eq!(last(DeviceId::CPU_FAN_CURVE, 15), 42);
+        assert_eq!(last(DeviceId::GPU_FAN_CURVE, 15), 42);
+        assert_eq!(last(DeviceId::PPT_APU_SUSTAINED, 0), 43);
+        // 用户自己的改动。
+        control.write_fans().unwrap();
+        assert_eq!(last(DeviceId::CPU_FAN_CURVE, 15), 44);
+        control.write_power().unwrap();
+        assert_eq!(last(DeviceId::PPT_APU_SUSTAINED, 0), 45);
+        control.write_extras(&Extra::GPU).unwrap();
+        assert_eq!(last(DeviceId::PPT_GPU_BOOST, 0), 46);
+        control.write_hysteresis().unwrap();
+        assert_eq!(last(DeviceId::FAN_HYSTERESIS, 0), 47);
+        control.write_charge().unwrap();
+        assert_eq!(last(DeviceId::BATTERY_LIMIT, 0), 48);
+    }
+
+    /// 读出厂曲线和显卡状态要一会儿，途中可能换了模式。
+    #[test]
+    fn factory_defaults_reset_the_mode_that_was_asked_for() {
+        let model = asus_model::ModelIdentity::new("TEST", "");
+        let memory = Memory {
+            custom: Some(BTreeMap::new()),
+            ..Memory::default()
+        };
+        let control = Control::new(model, memory);
+        for mode in [SILENT, 1] {
+            control.edit_mode(mode, |settings| {
+                settings.clocks = Some((100, 200));
+                settings.fans = Some([[50; 16]; 2]);
+                settings.apply_fans = true;
+            });
+        }
+        control.select_mode(SILENT);
+        let asked = control.begin_mode();
+        control.select_mode(1);
+        let turbo = control.begin_mode();
+        assert_eq!(control.factory_defaults(SILENT, asked, None), Ok(false));
+        assert!(!control.settings_of(SILENT).apply_fans);
+        assert_eq!(control.settings_of(SILENT).fans, None);
+        assert!(control.settings().apply_fans);
+        assert_eq!(control.settings().fans, Some([[50; 16]; 2]));
+        // 新模式的写入没有被取消；没有换模式时，还没写完的会停下。
+        assert!(!control.superseded(turbo));
+        assert!(control.factory_defaults(1, turbo, None).is_err());
+        assert!(control.superseded(turbo));
+    }
+
+    /// 0.295.2 存了 XG Mobile 的曲线，却没有记下 `xgm_fan`。
+    #[test]
+    fn an_xg_mobile_curve_counts_until_the_window_opened_without_one() {
+        let memory = Memory {
+            custom: Some(BTreeMap::new()),
+            ..Memory::default()
+        };
+        let model = asus_model::ModelIdentity::new("TEST", "");
+        let control = Control::new(model, memory);
+        control.edit_mode(0, |settings| settings.xgm_fan = Some([50; 16]));
+        assert!(control.has_xgm_fan());
+        control.set_option("xgm_fan", 0);
+        assert!(!control.has_xgm_fan());
+        control.remember_xgm_fan(Some([50; 16]));
+        assert!(control.has_xgm_fan());
     }
 }

@@ -5,9 +5,9 @@ use crate::control::Control;
 use crate::snapshot::Reader;
 use crate::{amd_gpu, services};
 use asus_acpi::{DeviceId, dsts_external_display_connected, open_read_only};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 const FREE: u8 = 0;
@@ -140,17 +140,10 @@ impl Control {
             .unwrap_or(false)
     }
 
-    /// `SetGPUClocks(false)`：没有设置过或不是 NVIDIA 时没有要写的。
+    /// `SetGPUClocks(false)`：不是 NVIDIA 时没有要写的。
     pub(crate) fn write_mode_clocks(&self) {
-        // 等正在套用的模式写完，不与它同时写。
-        let _turn = self.applying.lock().unwrap_or_else(PoisonError::into_inner);
-        let settings = self.settings();
-        let set = settings.clocks.is_some() || settings.clock_limit.is_some();
-        if set
-            && self.has_clocks()
-            && let Err(error) = self
-                .gate()
-                .and_then(|()| self.write_clocks(&settings, false))
+        if self.has_clocks()
+            && let Err(error) = self.write_clocks(false, false)
         {
             crate::journal::write(&format!("GPU clocks: {error}"));
         }

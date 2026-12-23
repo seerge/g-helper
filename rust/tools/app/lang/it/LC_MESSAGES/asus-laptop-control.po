@@ -373,6 +373,9 @@ msgstr "Avviso Batteria Mouse in Esaurimento"
 msgid "Low battery alert"
 msgstr "Avviso batteria scarica"
 
+msgid "Max"
+msgstr "Massimo"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Massimo refresh rate per latenza ridotta"
 
@@ -387,6 +390,9 @@ msgstr "Memoria assegnata all'iGPU"
 
 msgid "Microphone"
 msgstr "Microfono"
+
+msgid "Mid"
+msgstr "Medio"
 
 msgid "Mid Fan Profile"
 msgstr "Profilo Ventola Centrale"
@@ -544,6 +550,9 @@ msgstr "Rotellina"
 msgid "Secondary"
 msgstr "Secondario"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Imposta {0}Hz per risparmiare batteria, reimposta quando in carica"
+
 msgid "Shutdown"
 msgstr "Arresto"
 
@@ -690,6 +699,9 @@ msgstr "Solo dGPU"
 
 msgid "iGPU only"
 msgstr "Solo iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz refresh rate per risparmiare batteria"
 
 msgctxt "Matrix"
 msgid "Medium"

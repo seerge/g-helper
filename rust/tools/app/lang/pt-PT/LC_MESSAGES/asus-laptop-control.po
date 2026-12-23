@@ -424,6 +424,9 @@ msgstr "Aviso de bateria fraca"
 msgid "Low battery alert"
 msgstr "Alerta de bateria fraca"
 
+msgid "Max"
+msgstr "Máximo"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Taxa de atualização máxima e menor latência"
 
@@ -438,6 +441,9 @@ msgstr "Memória Alocada à iGPU"
 
 msgid "Microphone"
 msgstr "Microfone"
+
+msgid "Mid"
+msgstr "Médio"
 
 msgid "Mid Fan Profile"
 msgstr "Perfil da Ventoinha Central"
@@ -607,6 +613,9 @@ msgstr "Roda de Deslocamento"
 msgid "Secondary"
 msgstr "Secundário"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Define a taxa de atualização automaticamente para poupar bateria"
+
 msgid "Shutdown"
 msgstr "Desligar"
 
@@ -765,6 +774,9 @@ msgstr "Exclusivamente dGPU"
 
 msgid "iGPU only"
 msgstr "Só iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Taxa de atualização de {0}Hz para poupar bateria"
 
 msgctxt "Matrix"
 msgid "Medium"

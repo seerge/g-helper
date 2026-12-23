@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.295.3 (2026-12-23)
 
 Fixed:
 
@@ -17,6 +17,42 @@ Fixed:
 - The ROG Ally window showed a picture of a mouse.
 - When the firmware refused one setting of a performance mode, the settings after it were not applied.
 - The switch for the boot sound was missing on models whose firmware does not report its state.
+- A click was lost if new readings arrived, every one to two seconds, while the button was held down. This
+  concerned the GPU mode buttons and the tabs of the fan window in the classic interface, and the slider
+  for the GPU clock limit in the new one.
+- In the new interface, the lists for the CPU boost and the Windows power mode closed by themselves.
+- If you changed a fan curve, CPU power limit or GPU clock again while the previous change was still being
+  written, the curve or slider could jump back, and a later edit could be lost. On FX507, FX517, FX707 and
+  GU605M each edit of a curve also held up the next change for a second.
+- If you changed a fan curve or CPU power limit within about a second after a performance mode was chosen
+  or applied again, the old one could be written last. The window then showed values that were not in effect.
+- If a fan curve, power limit or GPU clock could not be written, choosing the same value again did nothing.
+- In the classic interface, the program could crash if you closed the window of an accessory while a list
+  in it was open, and then opened another accessory.
+- GPU clocks could not be set while the NVIDIA GPU was asleep, and a mode with saved GPU clocks took
+  longer to apply.
+- If the firmware refused the saved fan curve or power limits, all writes stopped after the fans were
+  measured, until a restart.
+- On models that need a fan curve for power limits, a refused curve also kept the limits from being written.
+- In number fields, a number that had just been typed was lost when you clicked the arrows, the **+** and
+  **−** buttons, another tab, DPI slot or profile. The DPI field of a mouse did not follow its slider and
+  brought the old number back.
+- Fields for key commands, clock formats and AniMe Matrix texts could show an old text, for example after
+  Enter, **Reset** or a change of tab. The next letter then overwrote what was stored.
+- **Undo** after a change of mode wrote into the mode selected now. It is now offered only in the mode that
+  was changed. For the performance mode itself, it is offered only for the latest change.
+- **Undo** of the fPPT limit did not restore the other two limits that had moved with it.
+- A setting that was still being written could end up in the wrong mode if you changed or removed the mode
+  meanwhile.
+- If you changed one GPU clock offset right after the other, the first went back to its old value.
+- On models that charge to 60–80 % or 100 %, the charge slider could show a limit that was not set, and
+  the arrow keys did not get from 80 % to 100 %.
+- The arrow keys changed nothing on the DPI slider of a mouse.
+- If you typed a text for the AniMe Matrix and chose another picture at once, the window showed the
+  controls of the wrong picture.
+- The tips for **Auto** and **60Hz** were in English in the other 19 languages.
+- In the classic interface, a long title such as a German mode name was drawn over the temperature
+  beside it.
 
 Closer to G-Helper:
 
@@ -32,11 +68,23 @@ Closer to G-Helper:
 - The option for the NVIDIA services restarts both of them, waits 30 seconds at most for each, and is only
   shown with an NVIDIA GPU.
 - Power values that you see but have never changed are applied together with the ones you changed.
+- The CPU power sliders push each other while you drag, not only when you let go.
+- The knob of a slider in the classic interface follows the pointer and changes its size, as in G-Helper.
+- In the classic interface, the arrow keys change a list after you click it, not only after Tab.
+- The mouse wheel and the Up and Down keys change a number field that has the focus. A typed DPI is rounded
+  to the nearest step.
 - XG Mobile gets the fan curve that its chart shows, without a change to the curve first.
 - The time after which the keyboard light turns off can be typed, and nothing is written until you set it.
 - The GPU temperature limit follows Fahrenheit, and the battery never shows more than 100 %.
 - About 30 smaller differences in when and how settings are written. Most concern models that were not
   available for testing.
+
+Corrected in the README:
+
+- The CPU time and working set of G-Helper were measured less than a minute after its start, when both
+  are much higher than later. The table now shows a second measurement too. Once both programs are idle,
+  there is hardly a difference in CPU time, and the port uses less private memory.
+- The program and .NET sizes given for G-Helper were about 5 % too high.
 
 [What is still different](docs/differences.md)
 
@@ -54,6 +102,32 @@ Closer to G-Helper:
 - ROG Ally 窗口显示的是鼠标的图。
 - 固件拒绝性能模式里的一项设置时，后面的设置都没有套用。
 - 固件不回报开机音效状态的机型，没有显示这个开关。
+- 读数每一两秒更新一次，正好在按着鼠标时更新，那一次点击就不算。受影响的是经典版的显卡模式按钮和风扇窗口的
+  分页，以及新版的显卡频率上限滑杆。
+- 新版界面里，CPU 睿频和 Windows 电源模式的列表会自己关上。
+- 上一次改动还在写的时候又改风扇曲线、CPU 功耗上限或显卡频率，曲线或滑杆可能跳回去，后改的可能丢失。
+  FX507、FX517、FX707 和 GU605M 每改一次曲线，下一项改动还要多等一秒。
+- 选好性能模式或它重新套用后，一秒左右之内又改风扇曲线或 CPU 功耗上限，最后写下的可能是旧值，
+  界面显示的却是新值。
+- 风扇曲线、功耗上限或显卡频率没有写成时，再选同一个值不会重写。
+- 经典版里，外设窗口的列表还开着就关上窗口，再打开另一个外设，程序可能崩溃。
+- NVIDIA 显卡休眠时改不了显卡频率；存有显卡频率的模式也要更久才套用。
+- 固件拒绝存着的风扇曲线或功耗上限时，测量风扇之后所有写入都会停止，要重启程序才恢复。
+- 有的机型要有风扇曲线才接受功耗上限；曲线被拒绝时，功耗上限也没有写。
+- 数字框里刚输入的数字，点箭头、加减号、别的页、别的 DPI 档或配置就丢了。鼠标的 DPI 框不跟随滑杆，离开时又
+  写回旧的数字。
+- 按键命令、时钟格式和 AniMe Matrix 文字的输入框，有时显示旧的文字，例如按 Enter、按**重置**或换页以后。
+  接着打的字就会盖掉已经保存的内容。
+- 换了模式以后按**撤销**，写进的是现在这个模式。现在只在改动时的模式里才能撤销。切换模式本身，只有最近
+  一次可以撤销。
+- 撤销 fPPT 时，跟着它变的另外两个上限没有恢复。
+- 设置还没写完就换了模式或删掉那个模式时，可能存进别的模式。
+- 刚改完一个显卡频率偏移就改另一个时，前一个会变回原来的值。
+- 充电上限只有 60–80% 和 100% 的机型，滑杆可能停在没有生效的值，方向键也不能从 80% 到 100%。
+- 方向键改不了鼠标的 DPI 滑杆。
+- 给 AniMe Matrix 输入文字后马上选别的画面时，窗口显示的是另一种画面的设置。
+- 其他 19 种语言里，**自动**和 **60Hz** 的提示是英文。
+- 经典版里太长的标题（例如德文的模式名称）和旁边的温度叠在一起。
 
 更接近 G-Helper：
 
@@ -67,10 +141,20 @@ Closer to G-Helper:
 - 切换 Eco 或 Standard 后，刷新率、显卡检查和性能模式的次序与 G-Helper 相同，没有切换成功也会做。
 - NVIDIA 服务的选项会重启两个服务，每个最多等 30 秒；只有 NVIDIA 显卡才显示。
 - 画面上有、但你没有改过的功耗数值，会和改过的一起套用。
+- CPU 的功耗滑杆在拖动时就互相推动，不用等到松开。
+- 经典版滑杆的旋钮跟着指针走，大小也会变，与 G-Helper 相同。
+- 经典版的列表点过以后就能用方向键换，不用先按 Tab。
+- 数字框有焦点时，可以用滚轮和上下方向键改数字。输入的 DPI 取最接近的一格。
 - XG Mobile 会用图上显示的风扇曲线，不必先改动曲线。
 - 键盘灯自动关闭的时间可以直接输入，没有设过就不写入。
 - GPU 温度上限也跟随华氏设置；电池最多显示 100%。
 - 另有约 30 处较小的差异，都是设置在什么时候、怎样写入。多数涉及没有实机可以测试的机型。
+
+README 更正：
+
+- G-Helper 的 CPU 时间和工作集是在它启动后不到一分钟量的，那时两者都比之后高很多。表格现在也列出另一次
+  测量。两个程序闲下来以后，CPU 时间几乎没有差别，Rust 版的私有内存较少。
+- G-Helper 的程序和 .NET 大小之前多写了约 5%。
 
 [还有哪些不同](docs/differences.md)（英文）
 

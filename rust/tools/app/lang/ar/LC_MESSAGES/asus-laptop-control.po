@@ -433,6 +433,9 @@ msgstr "تحذير بطارية الماوس المنخفضة عند"
 msgid "Low battery alert"
 msgstr "تنبيه انخفاض البطارية"
 
+msgid "Max"
+msgstr "أقصى"
+
 msgid "Max refresh rate for lower latency"
 msgstr "أعلى معدل تحديث لأقل تأخير"
 
@@ -447,6 +450,9 @@ msgstr "الذاكرة المخصصة لوحدة معالجة الرسومات �
 
 msgid "Microphone"
 msgstr "الميكروفون"
+
+msgid "Mid"
+msgstr "متوسط"
 
 msgid "Mid Fan Profile"
 msgstr "ملف تعريف المروحة المتوسطة"
@@ -622,6 +628,9 @@ msgstr "عجلة التمرير"
 msgid "Secondary"
 msgstr "ثانوي"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "يضبط الترددَ على {0} هرتز لتوفيرِ البطاريةِ، ويعود للوضعِ السابقِ عند التوصيلِ بالكهرباء"
+
 msgid "Shutdown"
 msgstr "إيقاف التشغيل"
 
@@ -792,6 +801,9 @@ msgstr "وحدة معالجة الرسومات المدمجة + المنفصلة
 
 msgid "iGPU only"
 msgstr "وحدة معالجة الرسومات المدمجة فقط"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "معدل تحديث {0} هرتز لتوفير البطارية"
 
 msgctxt "Matrix"
 msgid "Medium"

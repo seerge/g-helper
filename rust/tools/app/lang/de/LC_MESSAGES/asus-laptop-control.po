@@ -367,6 +367,9 @@ msgstr "iGPU zugewiesener Speicher"
 msgid "Microphone"
 msgstr "Mikrofon"
 
+msgid "Mid"
+msgstr "Mittel"
+
 msgid "Mid Fan Profile"
 msgstr "Mittleres Lüfterprofil"
 
@@ -514,6 +517,9 @@ msgstr "Scrollrad"
 msgid "Secondary"
 msgstr "Sekundär"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "{0}Hz im Batteriebetrieb. Maximal, wenn eingesteckt."
+
 msgid "Shutdown"
 msgstr "Ausschalten"
 
@@ -657,6 +663,9 @@ msgstr "Nur dGPU"
 
 msgid "iGPU only"
 msgstr "Nur iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz um Strom zu sparen"
 
 msgctxt "Matrix"
 msgid "Medium"

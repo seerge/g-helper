@@ -1,11 +1,13 @@
 //! 屏幕的附加设置：超速驱动、Mini LED、HDR 控制、双屏机型的分辨率、最佳亮度和 ELMB
 //! （`ScreenControl.cs`、`ScreenELMB.cs`）。刷新率在 `windows_settings`，画面色彩在 `visual`。
 
-use crate::control::{Action, Control, Proposal, accepted_proof, differs, immediate, not_reported};
+use crate::control::{
+    Action, Control, Proposal, Undo, accepted_proof, differs, immediate, not_reported,
+};
 use crate::nvidia_reader::{dpcd_aux, load_library, proc_address};
 use crate::options::power_line;
 use crate::text::on_or_off;
-use crate::windows_settings::color_status;
+use crate::windows_settings::{color_status, read_refresh_rates};
 use crate::{journal, t};
 use asus_acpi::{DeviceId, screen_overdrive_request};
 use asus_model::ModelIdentity;
@@ -206,15 +208,18 @@ impl Control {
         force_miniled(&self.model, self.option("force_miniled"))
     }
 
-    /// `InitMiniled`，包括 `InitELMB`。
-    pub fn init_miniled(&self) -> Result<(), String> {
+    /// `InitMiniled`，包括 `InitELMB`。`screened`：源码在此之前执行过 `AutoScreen`，
+    /// 它最后的 `InitScreen` 先记下固件的现值，写回的就是现值。找不到内屏时它提前返回，
+    /// 写回的是先前记住的。
+    pub fn init_miniled(&self, screened: bool) -> Result<(), String> {
         let forced = self.forced_miniled();
         let elmb_supported = is_elmb_model(&self.model);
         if !forced && !elmb_supported {
             return Ok(());
         }
-        // 源码在此之前总会先执行 `InitScreen`。
-        self.remember_miniled();
+        if screened && read_refresh_rates().is_some() {
+            self.remember_miniled();
+        }
         let hdr = color_status().hdr;
         self.screen_steps(init_miniled(MiniLedInit {
             forced,
@@ -261,7 +266,7 @@ impl Control {
             control.screen_steps(steps)?;
             Ok(accepted_proof())
         };
-        let undo = |choice| Some(Action::Option(choice));
+        let undo = |choice| Undo::To(Action::Option(choice));
         Ok(match choice {
             Choice::NoOverdrive(disabled) => {
                 if !self.overdrive_supported() {
@@ -321,7 +326,9 @@ impl Control {
                     // 源码写回的值与读数的关系因固件而异，所以列出数值。
                     previous.to_string(),
                     value.to_string(),
-                    undo(Choice::HdrControl(previous)),
+                    Undo::between(previous, value, |value| {
+                        Action::Option(Choice::HdrControl(value))
+                    }),
                     move |control| {
                         steps(control, set_hdr_control(Some(value)))?;
                         std::thread::sleep(Duration::from_millis(200));
@@ -337,7 +344,7 @@ impl Control {
                     t!("Display mode", "顯示解析度", "显示分辨率"),
                     name(previous).into(),
                     name(value).into(),
-                    None,
+                    Undo::Never,
                     move |control| {
                         control.write_setting(DeviceId::SCREEN_FHD, value)?;
                         Ok(accepted_proof())

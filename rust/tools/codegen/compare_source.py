@@ -205,6 +205,6 @@ for name, text in code.items():
         if whole != english[first or second].strip() and whole in port:
             problems.append(f"没有拼接\t{whole}\t{name}")
 problems += [f"skipped.tsv 里已经用不到：{row}" for row in sorted(skipped) if not any(covers(row, item) for item in missing)]
-print("、".join(f"{kind} {len(items)}" for kind, items in counts.items()) + f"，说明过的例外 {len(skipped)}")
+print("、".join(f"{kind} {len(items)}" for kind, items in counts.items()) + f"，说明过的例外 {len(missing)}")
 if problems:
     sys.exit("\n".join(problems))

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" width="820" height="500" role="img" aria-label="Resource use: Rust port and G-Helper">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 522" width="820" height="522" role="img" aria-label="Resource use: Rust port and G-Helper">
 <style>text{font:14px "Segoe UI","Noto Sans","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#191919}.m{fill:#666666}.b{font-weight:600}.t{font-size:19px;font-weight:600}</style>
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fbd3bd"/><path d="M0 0v7" stroke="#f47230" stroke-width="3"/></pattern></defs>
 <rect width="100%" height="100%" rx="8" fill="#ffffff"/>
 <text x="24" y="34" class="t">Resource use: Rust port and G-Helper</text>
-<text x="24" y="58" class="m">Tray only, window never opened. One GA401QM laptop, Windows 11. Shorter is better.</text>
-<text x="24" y="92" class="b">CPU time in 60 seconds</text>
+<text x="24" y="58" class="m">Only the tray icon. One GA401QM laptop, Windows 11. Shorter is better.</text>
+<text x="24" y="92" class="b">CPU time in 60 seconds, soon after start</text>
 <text x="180" y="119" text-anchor="end" class="m">Rust port</text>
 <path d="M190.0 104h15.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-15.0z" fill="#257de0"/>
 <text x="217.0" y="119">16 ms</text>
@@ -12,30 +12,31 @@
 <path d="M190.0 134h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
 <text x="698.0" y="149">422 ms</text>
 <path d="M190 100v58" stroke="#d9d9d9"/>
-<text x="24" y="190" class="b">RAM: working set</text>
+<text x="24" y="190" class="b">RAM: private memory, soon after start</text>
 <text x="180" y="217" text-anchor="end" class="m">Rust port</text>
-<path d="M190.0 202h105.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-105.9z" fill="#257de0"/>
-<text x="307.9" y="217">24.9 MB</text>
+<path d="M190.0 202h95.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-95.5z" fill="#257de0"/>
+<text x="297.5" y="217">7.4 MB</text>
 <text x="180" y="247" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 232h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
-<text x="698.0" y="247">113.3 MB</text>
+<text x="698.0" y="247">37.2 MB</text>
 <path d="M190 198v58" stroke="#d9d9d9"/>
-<text x="24" y="288" class="b">RAM: private memory</text>
+<text x="24" y="288" class="b">RAM: private memory, later</text>
 <text x="180" y="315" text-anchor="end" class="m">Rust port</text>
-<path d="M190.0 300h94.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-94.1z" fill="#257de0"/>
-<text x="296.1" y="315">7.3 MB</text>
+<path d="M190.0 300h180.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-180.1z" fill="#257de0"/>
+<text x="382.1" y="315">13 MB</text>
 <text x="180" y="345" text-anchor="end" class="m">G-Helper</text>
 <path d="M190.0 330h496.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-496.0z" fill="#f47230"/>
-<text x="698.0" y="345">37.2 MB</text>
+<text x="698.0" y="345">35.3 MB</text>
 <path d="M190 296v58" stroke="#d9d9d9"/>
 <text x="24" y="386" class="b">Disk space</text>
 <text x="180" y="413" text-anchor="end" class="m">Rust port</text>
-<path d="M190.0 398h49.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-49.6z" fill="#257de0"/>
-<text x="251.6" y="413">21.5 MB</text>
+<path d="M190.0 398h52.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-52.8z" fill="#257de0"/>
+<text x="254.8" y="413">21.9 MB</text>
 <text x="180" y="443" text-anchor="end" class="m">G-Helper</text>
-<rect x="190" y="428" width="15.5" height="20" fill="#f47230"/>
-<path d="M207.5 428h440.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-440.4z" fill="url(#hatch)"/>
-<text x="659.8" y="443">6.2 + 179 MB</text>
+<rect x="190" y="428" width="15.3" height="20" fill="#f47230"/>
+<path d="M207.3 428h437.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-437.2z" fill="url(#hatch)"/>
+<text x="656.5" y="443">5.9 + 170.8 MB</text>
 <path d="M190 394v58" stroke="#d9d9d9"/>
 <text x="24" y="480" class="m">Hatched: .NET 10 Desktop Runtime, shared with other apps and not needed by the Rust port.</text>
+<text x="24" y="502" class="m">CPU: once both programs are idle, there is hardly a difference.</text>
 </svg>

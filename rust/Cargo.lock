@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "asus-acpi"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "asus-hid"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "hidapi",
  "thiserror 2.0.21",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-control"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "asus-acpi",
  "asus-hid",
@@ -288,6 +288,7 @@ dependencies = [
  "asus-planner",
  "config-compat",
  "fontique",
+ "i-slint-core",
  "raw-window-handle",
  "serde",
  "serde_json",
@@ -302,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "asus-laptop-probe"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -313,14 +314,14 @@ dependencies = [
 
 [[package]]
 name = "asus-model"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "asus-planner"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "asus-acpi",
  "asus-model",
@@ -814,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "config-compat"
-version = "0.295.2"
+version = "0.295.3"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",

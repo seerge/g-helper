@@ -370,6 +370,9 @@ msgstr "Cảnh báo pin yếu ở"
 msgid "Low battery alert"
 msgstr "Cảnh báo pin yếu"
 
+msgid "Max"
+msgstr "Cao"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Tần số quét tối đa để có độ trễ thấp"
 
@@ -384,6 +387,9 @@ msgstr "Bộ nhớ chuyển cho iGPU"
 
 msgid "Microphone"
 msgstr "Micro"
+
+msgid "Mid"
+msgstr "Trung bình"
 
 msgid "Mid Fan Profile"
 msgstr "Cấu hình Quạt giữa"
@@ -511,6 +517,9 @@ msgstr "Con lăn chuột"
 msgid "Secondary"
 msgstr "Phụ"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Chuyển về {0}Hz khi không cắm sạc và 120Hz khi cắm sạc"
+
 msgid "Shutdown"
 msgstr "Tắt nguồn"
 
@@ -618,6 +627,9 @@ msgstr "GPU tích hợp + GPU rời"
 
 msgid "iGPU only"
 msgstr "Chỉ dùng GPU tích hợp"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Tần số quét {0}Hz để tiết kiệm pin"
 
 msgctxt "Matrix"
 msgid "Medium"

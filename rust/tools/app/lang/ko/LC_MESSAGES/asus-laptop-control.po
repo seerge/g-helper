@@ -388,6 +388,9 @@ msgstr "배터리 부족 경고 알림"
 msgid "Low battery alert"
 msgstr "배터리 부족 알림"
 
+msgid "Max"
+msgstr "최대"
+
 msgid "Max refresh rate for lower latency"
 msgstr "최대 주사율 설정"
 
@@ -402,6 +405,9 @@ msgstr "iGPU에 할당된 메모리"
 
 msgid "Microphone"
 msgstr "마이크"
+
+msgid "Mid"
+msgstr "중간"
 
 msgid "Mid Fan Profile"
 msgstr "중간 팬 프로필"
@@ -559,6 +565,9 @@ msgstr "Screenpad 밝기 증가"
 msgid "Scrollwheel"
 msgstr "스크롤 휠"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "배터리 사용 중에만 {0}Hz 설정"
+
 msgid "Shutdown"
 msgstr "종료"
 
@@ -714,6 +723,9 @@ msgstr "dGPU만 사용"
 
 msgid "iGPU only"
 msgstr "iGPU만 사용"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz 주사율 설정"
 
 msgctxt "Matrix"
 msgid "Medium"

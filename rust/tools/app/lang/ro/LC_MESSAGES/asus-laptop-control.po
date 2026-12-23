@@ -454,6 +454,9 @@ msgstr "Mărește luminozitate Screenpad"
 msgid "Scrollwheel"
 msgstr "Rotiță scroll"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Setează ecranul la {0}Hz pentru a economisi bateria, și înapoi cât se încarcă"
+
 msgid "Shutdown"
 msgstr "Oprire"
 
@@ -564,6 +567,9 @@ msgstr "exclusiv dGPU"
 
 msgid "iGPU only"
 msgstr "Doar iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz rată de reîmprospătare pentru a economisi bateria"
 
 msgctxt "Matrix"
 msgid "Medium"

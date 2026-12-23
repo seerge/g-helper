@@ -11,7 +11,7 @@ use crate::machine::{self, Cpu};
 use crate::nvidia_reader::{NvidiaClocks, clock_bounds};
 use crate::options::MKeys;
 use crate::performance::power_source;
-use crate::prefs::Memory;
+use crate::prefs::{Memory, ModeSettings};
 use crate::screen::Choice;
 use crate::setting_write::SettingError;
 use crate::snapshot::{Reader, boot_times, detected_cpu};
@@ -19,8 +19,8 @@ use crate::status_format::degrees;
 use crate::text::on_or_off;
 use crate::tuning::{Past, past};
 use crate::windows_settings::{
-    PlanSetting, PowerMode, on_ac_power, read_plan_setting, read_power_mode, read_refresh_rates,
-    set_plan_setting, set_refresh_rate, switch_power_mode,
+    PlanSetting, PowerMode, on_ac_power, power_turn, read_plan_setting, read_power_mode,
+    read_refresh_rates, set_plan_setting, set_refresh_rate, switch_power_mode,
 };
 use crate::{elevate, journal, services, startup, t, visual};
 use asus_acpi::write::{
@@ -28,18 +28,22 @@ use asus_acpi::write::{
     WriteError,
 };
 use asus_acpi::{
-    DeviceId, FanDevice, Firmware, ReadOnlyAcpi, WindowsAcpiWriter, dsts_device_value,
-    dsts_fan_hysteresis, gpu_eco_device, normalize_battery_charge_limit, open_read_only,
-    open_write_coordinator, parse_devs_test, running_foreign_writer, set_battery_charge_limit_wmi,
+    DeviceId, FanDevice, Firmware, ReadOnlyAcpi, dsts_device_value, dsts_fan_hysteresis,
+    gpu_eco_device, normalize_battery_charge_limit, open_read_only, parse_devs_test,
+    running_foreign_writer, set_battery_charge_limit_wmi,
 };
+#[cfg(not(test))]
+use asus_acpi::{WindowsAcpiWriter as FirmwareIo, open_write_coordinator};
 use asus_model::ModelIdentity;
 use asus_planner::extra::boot_sound_checkbox;
-use asus_planner::silicon::nvidia::{MAX_CLOCK_MHZ, default_max_gpu_power};
+use asus_planner::silicon::nvidia::MAX_CLOCK_MHZ;
 use asus_planner::silicon::smu::CpuFamily;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
+#[cfg(test)]
+use tests::firmware::{FirmwareIo, open_write_coordinator};
 use windows_sys::Win32::UI::Shell::IsUserAnAdmin;
 
 /// `nv_delay`：独显打开后等驱动就绪再启动服务。
@@ -63,12 +67,13 @@ pub enum Action {
     BootSound(bool),
     ChargeLimit(i32),
     Fans(Curves),
-    /// 显卡功耗、Cross Loading、fPPT 和风扇迟滞。
+    /// 显卡功耗、Cross Loading 和风扇迟滞。
     Extra(Extra, i32),
     /// 只用于撤销：选回这个模式。
     PerformanceMode(i32),
-    /// SPL 和 sPPT（瓦）。
-    PowerLimit(i32, i32),
+    /// CPU 的功耗滑杆互相推动，所以一起保存（`SavePower`）：SPL 和 sPPT，或者平台功耗和
+    /// CPU 上限；再加上 fPPT，界面上没有它时为 None。
+    PowerLimits((i32, i32), Option<i32>),
     /// 写入已选好的降压和温度上限（`SetRyzen`）。
     ApplyTuning,
     /// 降压和温度上限随模式自动写入（`auto_uv`）。
@@ -97,16 +102,71 @@ pub enum Action {
     Option(Choice),
 }
 
+impl Action {
+    /// 改的是当前模式自己的设置：换了模式以后再写或撤销，就写进另一个模式了。
+    pub const fn of_mode(self) -> bool {
+        match self {
+            Self::Fans(_)
+            | Self::Extra(..)
+            | Self::PowerLimits(..)
+            | Self::ApplyTuning
+            | Self::AutoTuning(_)
+            | Self::FactoryDefaults
+            | Self::ClockOffsets(..)
+            | Self::ClockLimit(_)
+            | Self::PowerMode(_)
+            | Self::Plan(PlanSetting::Boost, _) => true,
+            Self::GpuEco(_)
+            | Self::GpuMux(_)
+            | Self::BootSound(_)
+            | Self::ChargeLimit(_)
+            | Self::PerformanceMode(_)
+            | Self::ChargeFull(_)
+            | Self::Plan(..)
+            | Self::Refresh(_)
+            | Self::Keyboard(_)
+            | Self::Visual(..)
+            | Self::Startup(_)
+            | Self::AsusServices(_)
+            | Self::CalibrateFans
+            | Self::XgMobile(_)
+            | Self::Option(_) => false,
+        }
+    }
+}
+
 /// 成功时返回确认依据。
 type Run = Box<dyn FnOnce(&Control) -> Result<String, String> + Send>;
+
+/// 一项改动写成之后，同一项设置怎样撤销。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Undo {
+    /// 重新提出这个动作；更早的不能再撤销。
+    To(Action),
+    /// 不能撤销，更早的也不能。
+    Never,
+    /// 没有写成，或者写的是同样的值：更早的仍然可以撤销。
+    AsBefore,
+}
+
+impl Undo {
+    /// 存着的从 `old` 换成 `new`。比的是存着的值，不是动作：同一个设置有几种提法，
+    /// 例如充电上限取整之前和之后。
+    pub fn between<T: PartialEq>(old: T, new: T, action: impl FnOnce(T) -> Action) -> Self {
+        if old == new {
+            Self::AsBefore
+        } else {
+            Self::To(action(old))
+        }
+    }
+}
 
 /// 准备好的写入。不带确认文字：要先问的几种见 `app::questions`。
 pub struct Proposal {
     pub what: String,
     pub before: String,
     pub after: String,
-    /// 撤销时重新提出的改动。
-    pub undo: Option<Action>,
+    pub undo: Undo,
     pub run: Run,
 }
 
@@ -114,7 +174,6 @@ pub struct Proposal {
 #[derive(Clone, Copy, Default)]
 pub struct Known {
     pub charge: bool,
-    pub mode: bool,
     /// 上一次写入的模式，以及之后有没有写过功耗上限（`customPower`）。
     pub written_mode: Option<i32>,
     pub custom_power: bool,
@@ -149,12 +208,16 @@ pub struct Control {
     pub model: ModelIdentity,
     pub cpu: Cpu,
     pub administrator: bool,
-    firmware: OnceLock<Firmware>,
+    pub(crate) firmware: OnceLock<Firmware>,
     known: Mutex<Known>,
     pub(crate) memory: Mutex<Memory>,
     /// 最近一次模式写入的编号，以及正在写的那一次持有的锁。
     pub(crate) ticket: AtomicU64,
     pub(crate) applying: Mutex<()>,
+    /// 正在写显卡频率。
+    pub(crate) clocking: Mutex<()>,
+    /// 写过几次显卡频率。
+    pub clock_writes: AtomicU64,
     /// 切到节能模式时关闭正在使用独显的程序。
     pub stop_gpu_apps: AtomicBool,
     /// 随独显开关停止和启动 NVIDIA 服务。
@@ -181,8 +244,10 @@ pub struct Control {
     /// `forceVisual`：用户点开了 HDR 时隐藏的色彩设置。
     pub force_visual: AtomicBool,
     pub(crate) mkeys: Mutex<MKeys>,
-    /// `GetMaxGPUPower`：独显的总功耗（瓦）。独显在用时才问得到，之前是机型的默认值。
+    /// `GetMaxGPUPower`：独显的总功耗（瓦）。打开风扇窗口时读，或等独显在用时读；读到之前按最大的算。
     pub gpu_total: AtomicI32,
+    /// 风扇窗口刚打开，要读一次。
+    pub asks_gpu_total: AtomicBool,
     /// 任一回滚失败后置位，直到重启应用都不再允许写入。协调器每次写入新建，
     /// 它自己的锁定状态不会跨越两次写入。
     faulted: AtomicBool,
@@ -190,12 +255,12 @@ pub struct Control {
 
 /// 轮到本线程写入；先放开全局锁，再让下一个线程进来。
 pub(crate) struct Writer {
-    coordinator: WriteCoordinator<WindowsAcpiWriter>,
+    coordinator: WriteCoordinator<FirmwareIo>,
     _turn: MutexGuard<'static, ()>,
 }
 
 impl std::ops::Deref for Writer {
-    type Target = WriteCoordinator<WindowsAcpiWriter>;
+    type Target = WriteCoordinator<FirmwareIo>;
 
     fn deref(&self) -> &Self::Target {
         &self.coordinator
@@ -205,7 +270,6 @@ impl std::ops::Deref for Writer {
 impl Control {
     pub fn new(model: ModelIdentity, memory: Memory) -> Self {
         let cpu = detected_cpu();
-        let gpu_total = default_max_gpu_power(&model.model).into();
         let control = Self {
             model,
             cpu,
@@ -215,6 +279,8 @@ impl Control {
             memory: Mutex::new(memory),
             ticket: AtomicU64::new(0),
             applying: Mutex::new(()),
+            clocking: Mutex::new(()),
+            clock_writes: AtomicU64::new(0),
             stop_gpu_apps: AtomicBool::new(false),
             nvidia_services: AtomicBool::new(false),
             nvidia: AtomicBool::new(false),
@@ -230,7 +296,9 @@ impl Control {
             fn_lock: OnceLock::new(),
             force_visual: AtomicBool::new(false),
             mkeys: Mutex::default(),
-            gpu_total,
+            // 读到之前按最大的算，存着的值不会被截小。
+            gpu_total: machine::GPU_TOTAL.into(),
+            asks_gpu_total: AtomicBool::new(false),
             faulted: AtomicBool::new(false),
         };
         let limits = control.tuning_limits();
@@ -266,12 +334,10 @@ impl Control {
     }
 
     /// 还没有找到显卡，也没有正在找时，再找一次。
-    pub fn find_gpu(&self) -> bool {
-        let wanted = !self.gpu_found() && self.gpu_search().is_none();
-        if wanted {
+    pub fn find_gpu(&self) {
+        if !self.gpu_found() && self.gpu_search().is_none() {
             self.search_gpu(&[]);
         }
-        wanted
     }
 
     /// 离下一次找显卡还有多久；不用找时为 None。
@@ -473,8 +539,10 @@ impl Control {
     }
 
     /// 检查一项改动能否执行。返回的文字说明不能执行的原因；空文字表示已经是这个值。
+    /// 存着的值不等于已经生效的：上一次可能没有写成，所以滑杆和曲线松开时总是再写，与源码一样。
     pub fn prepare(&self, action: Action) -> Result<Proposal, String> {
         self.gate()?;
+        let mode = self.mode();
         match action {
             Action::GpuEco(eco) => self.gpu_eco(eco),
             Action::GpuMux(mode) => self.gpu_mux(i32::from(mode != 2)),
@@ -484,9 +552,9 @@ impl Control {
             Action::Extra(extra, value) => self.extra(extra, value),
             // 模式由 `Control::apply_mode` 写入。
             Action::PerformanceMode(_) => Err(String::new()),
-            Action::PowerLimit(sustained, slow) => self.cpu_power_limit((sustained, slow)),
+            Action::PowerLimits(limits, fast) => self.cpu_power_limits(limits, fast),
             Action::ApplyTuning => Ok(apply_tuning()),
-            Action::AutoTuning(enabled) => Ok(auto_tuning(enabled)),
+            Action::AutoTuning(enabled) => Ok(auto_tuning(mode, enabled)),
             Action::FactoryDefaults => Ok(self.factory_proposal()),
             Action::ChargeFull(enabled) => Ok(charge_full(enabled)),
             Action::ClockOffsets(core, memory) => self.clock_offsets((core, memory)),
@@ -496,8 +564,9 @@ impl Control {
                 let mut proposal = plan_setting(setting, value)?;
                 let write = proposal.run;
                 proposal.run = Box::new(move |control| {
+                    let _turn = power_turn();
                     let proof = write(control)?;
-                    control.keep_plan(setting, value);
+                    control.keep_plan(mode, setting, value);
                     Ok(proof)
                 });
                 Ok(proposal)
@@ -514,9 +583,9 @@ impl Control {
     }
 
     /// 记下用户选的计划设置，否则下次套用模式又写回默认的。键名与 G-Helper 相同。
-    pub fn keep_plan(&self, setting: PlanSetting, (ac, dc): (u32, u32)) {
+    pub fn keep_plan(&self, mode: i32, setting: PlanSetting, (ac, dc): (u32, u32)) {
         match setting {
-            PlanSetting::Boost => self.edit_mode(|settings| settings.boost = Some(ac)),
+            PlanSetting::Boost => self.edit_mode(mode, |settings| settings.boost = Some(ac)),
             PlanSetting::PcieLinkState => self.set_option("aspm", i32::from(ac == 0)),
             PlanSetting::StandbyNetwork => {
                 self.set_option("standby_networking", i32::from((ac, dc) == (0, 0)));
@@ -534,6 +603,16 @@ impl Control {
             coordinator: open_write_coordinator(authority).map_err(|error| error.to_string())?,
             _turn: turn,
         })
+    }
+
+    /// 先轮到本线程，再由 `write` 读设置并写入。换模式的线程和用户的改动会同时写同一项，
+    /// 这样最后写进固件的一定是最后存的；设置要是先读好再来排队，就可能用旧的盖掉新的。
+    pub(crate) fn write(
+        &self,
+        write: impl FnOnce(&Writer) -> Result<(), WriteError>,
+    ) -> Result<(), String> {
+        let writer = Self::coordinator(self.accepted_authority()?)?;
+        write(&writer).map_err(|error| self.write_error(&error))
     }
 
     /// `ButtonACPISend_Click`：固件返回什么都算完成，由面板显示。只有配置里有
@@ -595,7 +674,7 @@ impl Control {
             what: t!("GPU Mode", "顯示卡模式", "显卡模式"),
             before: name(current),
             after: name(requested),
-            undo: None,
+            undo: Undo::Never,
             run: Box::new(move |control| {
                 control.wait_for_mode();
                 if requested == 0 {
@@ -688,7 +767,7 @@ impl Control {
             what: t!("GPU Mode", "顯示卡模式", "显卡模式"),
             before,
             after,
-            undo: Some(Action::GpuEco(current)),
+            undo: Undo::To(Action::GpuEco(current)),
             run: Box::new(move |control| {
                 control.wait_for_mode();
                 let coordinator = Self::coordinator(authority)?;
@@ -745,7 +824,7 @@ impl Control {
             t!("Boot Sound", "開機音效", "开机音效"),
             on_or_off(current),
             on_or_off(requested),
-            Some(Action::BootSound(!requested)),
+            Undo::To(Action::BootSound(!requested)),
             move |control| {
                 if let Some(authority) = authority {
                     Self::coordinator(authority)?
@@ -774,7 +853,7 @@ impl Control {
             t!("Charge limit", "充電上限", "充电上限"),
             format!("{known}%"),
             format!("{requested}%"),
-            Some(Action::ChargeLimit(known)),
+            Undo::between(known, requested, Action::ChargeLimit),
             move |control| {
                 control.remember(|memory| {
                     (memory.charge_limit, memory.charge_full) = (Some(requested), false);
@@ -788,17 +867,18 @@ impl Control {
 
     /// `Chart_Save`：记下曲线；打开了套用才写入。
     fn fan_curves(&self, requested: Curves) -> Result<Proposal, String> {
-        let settings = self.settings();
+        let mode = self.mode();
+        let settings = self.settings_of(mode);
         let saved = settings.fans.map(|main| Curves {
             main,
             mid: settings.mid_fan,
             xgm: settings.xgm_fan,
         });
-        if saved == Some(requested) {
-            return Err(String::new());
-        }
         // 没有改动的一条和固件自带的曲线照原样写；固件曲线不一定满足本应用的限制。
-        let firmware = self.firmware_fan_curves(self.base());
+        let firmware = self.firmware_fan_curves(self.base()).map(|curves| Curves {
+            xgm: settings.xgm_fan,
+            ..curves
+        });
         for (fan, name) in ["CPU", "GPU", "Mid", "XG Mobile"].into_iter().enumerate() {
             let Some(curve) = requested.get(fan) else {
                 continue;
@@ -811,13 +891,26 @@ impl Control {
                 curve_edit::check(curve).map_err(|reason| format!("{name}: {reason}"))?;
             }
         }
+        let stored = Curves {
+            // 没有接上 XG Mobile 时，曲线图里没有它的曲线，存着的留下。
+            xgm: requested.xgm.or(settings.xgm_fan),
+            ..requested
+        };
+        let undo = saved.or(firmware).map_or(Undo::Never, |curves| {
+            Undo::between(curves, stored, Action::Fans)
+        });
+        let new = t!("new curves", "新曲線", "新曲线");
         Ok(immediate(
             t!("Fan Curves", "風扇曲線", "风扇曲线"),
-            t!("previous curves", "先前的曲線", "先前的曲线"),
-            t!("new curves", "新曲線", "新曲线"),
-            saved.or(firmware).map(Action::Fans),
+            if undo == Undo::AsBefore {
+                new.clone()
+            } else {
+                t!("previous curves", "先前的曲線", "先前的曲线")
+            },
+            new,
+            undo,
             move |control| {
-                control.edit_mode(|settings| {
+                control.edit_mode(mode, |settings| {
                     settings.fans = Some(requested.main);
                     settings.mid_fan = requested.mid;
                     settings.xgm_fan = requested.xgm.or(settings.xgm_fan);
@@ -829,31 +922,52 @@ impl Control {
     }
 
     /// `SavePower` 加 `AutoPower`：记下数值；打开了套用才写入。
-    fn cpu_power_limit(&self, requested: (i32, i32)) -> Result<Proposal, String> {
+    fn cpu_power_limits(
+        &self,
+        requested: (i32, i32),
+        fast: Option<i32>,
+    ) -> Result<Proposal, String> {
         let firmware = self.firmware().ok_or_else(no_firmware)?;
-        let ranges = [firmware.total_range, firmware.second_range()];
-        for (watts, (minimum, maximum)) in [requested.0, requested.1].into_iter().zip(ranges) {
+        let (total, second) = (firmware.total_range, firmware.second_range());
+        for (watts, (minimum, maximum)) in [(requested.0, total), (requested.1, second)]
+            .into_iter()
+            .chain(fast.map(|fast| (fast, total)))
+        {
             if !(minimum..=maximum).contains(&watts) {
                 return Err(range_error(minimum, maximum));
             }
         }
-        let settings = self.settings();
-        if settings.power == Some(requested) {
-            return Err(String::new());
-        }
-        let name = |(sustained, slow)| format!("{sustained} W / {slow} W");
+        let mode = self.mode();
+        let settings = self.settings_of(mode);
+        let previous = shown_fast(&settings, self.default_power());
+        let known = self.extra_range(Extra::FastPower).is_some();
+        let name = |(sustained, slow), fast: Option<i32>| {
+            let fast = fast.filter(|_| known);
+            let fast = fast.map_or_else(String::new, |fast| format!(" / {fast} W"));
+            format!("{sustained} W / {slow} W{fast}")
+        };
+        let before = settings.power.map_or_else(
+            || t!("mode default", "模式預設", "模式默认"),
+            |limits| name(limits, Some(previous)),
+        );
+        let undo = settings.power.map_or(Undo::Never, |limits| {
+            // 没有 fPPT 滑杆时它只会跟着另外两个动。
+            let new = (requested, fast.unwrap_or(previous));
+            Undo::between((limits, previous), new, |(limits, fast)| {
+                Action::PowerLimits(limits, Some(fast))
+            })
+        });
         Ok(immediate(
             t!("CPU power limit", "CPU 功耗上限", "CPU 功耗上限"),
-            settings
-                .power
-                .map_or_else(|| t!("mode default", "模式預設", "模式默认"), name),
-            name(requested),
-            settings
-                .power
-                .map(|(sustained, slow)| Action::PowerLimit(sustained, slow)),
+            before,
+            name(requested, fast),
+            undo,
             move |control| {
-                control.edit_mode(|settings| {
-                    control.push_fast(settings, requested.0, requested.1);
+                control.edit_mode(mode, |settings| {
+                    match fast {
+                        Some(_) => settings.extras[Extra::FastPower as usize] = fast,
+                        None => control.push_fast(settings, requested.0, requested.1),
+                    }
                     settings.power = Some(requested);
                 });
                 control.ask_for_smu();
@@ -878,17 +992,14 @@ impl Control {
         Some((low, (high - (machine::GPU_TOTAL - total)).max(low + 1)))
     }
 
-    /// 没有设过时滑杆的位置：显卡功耗和迟滞是固件现在的值，fPPT 是另外两个值中较大的，
-    /// 其余是范围的上限。`stored` 是固件现在的值。
+    /// 没有设过时滑杆的位置：显卡功耗和迟滞是固件现在的值，其余是范围的上限。
+    /// `stored` 是固件现在的值。
     pub fn extra_value(&self, extra: Extra, stored: Option<i32>) -> i32 {
         let settings = self.settings();
         let (low, high) = self.extra_range(extra).unwrap_or_default();
         let saved = settings.extras[extra as usize];
         let value = match extra {
-            Extra::FastPower => {
-                let (total, slow) = settings.power.unwrap_or_else(|| self.default_power());
-                total.max(slow).max(saved.unwrap_or(0))
-            }
+            Extra::FastPower => shown_fast(&settings, self.default_power()),
             Extra::GpuPower => saved.or(stored.filter(|now| *now >= 0)).unwrap_or(high),
             // `InitHysteresis`：固件给 0 时用中间档。
             Extra::HysteresisUp | Extra::HysteresisDown => {
@@ -924,9 +1035,6 @@ impl Control {
         }
         let current = |extra| self.extra_value(extra, self.read_extra(extra));
         let previous = current(extra);
-        if self.settings().extras[extra as usize] == Some(requested) {
-            return Err(String::new());
-        }
         // `trackGPUPower_Scroll` 和 `TrackHysteresis_Scroll`：同组的滑杆一起保存和写入。
         let group: &[Extra] = match extra {
             Extra::HysteresisUp | Extra::HysteresisDown => {
@@ -940,35 +1048,27 @@ impl Control {
             .filter(|other| **other != extra && self.extra_range(**other).is_some())
             .map(|other| (*other, current(*other)))
             .collect();
-        let default_power = self.default_power();
         let name = move |value| extra_text(extra, value);
+        let mode = self.mode();
         Ok(immediate(
             extra_name(extra),
             name(previous),
             name(requested),
-            Some(Action::Extra(extra, previous)),
+            Undo::between(previous, requested, |value| Action::Extra(extra, value)),
             move |control| {
-                control.edit_mode(|settings| {
+                control.edit_mode(mode, |settings| {
                     settings.extras[extra as usize] = Some(requested);
                     for (other, value) in others {
                         settings.extras[other as usize] = Some(value);
                     }
-                    // `TrackFast_Scroll`：另外两个值不高于 fPPT。
-                    if extra == Extra::FastPower {
-                        let (total, slow) = settings.power.unwrap_or(default_power);
-                        settings.power = Some((total.min(requested), slow.min(requested)));
-                    }
                 });
                 let applied = control.settings().apply_power;
                 // 这几个滑杆都是 `TrackPower_MouseUp`。
-                if extra == Extra::FastPower || Extra::CROSS.contains(&extra) {
+                if Extra::CROSS.contains(&extra) {
                     control.ask_for_smu();
                 }
                 if extra.is_hysteresis() {
                     control.write_hysteresis()?;
-                } else if extra == Extra::FastPower {
-                    control.write_power()?;
-                    return Ok(custom_proof(applied));
                 } else if Extra::GPU.contains(&extra) {
                     control.write_extras(&Extra::GPU)?;
                 } else {
@@ -994,15 +1094,20 @@ impl Control {
     }
 
     fn factory_proposal(&self) -> Proposal {
-        let base = self.base();
+        let (mode, base) = (self.mode(), self.base());
+        let seen = self.ticket.load(Ordering::Acquire);
         immediate(
             t!("Factory Defaults", "恢復預設值", "恢复默认值"),
-            self.mode_name(self.mode()),
+            self.mode_name(mode),
             t!("firmware default", "韌體預設", "固件默认"),
-            None,
+            Undo::Never,
             move |control| {
-                control.factory_defaults(control.firmware_fan_curves(base))?;
-                Ok(accepted_proof())
+                let curves = control.firmware_fan_curves(base);
+                Ok(if control.factory_defaults(mode, seen, curves)? {
+                    accepted_proof()
+                } else {
+                    custom_proof(false)
+                })
             },
         )
     }
@@ -1020,15 +1125,17 @@ impl Control {
             }
             PowerMode::Other => t!("Other", "其他", "其他"),
         };
+        let (mode, base) = (self.mode(), self.base());
         Ok(immediate(
             t!("Windows power mode", "Windows 電源模式", "Windows 电源模式"),
             name(current),
             name(requested),
-            Some(Action::PowerMode(current)),
+            Undo::To(Action::PowerMode(current)),
             move |control| {
+                let _turn = power_turn();
                 switch_power_mode(requested, control.power_plan())?;
-                let custom = requested != PowerMode::default_for(control.base());
-                control.edit_mode(|settings| {
+                let custom = requested != PowerMode::default_for(base);
+                control.edit_mode(mode, |settings| {
                     settings.power_mode = custom.then_some(requested.index());
                 });
                 Ok(windows_proof())
@@ -1082,8 +1189,8 @@ impl Control {
         if !(bounds.min_memory..=bounds.max_memory).contains(&requested.1) {
             return Err(range_error(bounds.min_memory, bounds.max_memory));
         }
-        let current = self.settings().clocks;
-        differs(&current, &Some(requested))?;
+        let mode = self.mode();
+        let current = self.settings_of(mode).clocks;
         self.nvidia_clocks()?;
         let current = current.unwrap_or_default();
         let name = |(core, memory): (i32, i32)| format!("{core:+} / {memory:+} MHz");
@@ -1091,10 +1198,12 @@ impl Control {
             t!("GPU clock offset", "GPU 時脈偏移", "GPU 频率偏移"),
             name(current),
             name(requested),
-            Some(Action::ClockOffsets(current.0, current.1)),
+            Undo::between(current, requested, |(core, memory)| {
+                Action::ClockOffsets(core, memory)
+            }),
             move |control| {
-                control.edit_mode(|settings| settings.clocks = Some(requested));
-                control.write_clocks(&control.settings(), true)?;
+                control.edit_mode(mode, |settings| settings.clocks = Some(requested));
+                control.write_clocks(true, false)?;
                 Ok(driver_proof())
             },
         ))
@@ -1105,8 +1214,8 @@ impl Control {
         if requested != 0 && !(minimum..MAX_CLOCK_MHZ).contains(&requested) {
             return Err(range_error(minimum, MAX_CLOCK_MHZ - 1));
         }
-        let current = self.settings().clock_limit;
-        differs(&current, &Some(requested))?;
+        let mode = self.mode();
+        let current = self.settings_of(mode).clock_limit;
         self.nvidia_clocks()?;
         let current = current.unwrap_or(0);
         let name = |limit: i32| {
@@ -1120,10 +1229,10 @@ impl Control {
             t!("GPU clock limit", "GPU 時脈上限", "GPU 频率上限"),
             name(current),
             name(requested),
-            Some(Action::ClockLimit(current)),
+            Undo::between(current, requested, Action::ClockLimit),
             move |control| {
-                control.edit_mode(|settings| settings.clock_limit = Some(requested));
-                control.write_clocks(&control.settings(), true)?;
+                control.edit_mode(mode, |settings| settings.clock_limit = Some(requested));
+                control.write_clocks(true, false)?;
                 Ok(driver_proof())
             },
         ))
@@ -1142,32 +1251,26 @@ impl Control {
         self.gpu_found() && crate::amd_gpu::in_use()
     }
 
-    /// `AutoGPUMode`：要不要切换，以及切到 0 Standard 还是 1 Eco。
-    pub fn gpu_auto_target(&self, usbc_eco: bool) -> (bool, i32) {
-        self.gpu_target(
-            if on_ac_power() == Some(true) && !(usbc_eco && self.on_usbc_charger()) {
-                0
-            } else {
-                1
-            },
-        )
-    }
-
-    /// `AutoGPUMode` 里自动和强制两种情况共同的条件。
-    pub fn gpu_target(&self, target: i32) -> (bool, i32) {
+    /// `AutoGPUMode`：要切到 0 Standard 还是 1 Eco；不用切换时为 None。
+    /// `auto` 是自动切换开着，否则只恢复强制的模式。
+    pub fn auto_gpu_switch(&self, auto: bool, usbc_eco: bool) -> Option<i32> {
+        let target = if auto {
+            let plugged = on_ac_power() == Some(true) && !(usbc_eco && self.on_usbc_charger());
+            i32::from(!plugged)
+        } else {
+            self.forced_gpu_mode()
+                .filter(|mode| matches!(mode, 0 | 1))?
+        };
         if self.gpu.suspended.load(Ordering::Acquire) {
             crate::journal::write("GPU mode not switched: the laptop is going to sleep");
-            return (false, target);
+            return None;
         }
         let vivo = self.model.is_vivo_zen_pro();
         let eco = self.read_scalar(gpu_eco_device(vivo));
         // MUX 直连独显时不切换。
         // 接着 XG Mobile 时不自动切到节能。
         let kept = target == 1 && self.xgm_state().is_some();
-        (
-            !self.gpu_direct() && eco == Some(1 - target) && !kept,
-            target,
-        )
+        (!self.gpu_direct() && eco == Some(1 - target) && !kept).then_some(target)
     }
 
     /// `AutoKeyboard`：探测键盘，再写亮灯时机、当前电源的亮度和灯效。
@@ -1248,7 +1351,7 @@ impl Control {
             t!("Keyboard light is on", "鍵盤亮燈時機", "键盘亮灯时机"),
             shown(previous),
             shown(requested),
-            Some(Action::Keyboard(KeyboardLight::Power(previous))),
+            Undo::To(Action::Keyboard(KeyboardLight::Power(previous))),
             move |control| {
                 control.send_power(requested)?;
                 control.remember(|memory| {
@@ -1282,7 +1385,7 @@ impl Control {
             what: t!("Fan top speed", "風扇最高轉速", "风扇最高转速"),
             before: t!("not measured", "未測量", "未测量"),
             after: t!("measured", "已測量", "已测量"),
-            undo: None,
+            undo: Undo::Never,
             run: Box::new(move |control| {
                 control.wait_for_mode();
                 let measured = Self::coordinator(authority)?
@@ -1413,7 +1516,7 @@ impl Control {
             what: t!("Screen colours", "螢幕色彩", "屏幕色彩"),
             before,
             after,
-            undo: Some(Action::Visual(previous.0, previous.1)),
+            undo: Undo::To(Action::Visual(previous.0, previous.1)),
             run: Box::new(move |control| {
                 // 源码没有单色配置时先要求管理员权限，再执行。
                 if control.visual_needs_admin(new.0, new.1) {
@@ -1463,7 +1566,7 @@ pub(crate) fn immediate(
     what: String,
     before: String,
     after: String,
-    undo: Option<Action>,
+    undo: Undo,
     run: impl FnOnce(&Control) -> Result<String, String> + Send + 'static,
 ) -> Proposal {
     Proposal {
@@ -1481,7 +1584,7 @@ fn apply_tuning() -> Proposal {
         t!("CPU tuning", "CPU 調校", "CPU 调校"),
         t!("previous values", "先前的值", "先前的值"),
         t!("selected values", "選好的值", "选好的值"),
-        None,
+        Undo::Never,
         |control| {
             control.apply_tuning()?;
             Ok(tuning_proof(control))
@@ -1490,7 +1593,7 @@ fn apply_tuning() -> Proposal {
 }
 
 /// `CheckApplyUV_Click`。
-fn auto_tuning(enabled: bool) -> Proposal {
+fn auto_tuning(mode: i32, enabled: bool) -> Proposal {
     immediate(
         t!(
             "Automatic CPU tuning",
@@ -1499,9 +1602,9 @@ fn auto_tuning(enabled: bool) -> Proposal {
         ),
         on_or_off(!enabled),
         on_or_off(enabled),
-        Some(Action::AutoTuning(!enabled)),
+        Undo::To(Action::AutoTuning(!enabled)),
         move |control| {
-            control.edit_mode(|settings| settings.apply_tuning = enabled);
+            control.edit_mode(mode, |settings| settings.apply_tuning = enabled);
             control.auto_tuning()?;
             Ok(tuning_proof(control))
         },
@@ -1524,7 +1627,7 @@ fn charge_full(enabled: bool) -> Proposal {
         t!("Charge to 100% once", "這次充到 100%", "这次充到 100%"),
         on_or_off(!enabled),
         on_or_off(enabled),
-        Some(Action::ChargeFull(!enabled)),
+        Undo::To(Action::ChargeFull(!enabled)),
         move |control| {
             control.remember(|memory| memory.charge_full = enabled);
             control.write_charge()?;
@@ -1601,7 +1704,7 @@ fn setting(
         what,
         before,
         after,
-        undo: Some(undo),
+        undo: Undo::To(undo),
         run: Box::new(move |control| {
             if let Some(reason) = foreign_writer_block() {
                 return Err(reason);
@@ -1821,7 +1924,7 @@ fn light_change(
         KeyboardLight::Color(..) => t!("Keyboard colour", "鍵盤顏色", "键盘颜色"),
         _ => t!("Keyboard effect", "鍵盤燈效", "键盘灯效"),
     };
-    let undo = Some(Action::Keyboard(previous));
+    let undo = Undo::between(previous, requested, Action::Keyboard);
     let (before, after) = (light_name(previous), light_name(requested));
     immediate(what, before, after, undo, move |control| {
         run(control)?;
@@ -1920,6 +2023,13 @@ pub(crate) fn not_reported() -> String {
     )
 }
 
+/// fPPT 滑杆的位置：不低于另外两个，没有设过时停在两者中较高的。
+fn shown_fast(settings: &ModeSettings, default: (i32, i32)) -> i32 {
+    let (total, slow) = settings.power.unwrap_or(default);
+    let saved = settings.extras[Extra::FastPower as usize].unwrap_or(0);
+    total.max(slow).max(saved)
+}
+
 fn extra_name(extra: Extra) -> String {
     match extra {
         Extra::GpuPower => t!("GPU Power", "顯示卡功耗", "显卡功耗"),
@@ -1978,4 +2088,191 @@ pub fn ghelper_int(key: &str) -> Option<i32> {
 
 pub fn ghelper_text(key: &str) -> Option<String> {
     crate::import::config()?.text(key)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// 单元测试也在实机上跑，所以写不到真正的固件。调用过 `replace` 的线程写到这里，
+    /// 只记下收到的请求；其余的线程不能写。
+    pub(crate) mod firmware {
+        use super::*;
+        use asus_acpi::write::AcpiWriteIo;
+        use asus_acpi::{AcpiError, AcpiWriteRequest};
+        use std::cell::RefCell;
+
+        thread_local! {
+            static AT_EACH_TURN: RefCell<Option<Box<dyn FnMut()>>> = const { RefCell::new(None) };
+            static WRITTEN: RefCell<Vec<Vec<u8>>> = const { RefCell::new(Vec::new()) };
+        }
+
+        /// 每次轮到本线程写入时先执行 `at_each_turn`。
+        pub fn replace(at_each_turn: impl FnMut() + 'static) {
+            AT_EACH_TURN.set(Some(Box::new(at_each_turn)));
+        }
+
+        /// 依次写给 `device` 的数据，不含设备号。
+        pub fn written(device: DeviceId) -> Vec<Vec<u8>> {
+            let device = device.raw().to_le_bytes();
+            WRITTEN.with_borrow(|written| {
+                let data = written.iter().filter_map(|args| args.strip_prefix(&device));
+                data.map(<[u8]>::to_vec).collect()
+            })
+        }
+
+        pub struct FirmwareIo;
+
+        impl AcpiWriteIo for FirmwareIo {
+            fn read_dsts(&mut self, _: DeviceId) -> Result<Vec<u8>, AcpiError> {
+                Err(AcpiError::NotImplemented)
+            }
+
+            fn execute(&mut self, request: &AcpiWriteRequest) -> Result<Vec<u8>, AcpiError> {
+                WRITTEN.with_borrow_mut(|written| written.push(request.args.clone()));
+                Ok(1_i32.to_le_bytes().to_vec())
+            }
+        }
+
+        pub fn open_write_coordinator(
+            authority: WriteAuthority,
+        ) -> Result<WriteCoordinator<FirmwareIo>, String> {
+            let mut at_turn = AT_EACH_TURN
+                .take()
+                .ok_or("unit tests must not write to the firmware")?;
+            at_turn();
+            AT_EACH_TURN.set(Some(at_turn));
+            Ok(WriteCoordinator::new(authority, FirmwareIo))
+        }
+    }
+
+    /// 三个滑杆互相推动，撤销时都要回到原来的位置。没有打开套用，所以只改存着的值。
+    #[test]
+    fn undo_restores_every_power_limit_that_was_pushed() {
+        let memory = Memory {
+            custom: Some(BTreeMap::new()),
+            ..Memory::default()
+        };
+        let control = Control::new(ModelIdentity::new("TEST", ""), memory);
+        let mut firmware = Firmware {
+            apu_power: true,
+            fast_power: true,
+            total_range: (5, 150),
+            ..Firmware::default()
+        };
+        firmware.extras[Extra::FastPower as usize] = Some((5, 150));
+        control.firmware.set(firmware).unwrap();
+        control.edit_mode(0, |settings| {
+            *settings = ModeSettings {
+                power: Some((40, 45)),
+                ..ModeSettings::default()
+            };
+        });
+        let saved = || {
+            let settings = control.settings();
+            (settings.power, settings.extras[Extra::FastPower as usize])
+        };
+        let run = |action| {
+            let proposal = control.prepare(action).unwrap();
+            (proposal.run)(&control).unwrap();
+            proposal.undo
+        };
+        let restore = |undo| match undo {
+            Undo::To(action) => run(action),
+            other => panic!("{other:?}"),
+        };
+        // 没有 fPPT 滑杆的机型给 None：仍然推高并保存，撤销时也要改回。
+        for (fast, kept) in [(Some(90), 90), (Some(100), 100), (None, 90)] {
+            let undo = run(Action::PowerLimits((90, 90), fast));
+            assert_eq!(saved(), (Some((90, 90)), Some(kept)));
+            restore(undo);
+            assert_eq!(saved(), (Some((40, 45)), Some(45)));
+        }
+        // `TrackFast_Scroll` 压低了另外两个。
+        let undo = run(Action::PowerLimits((30, 30), Some(30)));
+        assert_eq!(saved(), (Some((30, 30)), Some(30)));
+        restore(undo);
+        assert_eq!(saved(), (Some((40, 45)), Some(45)));
+        // 刚开始写就换了模式：存进提出改动时的那个模式。
+        let late = control
+            .prepare(Action::PowerLimits((90, 90), None))
+            .unwrap();
+        control.select_mode(1);
+        let turbo = control.settings();
+        (late.run)(&control).unwrap();
+        assert_eq!(control.settings(), turbo);
+        control.select_mode(0);
+        assert_eq!(saved(), (Some((90, 90)), Some(90)));
+        restore(late.undo);
+        // `TrackPower_MouseUp`：已经存着这些值也再写一次，因为上一次可能没有写成。
+        for fast in [Some(45), None] {
+            run(Action::PowerLimits((40, 45), fast));
+            assert_eq!(saved(), (Some((40, 45)), Some(45)));
+        }
+    }
+
+    /// 再写一次存着的值不是改变，所以更早的改动仍然可以撤销。
+    #[test]
+    fn the_stored_value_written_again_leaves_the_earlier_undo() {
+        let memory = Memory {
+            custom: Some(BTreeMap::new()),
+            charge_limit: Some(80),
+            key_level: [Some(1); 2],
+            ..Memory::default()
+        };
+        let control = Control::new(ModelIdentity::new("TEST", ""), memory);
+        let mut firmware = Firmware {
+            apu_power: true,
+            fan_curve: true,
+            charge_6080: true,
+            total_range: (5, 150),
+            ..Firmware::default()
+        };
+        firmware.extras[Extra::GpuBoost as usize] = Some((5, 25));
+        control.firmware.set(firmware).unwrap();
+        let curve = |top| {
+            [
+                30, 40, 50, 60, 70, 80, 90, 100, 0, 10, 20, 30, 40, 50, 60, top,
+            ]
+        };
+        control.edit_mode(0, |settings| {
+            settings.fans = Some([curve(80); 2]);
+            settings.xgm_fan = Some(curve(90));
+            settings.power = Some((40, 45));
+            settings.extras[Extra::GpuBoost as usize] = Some(15);
+        });
+
+        let charge = Action::ChargeLimit;
+        let fans = |top, xgm| {
+            Action::Fans(Curves {
+                main: [curve(top); 2],
+                mid: None,
+                xgm,
+            })
+        };
+        let power = Action::PowerLimits;
+        let boost = |watts| Action::Extra(Extra::GpuBoost, watts);
+        let light = |level| Action::Keyboard(KeyboardLight::Level(level));
+        // 存着的值、它的另一种提法、别的值。
+        for (stored, same, other) in [
+            // 只有 60、80、100 的机型会取整。
+            (charge(80), charge(85), charge(60)),
+            // 没有接上 XG Mobile 时不带它的曲线。
+            (fans(80, Some(curve(90))), fans(80, None), fans(70, None)),
+            // 没有 fPPT 滑杆的机型不带它。
+            (
+                power((40, 45), Some(45)),
+                power((40, 45), None),
+                power((50, 50), None),
+            ),
+            (boost(15), boost(15), boost(20)),
+            (light(1), light(1), light(3)),
+        ] {
+            let undo = |action| control.prepare(action).unwrap().undo;
+            assert_eq!(undo(stored), Undo::AsBefore, "{stored:?}");
+            assert_eq!(undo(same), Undo::AsBefore, "{same:?}");
+            assert_eq!(undo(other), Undo::To(stored), "{other:?}");
+        }
+    }
 }

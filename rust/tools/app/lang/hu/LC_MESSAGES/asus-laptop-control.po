@@ -454,6 +454,9 @@ msgstr "Alacsony akkumulátor figyelmeztetés ekkor"
 msgid "Low battery alert"
 msgstr "Alacsony töltöttség figyelmeztetés"
 
+msgid "Max"
+msgstr "Maximum"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Max frissítési gyakoriság kevés késleltetéshez"
 
@@ -468,6 +471,9 @@ msgstr "Az iGPU-nak kiosztott memória"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Közepes"
 
 msgid "Mid Fan Profile"
 msgstr "Középső ventilátor profil"
@@ -654,6 +660,9 @@ msgstr "Görgetés"
 
 msgid "Secondary"
 msgstr "Másodlagos"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Átállítja {0}Hz-re, hogy spóroljon az akku-val, majd töltőn vissza"
 
 msgid "Shutdown"
 msgstr "Leállítás"
@@ -846,6 +855,9 @@ msgstr "kizárólag dGPU"
 
 msgid "iGPU only"
 msgstr "Csak iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz-s frissítési gyakoriság, hogy spóroljon az akkuval"
 
 msgctxt "Matrix"
 msgid "Medium"

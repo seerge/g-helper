@@ -28,7 +28,8 @@ pub enum Command {
     Auto(bool),
     Lid(bool),
     Set(String, i32),
-    Text(String, String),
+    /// 第几次输入、哪一行和文字。
+    Text(u32, String, String),
     Open,
     Close,
     Picture(String),
@@ -95,6 +96,7 @@ impl Matrix {
                 preview: shared,
                 listening: false,
                 open: false,
+                text: 0,
                 test,
             }
             .run(&receiver);
@@ -224,6 +226,8 @@ struct Worker {
     preview: Arc<Mutex<Option<Preview>>>,
     listening: bool,
     open: bool,
+    /// 最后一次输入。
+    text: u32,
     test: bool,
 }
 
@@ -279,6 +283,9 @@ impl Worker {
     }
 
     fn handle(&mut self, command: Command) {
+        if let Command::Text(text, ..) = command {
+            self.text = text;
+        }
         let frame = matches!(command, Command::Sound(_) | Command::Drag(..));
         let allowed = if frame {
             self.permitted()
@@ -288,12 +295,12 @@ impl Worker {
         if !allowed && !matches!(command, Command::Close) {
             return;
         }
-        let refresh = !frame && !matches!(command, Command::Close | Command::Text(..));
+        let refresh = !frame && !matches!(command, Command::Close);
         match command {
             Command::Auto(power_changed) => self.engine.apply_auto(power_changed),
             Command::Lid(closed) => self.engine.set_lid(closed),
             Command::Set(id, value) => self.engine.set(&id, value),
-            Command::Text(id, text) => self.engine.write(&id, &text),
+            Command::Text(_, id, text) => self.engine.write(&id, &text),
             Command::Open => {
                 self.open = true;
                 if self.engine.opened() && !self.test {
@@ -309,8 +316,19 @@ impl Worker {
             Command::FontReady => self.engine.font_ready(),
             Command::Sound(magnitudes) => self.engine.hear(&magnitudes, audio::now_ms()),
         }
-        if self.open && refresh {
-            (self.notify)(Update::Page(Box::new(self.engine.page())));
+        if refresh {
+            self.show();
+        }
+    }
+
+    /// 把现在的内容送到开着的窗口。
+    fn show(&self) {
+        if self.open {
+            let page = Page {
+                text: self.text,
+                ..self.engine.page()
+            };
+            (self.notify)(Update::Page(Box::new(page)));
         }
     }
 
@@ -341,6 +359,7 @@ impl Worker {
             match event {
                 Event::State => (self.notify)(Update::State),
                 Event::Choose => (self.notify)(Update::Choose),
+                Event::Page => self.show(),
                 Event::Preview => {
                     let image = self.engine.render();
                     let mut slot = self.preview.lock().unwrap_or_else(PoisonError::into_inner);

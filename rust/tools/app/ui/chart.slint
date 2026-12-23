@@ -157,7 +157,8 @@ export component Plot inherits Rectangle {
             property <bool> together;
             pointer-event(event) => {
                 self.together = event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt;
-                if (event.kind == PointerEventKind.down) { root.focused = -1; focus.focus(); } else if (event.kind == PointerEventKind.up) { App.commit-curve(); }
+                if (event.kind == PointerEventKind.down) { root.focused = -1; focus.focus(); }
+                else if (event.kind != PointerEventKind.move) { App.commit-curve(); }
             }
             moved => {
                 if (self.pressed) {

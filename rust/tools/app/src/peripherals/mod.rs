@@ -221,6 +221,8 @@ pub struct Page {
     pub below: Vec<Row>,
     /// 灯板预览图的宽和高；没有灯板时为 None。
     pub picture: Option<(f32, f32)>,
+    /// 做这一页之前收到的最后一次输入。
+    pub text: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -1,0 +1,275 @@
+// 两套界面共用的输入规则，外观由使用它们的控件给出。
+import { App, Busy } from "state.slint";
+
+// 每按下一个可以点的东西加一。
+export global Presses { in-out property <int> count; }
+
+// 可以点的东西都用它。
+export component Hit inherits TouchArea {
+    changed pressed => { if (self.pressed) { Presses.count += 1; } }
+}
+
+// 可以按住拖动的东西。被打断的事件（触控时改成滚动、控件停用）不带左键，
+// 在 `pointer-event` 里先判断按键就会漏掉它，所以分成三个回调。
+export component Grip inherits TouchArea {
+    // 灯板的画面按下时不拿走焦点（`PictureBox`）。
+    in property <bool> takes-focus: true;
+    changed pressed => { if (self.pressed && self.takes-focus) { Presses.count += 1; } }
+    callback grabbed();
+    callback released();
+    callback dropped();
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.cancel) { self.dropped(); }
+        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { self.grabbed(); }
+        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { self.released(); }
+    }
+}
+
+// 没有控件在用键盘时，焦点在这里。按下别的控件时把焦点拿回来：正在输入的数字先存下，
+// 那一次点击才起作用。Windows 的控件也在按下时拿走焦点。
+export component FocusHome inherits FocusScope {
+    focus-on-tab-navigation: false;
+    property <int> presses: Presses.count;
+    changed presses => { if (!App.dialog.open) { self.focus(); } }
+}
+
+// 滑杆：拖动时只更新 `value`，松开鼠标或按键时才提交（`Slider`、`TrackBar`）。
+export component Slide inherits Rectangle {
+    in property <float> minimum;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    // 同样的距离是同样的倍数（`Exponential`）；最小值要大于 0。
+    in property <bool> exponential;
+    // 已经生效的值。
+    in property <float> actual;
+    // 这个值是谁的：性能模式，或者鼠标的一档 DPI。换了以后放弃还没有提交的。
+    in property <string> of: App.status.mode;
+    in property <string> label;
+    in property <bool> enabled: true;
+    // 松开按键以后等多久才提交；连按时只提交最后的值。
+    in property <duration> pause;
+    // 指针正按着：松开时才提交，不管焦点去了哪里。
+    in property <bool> pressed;
+    // 改动还没有写完（`Waits`），写完再跟着 `actual` 走。
+    in property <bool> waits;
+    in-out property <float> value: root.actual;
+    out property <bool> focused: focus.has-focus;
+    callback committed(float);
+    // 用户改了 `value`，还没有提交（`Scroll`）。
+    callback scrolled();
+    // 按一次方向键以后的值。
+    pure callback beside(float, int) -> float;
+    beside(value, by) => { value + by * root.step }
+    // 动过还没有提交。回到原位也要提交，否则前一次的值可能最后才写下。
+    property <bool> pending;
+    property <bool> settled: !App.dialog.open;
+    changed actual => { root.settle(); }
+    changed waits => { root.settle(); }
+    property <int> refused: App.refused;
+    changed refused => { root.settle(); }
+    changed settled => { root.reset(); }
+    changed of => { root.reset(); }
+    // 一个值在滑杆上的位置，从 0 到 1（`ValueFraction`）。
+    pure protected function part(v: float) -> float {
+        root.exponential ? Math.log(v / root.minimum, 10) / Math.log(root.maximum / root.minimum, 10)
+            : (v - root.minimum) / (root.maximum - root.minimum)
+    }
+    // `_calculateValue`
+    pure protected function value-at(part: float) -> float {
+        root.exponential ? root.minimum * Math.pow(root.maximum / root.minimum, part)
+            : root.minimum + part * (root.maximum - root.minimum)
+    }
+    // 放弃没有被接受的值；正在拖动时不动。
+    public function settle() { if (!root.pending && !root.waits) { root.value = root.actual; } }
+    protected function reset() {
+        root.pending = false;
+        root.value = root.actual;
+    }
+    protected function place(to: float) {
+        let rounded = (to.clamp(root.minimum, root.maximum) / root.step).round() * root.step;
+        if (rounded != root.value) {
+            root.value = rounded;
+            root.pending = true;
+            root.scrolled();
+        }
+    }
+    protected function commit() {
+        if (root.pending) {
+            root.pending = false;
+            root.committed(root.value);
+        }
+    }
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-enabled: root.enabled;
+    accessible-action-set-value(v) => {
+        if (v.is-float()) {
+            root.place(v.to-float());
+            root.commit();
+        }
+    }
+    wait := Timer {
+        interval: root.pause;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (!root.pressed) { root.commit(); }
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.place(root.beside(root.value, -1)); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.place(root.beside(root.value, 1)); return accept; }
+            reject
+        }
+        key-released => {
+            if (root.pause == 0ms) { root.commit(); }
+            else if (root.pending) {
+                // `restart` 对没有启动过的定时器不起作用。
+                wait.running = true;
+                wait.restart();
+            }
+            reject
+        }
+        focus-lost => { if (!root.pressed) { root.commit(); } }
+    }
+}
+
+// CPU 的功耗滑杆互相推动，松开时一起保存（`SavePower`）。三个滑杆的 `value` 都接到这里，
+// 接上以后初值以这里的为准，所以它们创建时要先设成 `actual`。
+// 上一次的结果可能在拖动时才到，把另外两个改回去，所以保存之前再推一次。
+export global Power {
+    in-out property <float> total;
+    in-out property <float> second;
+    in-out property <float> fast;
+    // `TrackTotal_Scroll`
+    public function total-moved() {
+        self.second = App.status.second-cpu ? min(self.second, self.total) : max(self.second, self.total);
+        self.fast = max(self.fast, self.total);
+    }
+    // `TrackSlow_Scroll`、`TrackCPU_Scroll`
+    public function second-moved() {
+        if (App.status.second-cpu) {
+            self.total = max(self.total, self.second);
+        } else {
+            self.total = min(self.total, self.second);
+            self.fast = max(self.fast, self.second);
+        }
+    }
+    // `TrackFast_Scroll`
+    public function fast-moved() {
+        self.total = min(self.total, self.fast);
+        self.second = min(self.second, self.fast);
+    }
+    public function save() {
+        App.power-limits(self.total, self.second, App.fast-power.length > 0 ? self.fast : -1);
+    }
+}
+
+// 显卡的两个频率偏移一起保存（`trackGPU_Scroll`），接法与 `Power` 相同。
+export global Clocks {
+    in-out property <float> core;
+    in-out property <float> memory;
+    public function save() { App.act("clock-offsets", self.core, self.memory); }
+}
+
+// 数字框（`NumericUpDown`）。文字框由使用它的控件给出，`text` 接上来，事件转给这里的函数。
+export component Count inherits Rectangle {
+    // 已经生效的数字。
+    in property <int> actual;
+    // 这个数字是谁的。换了以后，没有收下的文字不是给它的。
+    in property <string> of;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <int> step: 1;
+    in property <bool> enabled: true;
+    // 清空文字代表的数字；负数表示不改。
+    in property <int> empty: -1;
+    // 框里的数字，可能还没有写下。
+    out property <int> now: root.actual;
+    // 平时和输入时的文字。
+    in property <string> idle: root.now;
+    in property <string> digits: root.now;
+    in-out property <string> text: root.idle;
+    callback committed(int);
+    property <bool> focused;
+    // 有输入的文字还没有收下。
+    property <bool> typed;
+    // 用箭头改过，还在等结果：晚到的旧值不能把数字拉回去。
+    property <bool> stepping;
+    property <float> rolled;
+    property <int> notches: root.rolled;
+    changed actual => { if (!root.stepping || root.actual == root.now) { root.adopt(); } }
+    changed idle => { if (!root.typed) { root.show(); } }
+    changed of => {
+        root.typed = false;
+        root.adopt();
+    }
+    function show() {
+        root.typed = false;
+        root.text = root.focused ? root.digits : root.idle;
+    }
+    function adopt() {
+        wait.running = false;
+        root.stepping = false;
+        root.now = root.actual;
+        if (!root.typed) { root.show(); }
+    }
+    function set(to: float, stepped: bool) {
+        if (to.clamp(root.minimum, root.maximum) != root.now) {
+            root.now = to.clamp(root.minimum, root.maximum);
+            root.stepping = stepped;
+            wait.running = true;
+            wait.restart();
+            root.committed(root.now);
+        }
+    }
+    // `ParseEditText`
+    protected function take() {
+        if (root.typed) {
+            root.typed = false;
+            if (root.text.is-float()) { root.set(root.text.to-float(), false); }
+            else if (root.text == "" && root.empty >= 0) { root.set(root.empty, false); }
+        }
+        root.show();
+    }
+    // `UpButton`、`DownButton`：先收下输入的数字，再增减。
+    protected function move(by: int) {
+        root.take();
+        root.set(root.now + by * root.step, true);
+        root.show();
+    }
+    protected function edited() { root.typed = true; }
+    protected function focus-changed(on: bool) {
+        root.focused = on;
+        root.take();
+    }
+    protected function key(event: KeyEvent) -> EventResult {
+        if (event.text == Key.UpArrow) { root.move(1); return accept; }
+        if (event.text == Key.DownArrow) { root.move(-1); return accept; }
+        reject
+    }
+    // 一直没有结果时换回真正的数字。
+    wait := Timer {
+        interval: 2s;
+        running: false;
+        triggered => { if (App.busy == Busy.none) { root.adopt(); } }
+    }
+    // 有焦点时才滚动，一格三步（`MouseWheelScrollLines`）。
+    TouchArea {
+        scroll-event(event) => {
+            if (!root.focused) { return reject; }
+            root.rolled += event.delta-y / 20px;
+            if (root.notches != 0) {
+                root.move(root.notches);
+                root.rolled -= root.notches;
+            }
+            accept
+        }
+    }
+}

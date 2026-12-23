@@ -418,6 +418,9 @@ msgstr "Попередження про низький заряд"
 msgid "Low battery alert"
 msgstr "Сповіщення про низький заряд"
 
+msgid "Max"
+msgstr "Максимальна"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Максимальна частота оновлення для мінімізації затримок"
 
@@ -429,6 +432,9 @@ msgstr "Пам'ять призначена на iGPU"
 
 msgid "Microphone"
 msgstr "Мікрофон"
+
+msgid "Mid"
+msgstr "Середня"
 
 msgid "Mid Fan Profile"
 msgstr "Профіль додаткового кулеру"
@@ -604,6 +610,9 @@ msgstr "Колесо"
 msgid "Secondary"
 msgstr "Додаткова"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Частота {0}Гц на батареї та максимальна на зарядці"
+
 msgid "Shutdown"
 msgstr "Вимикання"
 
@@ -768,6 +777,9 @@ msgstr "Ексклюзивний dGPU"
 
 msgid "iGPU only"
 msgstr "Тільки iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Частота {0}Гц, щоб зберегти заряд батареї"
 
 msgctxt "Matrix"
 msgid "Medium"

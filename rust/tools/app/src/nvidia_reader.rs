@@ -584,10 +584,11 @@ impl NvidiaClocks {
         Err(String::from("no supported P-state structure version"))
     }
 
-    /// `SetClocks`：与当前值都相差不到 5 MHz 时源码不写。
+    /// `SetClocks`：与当前值都相差不到 5 MHz 时不写。读不到当前值、或驱动不提供偏移时，
+    /// 源码当作 0，所以没有设过偏移（-1）也算成功。
     pub fn set_offsets(&self, (core, memory): (i32, i32)) -> Result<(), String> {
-        let current = self.offsets()?;
-        let Some(plan) = plan_clock_offsets(clock_bounds(), core, memory, Some(current)) else {
+        let current = self.offsets().ok();
+        let Some(plan) = plan_clock_offsets(clock_bounds(), core, memory, current) else {
             return Ok(());
         };
         let set = self
@@ -599,7 +600,10 @@ impl NvidiaClocks {
             nvapi::p0_offsets_request(plan.clocks[0].delta_khz, plan.clocks[1].delta_khz);
         match unsafe { set(self.driver.gpu, words.as_mut_ptr()) } {
             STATUS_OK => Ok(()),
-            status => Err(self.driver.nvapi.error_message(status)),
+            status => {
+                let asleep = self.require_active().err();
+                Err(asleep.unwrap_or_else(|| self.driver.nvapi.error_message(status)))
+            }
         }
     }
 
@@ -621,7 +625,7 @@ impl NvidiaClocks {
         }
     }
 
-    /// `GetMaxGPUPower`（瓦）；读不到时是机型的默认值。会唤醒独显，只在它使用中时调用。
+    /// `GetMaxGPUPower`（瓦）；读不到时是机型的默认值。会唤醒独显。
     pub fn max_power(model: &str) -> i32 {
         let query = [
             "--query-gpu=power.max_limit",
@@ -632,9 +636,10 @@ impl NvidiaClocks {
     }
 
     /// `SetMaxGPUClock`：源码经 PowerShell 执行 `nvidia-smi`，这里直接执行
-    /// System32 中的同一程序。
+    /// System32 中的同一程序，它会唤醒独显。读不到现值时照样执行，源码当作 -1。
     pub fn set_limit(&self, requested: i32) -> Result<(), String> {
-        let args = match plan_clock_limit(clock_bounds(), requested, self.limit()?) {
+        let current = self.limit().unwrap_or(-1);
+        let args = match plan_clock_limit(clock_bounds(), requested, current) {
             ClockLimitChange::Unchanged => return Ok(()),
             ClockLimitChange::Lock { min_mhz, max_mhz } => {
                 vec![String::from("-lgc"), format!("{min_mhz},{max_mhz}")]

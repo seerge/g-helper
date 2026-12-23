@@ -5,6 +5,7 @@ import { Swatch, ColorLayer } from "color.slint";
 import { Plot } from "chart.slint";
 import { GadgetButton } from "gadget.slint";
 import { DonateButton } from "donate.slint";
+import { Clocks, Count, FocusHome, Hit, Power } from "input.slint";
 
 component Reading inherits Label {
     horizontal-alignment: right;
@@ -16,7 +17,7 @@ component FanReading inherits Reading {
     accessible-role: button;
     accessible-label: self.text;
     accessible-action-default => { App.act("fan-rpm", 0, 0); }
-    TouchArea { clicked => { App.act("fan-rpm", 0, 0); } }
+    Hit { clicked => { App.act("fan-rpm", 0, 0); } }
 }
 
 // 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
@@ -67,12 +68,13 @@ export component ClassicWindow inherits Window {
     // 性能模式
     Title {
         x: 20.5px; y: 14.5px;
+        cover: Classic.back;
         icon: @image-url("icons/gauge.png");
         text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.curves-used ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
     }
     FanReading {
-        x: 200px; y: 14.5px; width: 179px;
-        text: @tr("CPU: {0}  Fan: {1}", root.temp(App.status.cpu-temp), App.status.cpu-fan-text);
+        x: 200px; y: 14.5px; width: 179px; z: -1;
+        text: @tr("CPU: {0}  Fan: {1}", root.temp(App.gauges.cpu-temp), App.gauges.cpu-fan);
     }
     for item in [
         { x: 0, mode: 2, text: @tr("Silent"), icon: @image-url("icons/silent.png"), accent: Classic.eco },
@@ -103,6 +105,7 @@ export component ClassicWindow inherits Window {
     // 显卡模式；`HideGPUModes`、`no_gpu` 时整组不显示。
     if !App.status.no-gpu: Title {
         x: 20.5px; y: 118.5px;
+        cover: Classic.back;
         icon: @image-url("icons/gpu.png");
         text: App.busy == Busy.gpu ? App.busy-text : App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
     }
@@ -114,7 +117,7 @@ export component ClassicWindow inherits Window {
         accessible-action-default => { App.act("gpu-error", 0, 0); }
         background: Classic.back;
         Text { width: 100%; height: 100%; text: "⚠"; color: Classic.turbo; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
-        warned := TouchArea { mouse-cursor: pointer; clicked => { App.act("gpu-error", 0, 0); } }
+        warned := Hit { mouse-cursor: pointer; clicked => { App.act("gpu-error", 0, 0); } }
         if warned.has-hover: Rectangle {
             y: 20px; width: warning.preferred-width + 16px; height: warning.preferred-height + 10px;
             background: Classic.button;
@@ -124,8 +127,8 @@ export component ClassicWindow inherits Window {
         }
     }
     if !App.status.no-gpu: FanReading {
-        x: 200px; y: 118.5px; width: 179px;
-        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.status.gpu-temp), App.status.gpu-fan-text);
+        x: 200px; y: 118.5px; width: 179px; z: -1;
+        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
     }
     // `VisualiseGPUButtons`：Eco 和 MUX 都有时排四列，屏幕一行同样排四列。
     property <bool> four: App.status.gpu-supported && App.status.mux-supported && !App.status.ally;
@@ -133,30 +136,27 @@ export component ClassicWindow inherits Window {
     property <length> cell: root.column - 6.5px;
     if !App.status.ally && !App.status.no-gpu: Rectangle {
     x: 0; y: 0; width: 100%; height: 100%;
-    for item in root.four ? [
-        { x: 0, id: 1, text: @tr("Eco"), icon: @image-url("icons/eco.png"), accent: Classic.eco },
-        { x: 1, id: 0, text: @tr("Standard"), icon: @image-url("icons/standard.png"), accent: Classic.standard },
-        { x: 2, id: 2, text: @tr("Ultimate"), icon: @image-url("icons/ultimate.png"), accent: Classic.turbo },
-        { x: 3, id: 3, text: @tr("Optimized"), icon: @image-url("icons/optimized.png"), accent: App.status.gpu == 1 ? Classic.eco : Classic.standard },
-    ] : App.status.mux-supported ? [
-        { x: 1, id: 0, text: @tr("Standard"), icon: @image-url("icons/standard.png"), accent: Classic.standard },
-        { x: 2, id: 2, text: @tr("Ultimate"), icon: @image-url("icons/ultimate.png"), accent: Classic.turbo },
-    ] : App.status.stop-gpu ? [] : [
-        { x: 0, id: 1, text: @tr("Eco"), icon: @image-url("icons/eco.png"), accent: Classic.eco },
-        { x: 1, id: 0, text: @tr("Standard"), icon: @image-url("icons/standard.png"), accent: Classic.standard },
-        { x: 2, id: 3, text: @tr("Optimized"), icon: @image-url("icons/optimized.png"), accent: App.status.gpu == 1 ? Classic.eco : Classic.standard },
-    ]: RButton {
-        x: 19px + item.x * root.column; y: 143px; width: root.cell; height: 57.5px;
-        text: item.text;
-        icon: item.icon;
-        has-icon: true;
-        accent: item.accent;
-        active: item.id == 3 ? App.status.gpu-auto && App.status.gpu != 2 : (item.id == 2 || !App.status.gpu-auto || !App.status.gpu-supported) && App.status.gpu == item.id;
-        enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == Busy.none;
-        clicked => {
-            if (item.id == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", item.id, 0); }
+    for item[i] in [
+        { id: 1, text: @tr("Eco"), icon: @image-url("icons/eco.png") },
+        { id: 0, text: @tr("Standard"), icon: @image-url("icons/standard.png") },
+        { id: 2, text: @tr("Ultimate"), icon: @image-url("icons/ultimate.png") },
+        { id: 3, text: @tr("Optimized"), icon: @image-url("icons/optimized.png") },
+    ]: Rectangle {
+        x: 19px + (item.id == 3 && !root.four ? 2 : i) * root.column; y: 143px; width: root.cell; height: 57.5px;
+        if item.id == 2 ? App.status.mux-supported : root.four || (App.status.mux-supported ? item.id == 0 : !App.status.stop-gpu): RButton {
+            width: 100%;
+            height: 100%;
+            text: item.text;
+            icon: item.icon;
+            has-icon: true;
+            accent: item.id == 2 ? Classic.turbo : item.id == 1 || (item.id == 3 && App.status.gpu == 1) ? Classic.eco : Classic.standard;
+            active: item.id == 3 ? App.status.gpu-auto && App.status.gpu != 2 : (item.id == 2 || !App.status.gpu-auto || !App.status.gpu-supported) && App.status.gpu == item.id;
+            enabled: root.on && (App.status.gpu-supported || App.status.mux-supported) && App.status.xgm != 1 && App.busy == Busy.none;
+            clicked => {
+                if (item.id == 3) { App.act("gpu-auto", 1, 0); } else { App.act("gpu", item.id, 0); }
+            }
+            changed hovered => { root.gpu-over = self.hovered ? item.id : root.gpu-over == item.id ? -1 : root.gpu-over; }
         }
-        changed hovered => { root.gpu-over = self.hovered ? item.id : root.gpu-over == item.id ? -1 : root.gpu-over; }
     }
     }
     // `buttonStopGPU`：固件没有 Eco 时在第一格；只有它时占满一行。
@@ -227,13 +227,13 @@ export component ClassicWindow inherits Window {
         text: @tr("Screen") + (!App.status.screen-on ? ": " + @tr("Turned off") : App.status.hz > 0 ? ": " + App.status.hz + "Hz" + (App.status.overdrive ? " + " + @tr("Overdrive") : "") : "");
     }
     // 没有独显时显卡读数借用 `labelMidFan`；有中间风扇时让给它。
-    if App.status.no-gpu && App.status.mid-fan < 0 && App.status.gpu-fan-text != "": Reading {
+    if App.status.no-gpu && App.gauges.mid-fan == "" && App.gauges.gpu-fan != "": Reading {
         x: 200px; y: root.g + 226px; width: 179px;
-        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.status.gpu-temp), App.status.gpu-fan-text);
+        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
     }
-    if root.screen && App.status.mid-fan >= 0: Reading {
+    if root.screen && App.gauges.mid-fan != "": Reading {
         x: 200px; y: root.g + 226px; width: 179px;
-        text: @tr("Mid Fan: {0}", App.status.mid-fan-text);
+        text: @tr("Mid Fan: {0}", App.gauges.mid-fan);
     }
     if root.rates: RButton {
         x: 19px; y: root.g + 250.5px; width: root.cell; height: 33.5px;
@@ -319,10 +319,8 @@ export component ClassicWindow inherits Window {
         label: @tr("Flicker-free Dimming");
         step: 5;
         enabled: root.on;
-        property <int> actual: App.status.dimming;
-        value: self.actual;
-        changed actual => { self.value = self.actual; }
-        committed(v) => { if (v != self.actual) { App.act("dimming", v, 0); } }
+        actual: App.status.dimming;
+        committed(v) => { App.act("dimming", v, 0); }
     }
     if App.status.color-profiles && !App.status.visual-supported: RButton {
         x: 19px; y: root.p + root.dim + 334.5px; width: 237px; height: 24px;
@@ -334,7 +332,7 @@ export component ClassicWindow inherits Window {
     if App.status.visual-supported && root.blocked != "": Rectangle {
         x: 20.5px; y: root.p + root.dim + 332px; width: 358.5px; height: 28px;
         Label { width: 100%; height: 100%; wrap: word-wrap; color: Classic.muted; text: root.blocked; }
-        TouchArea {
+        Hit {
             enabled: App.status.screen-on;
             clicked => { App.act("force-visual", 0, 0); }
         }
@@ -486,7 +484,7 @@ export component ClassicWindow inherits Window {
         accessible-role: button;
         accessible-label: self.text;
         accessible-action-default => { App.act("dynamic-lighting", 0, 0); }
-        TouchArea { mouse-cursor: pointer; clicked => { App.act("dynamic-lighting", 0, 0); } }
+        Hit { mouse-cursor: pointer; clicked => { App.act("dynamic-lighting", 0, 0); } }
     }
     if App.status.ambient-light && !App.status.dynamic-lighting: Label {
         x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
@@ -536,7 +534,7 @@ export component ClassicWindow inherits Window {
     }
     Reading {
         x: 200px; y: root.k3 + 443.5px; width: 179px;
-        text: App.status.power-flow;
+        text: App.gauges.power-flow;
     }
     limit := Slider {
         x: 16.5px; y: root.k3 + 468.5px; width: 325px; inset: 7px;
@@ -544,11 +542,14 @@ export component ClassicWindow inherits Window {
         minimum: 40;
         maximum: 100;
         step: 5;
-        value: App.status.charge-limit;
+        actual: App.status.charge-limit;
+        waits: App.waits.charge;
         enabled: root.on;
+        marks: App.status.charge-6080 ? [60, 65, 70, 75, 80, 100] : [];
+        beside(limit, by) => { Words.limit-beside(App.status, limit, by) }
+        property <int> written: App.charge-writes;
+        changed written => { self.settle(); }
         committed(v) => { App.act("charge", v, 0); }
-        property <int> actual: App.status.charge-limit;
-        changed actual => { self.value = self.actual; }
     }
     full := RButton {
         x: 344px; y: root.k3 + 469.5px; width: 34.5px; height: 16px;
@@ -569,14 +570,14 @@ export component ClassicWindow inherits Window {
         x: 200px; y: root.k3 + 492px; width: 179.5px; height: 20px;
         horizontal-alignment: right;
         color: Classic.muted;
-        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.status.health != "" ? @tr("Battery Health") + ": " + App.status.health : App.status.charge <= 0 ? ""
-            : @tr("Charge") + ": " + (App.status.charge-watt ? (App.status.charge-wh * 10).round() / 10 + "Wh" : (App.status.charge * 10).round() / 10 + "%");
+        text: full.hovered ? @tr("One time charge to 100%") : battery.has-hover && App.gauges.health != "" ? @tr("Battery Health") + ": " + App.gauges.health : App.gauges.charge <= 0 ? ""
+            : @tr("Charge") + ": " + (App.status.charge-watt ? (App.gauges.charge-wh * 10).round() / 10 + "Wh" : (App.gauges.charge * 10).round() / 10 + "%");
         accessible-role: AccessibleRole.button;
         accessible-label: self.text;
         accessible-action-default => { App.act("battery-report", 0, 0); }
-        battery := TouchArea { mouse-cursor: pointer; clicked => { App.act("battery-report", 0, 0); } }
+        battery := Hit { mouse-cursor: pointer; clicked => { App.act("battery-report", 0, 0); } }
     }
-    TouchArea {
+    Hit {
         x: 200px; y: root.k3 + 443.5px; width: 179px; height: 20px;
         mouse-cursor: pointer;
         clicked => { App.act("charge-watt", 0, 0); }
@@ -612,7 +613,7 @@ export component ClassicWindow inherits Window {
         accessible-role: AccessibleRole.button;
         accessible-label: self.text;
         accessible-action-default => { App.act("self-update", 0, 0); }
-        TouchArea { mouse-cursor: pointer; clicked => { App.act("self-update", 0, 0); } }
+        Hit { mouse-cursor: pointer; clicked => { App.act("self-update", 0, 0); } }
     }
     Rectangle {
         x: 20px; y: root.k3 + 533px; width: version.width; height: 0.5px;
@@ -644,9 +645,11 @@ component Dial inherits Rectangle {
     in property <float> maximum;
     in property <float> step: 1;
     in property <int> actual;
+    in property <bool> waits;
     in property <bool> enabled;
     in-out property <float> value <=> slider.value;
-    callback committed(int);
+    callback committed <=> slider.committed;
+    callback scrolled <=> slider.scrolled;
     x: 0;
     width: 271px;
     height: 59px;
@@ -659,11 +662,9 @@ component Dial inherits Rectangle {
         minimum: root.minimum;
         maximum: root.maximum;
         step: root.step;
-        value: root.actual;
+        actual: root.actual;
+        waits: root.waits;
         enabled: root.enabled;
-        property <int> actual: root.actual;
-        changed actual => { self.value = self.actual; }
-        committed(v) => { if (v != self.actual) { root.committed(v); } }
     }
 }
 
@@ -675,6 +676,7 @@ component ExtraDial inherits Dial {
     maximum: root.item.maximum;
     step: root.item.step;
     actual: root.item.value;
+    waits: root.item.waits;
     committed(v) => { App.act("extra", root.item.id, v); }
 }
 
@@ -717,7 +719,7 @@ component FanPanel inherits Rectangle {
         font-size: 10px;
     }
     // `ChartCPU_MouseClick`：点纵轴，所有图一起切换单位。
-    TouchArea {
+    Hit {
         x: 0; y: plot.y - 7px; width: 48.5px; height: plot.height + 14px;
         clicked => { App.act("chart-rpm", 0, 0); }
     }
@@ -750,6 +752,13 @@ component FanPanel inherits Rectangle {
     }
 }
 
+// `buttonCPU`、`buttonGPU`、`buttonAdvanced`：没有的那一页不留空位。
+component PageButton inherits RButton {
+    in property <int> place;
+    x: 8.5px + self.place * 86.5px; y: 4px; width: 80.5px; height: 26.5px;
+    secondary: true;
+}
+
 export component ClassicFans inherits Window {
     title: @tr("Fans and Power") + (App.status.cpu-name == "" ? "" : " - " + App.status.cpu-name);
     icon: @image-url("icons/tray-standard.png");
@@ -759,7 +768,7 @@ export component ClassicFans inherits Window {
     always-on-top: App.status.topmost;
     width: 675px;
     // 左栏的滑杆和右栏的图各要多高。
-    property <length> sliders: App.status.power-known ? 281px + App.cpu-extras.length * 59px : 134px;
+    property <length> sliders: App.status.power-known ? 281px + (App.fast-power.length + App.cpu-extras.length) * 59px : 134px;
     property <length> tuning: App.fan-extras.length * 26px;
     property <int> count: 2 + (App.status.has-mid ? 1 : 0) + (App.status.has-xgm-fan ? 1 : 0);
     property <length> chart: root.count > 3 ? 160px : root.count > 2 ? 205px : 237.5px;
@@ -779,16 +788,24 @@ export component ClassicFans inherits Window {
     property <int> mode: App.status.mode;
     changed mode => { root.renaming = false; }
     property <bool> on: App.status.writable;
+    FocusHome { }
 
-    property <[{id: int, text: string}]> tabs: App.status.clocks-known
-        ? (App.status.amd ? [{ id: 0, text: @tr("CPU") }, { id: 1, text: @tr("GPU") }, { id: 2, text: @tr("Advanced") }] : [{ id: 0, text: @tr("CPU") }, { id: 1, text: @tr("GPU") }])
-        : App.status.amd ? [{ id: 0, text: @tr("CPU") }, { id: 2, text: @tr("Advanced") }] : [{ id: 0, text: @tr("CPU") }];
-    for item[i] in root.tabs: RButton {
-        x: 8.5px + i * 86.5px; y: 4px; width: 80.5px; height: 26.5px;
-        text: item.text;
-        secondary: true;
-        active: root.page == item.id;
-        clicked => { root.tab = item.id; }
+    PageButton {
+        text: @tr("CPU");
+        active: root.page == 0;
+        clicked => { root.tab = 0; }
+    }
+    if App.status.clocks-known: PageButton {
+        place: 1;
+        text: @tr("GPU");
+        active: root.page == 1;
+        clicked => { root.tab = 1; }
+    }
+    if App.status.amd: PageButton {
+        place: App.status.clocks-known ? 2 : 1;
+        text: @tr("Advanced");
+        active: root.page == 2;
+        clicked => { root.tab = 2; }
     }
 
     if root.page == 0: Rectangle {
@@ -815,31 +832,45 @@ export component ClassicFans inherits Window {
         property <string> second-name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT (CPU long boost)" : "PL2 (CPU long boost)";
         if App.status.power-known: Rectangle {
         Title { x: 10px; y: 134px; icon: @image-url("icons/cpu.png"); text: @tr("Power Limits"); }
-        // 两个滑杆互相推动：sPPT 不低于 SPL，CPU 上限不高于平台功耗。松开时一起保存。
-        total := Dial {
+        Dial {
             y: 161px;
             name: total-name;
             shown: self.value + "W";
             minimum: App.status.total-min;
             maximum: App.status.total-max;
             actual: App.status.power-total;
+            waits: App.waits.power;
+            value <=> Power.total;
+            init => { self.value = self.actual; }
             enabled: root.on && App.status.total-known;
-            changed value => { if (App.status.second-cpu ? slow.value > self.value : slow.value < self.value) { slow.value = self.value; } }
-            committed(v) => { App.act("power-limit", v, App.status.second-cpu ? min(v, slow.value) : max(v, slow.value)); }
+            scrolled => { Power.total-moved(); }
+            committed => { Power.total-moved(); Power.save(); }
         }
-        slow := Dial {
+        Dial {
             y: 220px;
             name: second-name;
             shown: self.value + "W";
             minimum: App.status.second-min;
             maximum: App.status.second-max;
             actual: App.status.power-slow;
+            waits: App.waits.power;
+            value <=> Power.second;
+            init => { self.value = self.actual; }
             enabled: root.on;
-            changed value => { if (App.status.second-cpu ? total.value < self.value : total.value > self.value) { total.value = self.value; } }
-            committed(v) => { App.act("power-limit", App.status.second-cpu ? max(v, total.value) : min(v, total.value), v); }
+            scrolled => { Power.second-moved(); }
+            committed => { Power.second-moved(); Power.save(); }
+        }
+        for row in App.fast-power: ExtraDial {
+            y: 279px;
+            item: row;
+            value <=> Power.fast;
+            init => { self.value = self.actual; }
+            enabled: root.on;
+            scrolled => { Power.fast-moved(); }
+            committed => { Power.fast-moved(); Power.save(); }
         }
         for row[i] in App.cpu-extras: ExtraDial {
-            y: 279px + i * 59px;
+            y: 279px + (App.fast-power.length + i) * 59px;
             item: row;
             enabled: root.on;
         }
@@ -872,6 +903,7 @@ export component ClassicFans inherits Window {
             maximum: 3000;
             step: 5;
             actual: App.status.gpu-clock-limit > 0 ? App.status.gpu-clock-limit : 3000;
+            waits: App.waits.clocks;
             enabled: root.on && App.status.clocks-known;
             committed(v) => { App.act("clock-limit", v >= 3000 ? 0 : v, 0); }
         }
@@ -883,8 +915,11 @@ export component ClassicFans inherits Window {
             maximum: App.status.core-max;
             step: 5;
             actual: App.status.gpu-core;
+            waits: App.waits.clocks;
+            value <=> Clocks.core;
+            init => { self.value = self.actual; }
             enabled: root.on && App.status.clocks-known;
-            committed(v) => { App.act("clock-offsets", v, App.status.gpu-memory); }
+            committed => { Clocks.save(); }
         }
         if !App.status.no-offsets: Dial {
             y: 162px;
@@ -894,8 +929,11 @@ export component ClassicFans inherits Window {
             maximum: App.status.memory-max;
             step: 5;
             actual: App.status.gpu-memory;
+            waits: App.waits.clocks;
+            value <=> Clocks.memory;
+            init => { self.value = self.actual; }
             enabled: root.on && App.status.clocks-known;
-            committed(v) => { App.act("clock-offsets", App.status.gpu-core, v); }
+            committed => { Clocks.save(); }
         }
         for row[i] in App.gpu-extras: ExtraDial {
             y: gpu-page.extras + i * 62px;
@@ -1070,11 +1108,9 @@ export component ClassicFans inherits Window {
             label: Words.extra(row.id);
             minimum: row.minimum;
             maximum: row.maximum;
-            value: row.value;
+            actual: row.value;
             enabled: root.on;
-            property <int> actual: row.value;
-            changed actual => { self.value = self.actual; }
-            committed(v) => { if (v != self.actual) { App.act("extra", row.id, v); } }
+            committed(v) => { App.act("extra", row.id, v); }
         }
         Label { x: 312px; width: 78px; horizontal-alignment: right; text: Words.amount(row, gap.value); }
     }
@@ -1139,7 +1175,7 @@ component IconLink inherits Rectangle {
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     Image { width: 16px; height: 16px; source: root.icon; colorize: Classic.fore; }
-    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Hit { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // ACPI 测试的输入框（`textACPICommand`、`textACPIParam`）。
@@ -1161,14 +1197,8 @@ component TestField inherits Rectangle {
 }
 
 // 两个小箭头的数字框（`NumericUpDown`）。
-component Stepper inherits Rectangle {
+component Stepper inherits Count {
     in property <string> label;
-    in property <string> text;
-    in property <bool> enabled: true;
-    // 不小于 0 时可以直接输入数字。
-    in property <int> typed-value: -1;
-    callback step(int);
-    callback typed(int);
     width: 70px;
     height: 18px;
     background: Classic.button;
@@ -1176,29 +1206,23 @@ component Stepper inherits Rectangle {
     accessible-label: root.label;
     accessible-value: root.text;
     accessible-enabled: root.enabled;
-    accessible-action-increment => { root.step(1); }
-    accessible-action-decrement => { root.step(-1); }
-    if root.typed-value < 0 || !root.enabled: Label { x: 1px; width: parent.width - 18px; text: root.text; color: root.enabled ? Classic.fore : Classic.muted; }
-    if root.typed-value >= 0 && root.enabled: TextInput {
+    accessible-action-increment => { root.move(1); }
+    accessible-action-decrement => { root.move(-1); }
+    input := TextInput {
         x: 1px; width: parent.width - 18px; height: 100%;
         vertical-alignment: center;
         single-line: true;
-        color: Classic.fore;
+        input-type: number;
+        enabled: root.enabled;
+        color: root.enabled ? Classic.fore : Classic.muted;
         accessible-role: none;
-        property <string> actual: root.text;
-        text: root.text;
-        changed actual => { if (!self.has-focus) { self.text = self.actual; } }
-        function commit() {
-            if (self.text.is-float()) { root.typed(self.text.to-float().clamp(0, 3000000)); }
-            self.text = root.text;
-        }
-        // 输入时只留数字。
-        changed has-focus => { if (self.has-focus) { self.text = root.typed-value; self.select-all(); } else { self.commit(); } }
-        accepted => { self.commit(); }
-        key-pressed(event) => {
-            if (event.text == Key.UpArrow) { root.step(1); self.text = root.text; return accept; }
-            if (event.text == Key.DownArrow) { root.step(-1); self.text = root.text; return accept; }
-            reject
+        text <=> root.text;
+        edited => { root.edited(); }
+        accepted => { root.take(); self.select-all(); }
+        key-pressed(event) => { root.key(event) }
+        changed has-focus => {
+            root.focus-changed(self.has-focus);
+            if (self.has-focus) { self.select-all(); } else { self.clear-selection(); }
         }
     }
     for up in [true, false]: Rectangle {
@@ -1217,12 +1241,12 @@ component Stepper inherits Rectangle {
             commands: up ? "M 0 3 L 3 0 L 6 3 Z" : "M 0 0 L 3 3 L 6 0 Z";
             fill: Classic.fore;
         }
-        touch := TouchArea { enabled: root.enabled; changed pressed => { if (self.pressed) { root.step(up ? 1 : -1); } } }
+        touch := TouchArea { enabled: root.enabled; changed pressed => { if (self.pressed) { input.focus(); root.move(up ? 1 : -1); } } }
         // 按住时先等半秒，再连续增减。
         Timer {
             interval: 500ms;
             running: touch.pressed;
-            triggered => { self.interval = 50ms; root.step(up ? 1 : -1); }
+            triggered => { self.interval = 50ms; root.move(up ? 1 : -1); }
             changed running => { if (self.running) { self.interval = 500ms; } }
         }
     }
@@ -1254,6 +1278,7 @@ export component ClassicExtra inherits Window {
         App.themed(self.dark);
     }
     property <bool> on: App.status.writable;
+    FocusHome { }
     pure function seconds(value: int) -> string { value == 0 ? @tr("Off") : value + " (sec)" }
 
     Section { x: 8px; y: 8px; icon: @image-url("icons/keyboard.png"); text: @tr("Key Bindings"); }
@@ -1285,7 +1310,7 @@ export component ClassicExtra inherits Window {
                 vertical-alignment: center;
                 single-line: true;
                 color: Classic.fore;
-                text: key.custom;
+                text <=> key.custom;
                 accessible-label: key.label + " " + @tr("Program or link to open");
                 edited => { App.set-custom(key.slot, self.text); }
             }
@@ -1298,11 +1323,9 @@ export component ClassicExtra inherits Window {
         x: 240px; y: 224px; width: 248px;
         label: @tr("Laptop Backlight");
         maximum: 3;
-        value: App.status.key-level;
+        actual: App.status.key-level;
         enabled: root.on;
-        property <int> actual: App.status.key-level;
-        changed actual => { self.value = self.actual; }
-        committed(v) => { if (v != self.actual) { App.act("key-level", v, 0); } }
+        committed(v) => { App.act("key-level", v, 0); }
     }
     for zone in [{ bit: 1, index: 0 }, { bit: 2, index: 1 }, { bit: 4, index: 2 }, { bit: 8, index: 3 }]: Rectangle {
         visible: Words.has(App.status.key-zones, zone.bit);
@@ -1353,18 +1376,18 @@ export component ClassicExtra inherits Window {
     Stepper {
         x: 339px; y: 302px + root.shift;
         label: @tr("Backlight Timeout when plugged");
-        text: root.seconds(App.status.key-timeout-ac);
-        typed-value: App.status.key-timeout-ac;
-        step(by) => { self.typed(App.status.key-timeout-ac + by); }
-        typed(to) => { if (to != App.status.key-timeout-ac) { App.act("key-timeout", 0, clamp(to, 0, 3600)); } }
+        maximum: 3600;
+        actual: App.status.key-timeout-ac;
+        idle: root.seconds(self.now);
+        committed(to) => { App.act("key-timeout", 0, to); }
     }
     Stepper {
         x: 416px; y: 302px + root.shift;
         label: @tr("Backlight Timeout when on battery");
-        text: root.seconds(App.status.key-timeout-battery);
-        typed-value: App.status.key-timeout-battery;
-        step(by) => { self.typed(App.status.key-timeout-battery + by); }
-        typed(to) => { if (to != App.status.key-timeout-battery) { App.act("key-timeout", 1, clamp(to, 0, 3600)); } }
+        maximum: 3600;
+        actual: App.status.key-timeout-battery;
+        idle: root.seconds(self.now);
+        committed(to) => { App.act("key-timeout", 1, to); }
     }
 
     Section { x: 8px; y: 330px + root.shift; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
@@ -1496,18 +1519,12 @@ export component ClassicExtra inherits Window {
     if App.status.hibernate >= 0: Stepper {
         x: 412px; y: 551px + root.shift + root.more; width: 76px;
         label: @tr("Time to hibernate in sleep on battery");
-        property <int> minutes: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
-        property <int> actual: App.status.hibernate;
-        changed actual => { self.minutes = self.actual > 3000000 ? 0 : self.actual; }
-        function set(to: int) {
-            self.minutes = Math.clamp(to, 0, 3000000);
-            App.act("hibernate", self.minutes, 0);
-        }
-        text: self.minutes == 0 ? @tr("Off") : self.minutes + " (min)";
-        typed-value: self.minutes;
+        maximum: 3000000;
+        step: 10;
+        actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
+        idle: self.now == 0 ? @tr("Off") : self.now + " (min)";
         enabled: root.on;
-        step(by) => { self.set(self.minutes + 10 * by); }
-        typed(to) => { if (to != self.minutes) { self.set(to); } }
+        committed(to) => { App.act("hibernate", to, 0); }
     }
     Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: App.busy == Busy.services ? App.busy-text : @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
     RButton {
@@ -1586,9 +1603,7 @@ export component ClassicOverlay inherits Window {
             minimum: track.minimum;
             maximum: track.maximum;
             step: track.step;
-            property <int> actual: i == 0 ? App.status.overlay-size : App.status.overlay-opacity;
-            value: self.actual;
-            changed actual => { self.value = self.actual; }
+            actual: i == 0 ? App.status.overlay-size : App.status.overlay-opacity;
             committed(v) => { App.act(track.id, v, 0); }
         }
         Label { x: 322px; width: 46px; height: 100%; horizontal-alignment: right; text: slide.value + "%"; }
@@ -1643,7 +1658,7 @@ component UpdateTable inherits VerticalLayout {
             height: 0.5px;
             background: parent.tint;
         }
-        touch := TouchArea {
+        touch := Hit {
             x: link.x;
             width: link.width;
             mouse-cursor: pointer;

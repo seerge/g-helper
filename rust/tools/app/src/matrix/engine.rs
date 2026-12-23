@@ -69,6 +69,8 @@ pub enum Event {
     State,
     /// 还没有选过图片，要打开文件对话框。
     Choose,
+    /// 画面自己换了，开着的窗口要换到它的那一页（`VisualiseMode`）。
+    Page,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -105,11 +107,17 @@ pub struct Engine {
     /// 窗口打开时留着的图片，拖动时用。
     picture: Option<(String, Box<dyn Image>)>,
     drag: Option<Drag>,
-    /// 正在输入、还没有套用的文字。
+    /// 文字框里输入过的，关上窗口之前一直留着。输入停下来以后才保存，不成立的格式不保存。
     typed: BTreeMap<String, String>,
-    typed_due: Option<Instant>,
+    text_due: Option<Instant>,
+    clock_due: Option<Instant>,
     flags: SlashFlags,
     pub events: Vec<Event>,
+}
+
+/// 两行文字的设置，其余的文字框是时钟的格式。
+fn is_line(id: &str) -> bool {
+    id.starts_with("matrix_text")
 }
 
 impl Engine {
@@ -142,7 +150,8 @@ impl Engine {
             picture: None,
             drag: None,
             typed: BTreeMap::new(),
-            typed_due: None,
+            text_due: None,
+            clock_due: None,
             flags: SlashFlags::default(),
             events: Vec::new(),
         }
@@ -328,7 +337,8 @@ impl Engine {
         [
             self.timer.map(|(due, _)| due),
             self.battery_timer.map(|(due, _)| due),
-            self.typed_due,
+            self.text_due,
+            self.clock_due,
             drag.map(|(_, due, _)| due),
         ]
         .into_iter()
@@ -361,13 +371,11 @@ impl Engine {
             let _bus = bus();
             let _ = self.battery_tick(slash);
         }
-        if self.typed_due.is_some_and(|due| due <= now) {
-            self.typed_due = None;
-            if self.typed.keys().any(|key| key.starts_with("matrix_text")) {
-                self.apply_text();
-            } else {
-                self.apply_clock();
-            }
+        if self.text_due.is_some_and(|due| due <= now) {
+            self.apply_text();
+        }
+        if self.clock_due.is_some_and(|due| due <= now) {
+            self.apply_clock();
         }
         if let Some(drag) = &mut self.drag
             && let Some((frame, due, interval)) = drag.animation
@@ -387,7 +395,7 @@ impl Engine {
         self.battery_timer = None;
         self.target = None;
         self.drag = None;
-        self.typed_due = None;
+        (self.text_due, self.clock_due) = (None, None);
     }
 
     // 画面
@@ -631,10 +639,16 @@ impl Engine {
     // 设置窗口
 
     pub fn page(&self) -> Page {
-        match self.device {
+        let mut page = match self.device {
             Device::Matrix(layout) => matrix_page(&self.store, layout),
             Device::Slash(_) => slash_page(&self.store, self.flags),
+        };
+        for row in &mut page.below {
+            if let Some(typed) = self.typed.get(&row.id) {
+                row.text.clone_from(typed);
+            }
         }
+        page
     }
 
     /// 窗口打开。返回 true 时应该去下载字体。
@@ -667,7 +681,7 @@ impl Engine {
         self.picture = None;
         self.drag = None;
         self.typed.clear();
-        self.typed_due = None;
+        (self.text_due, self.clock_due) = (None, None);
         self.events.clear();
         if self.layout().is_some() && self.config().gated() {
             self.apply(false);
@@ -695,24 +709,24 @@ impl Engine {
     }
 
     fn apply_text(&mut self) {
-        self.typed_due = None;
-        for (key, text) in std::mem::take(&mut self.typed) {
-            if key.starts_with("matrix_text") {
-                self.store.set_text(&key, &text);
-            }
+        self.text_due = None;
+        for (key, text) in self.typed.iter().filter(|(key, _)| is_line(key)) {
+            self.store.set_text(key, text);
         }
         if self.mode() == TEXT {
             self.restart(true);
         } else {
             self.set_running(TEXT);
+            self.event(Event::Page);
         }
     }
 
     /// `ApplyClock`：只保存能用的格式。
     fn apply_clock(&mut self) {
-        for (key, text) in std::mem::take(&mut self.typed) {
-            if format(&text, &self.system.now(), self.system.culture()).is_some() {
-                self.store.set_text(&key, &text);
+        self.clock_due = None;
+        for (key, text) in self.typed.iter().filter(|(key, _)| !is_line(key)) {
+            if format(text, &self.system.now(), self.system.culture()).is_some() {
+                self.store.set_text(key, text);
             }
         }
         self.present_clock(None);
@@ -729,7 +743,12 @@ impl Engine {
 
     pub fn write(&mut self, id: &str, text: &str) {
         self.typed.insert(id.to_owned(), text.to_owned());
-        self.typed_due = Some(Instant::now() + TYPING);
+        let due = if is_line(id) {
+            &mut self.text_due
+        } else {
+            &mut self.clock_due
+        };
+        *due = Some(Instant::now() + TYPING);
     }
 
     pub fn set(&mut self, id: &str, value: i32) {
@@ -782,7 +801,7 @@ impl Engine {
             }
             _ => {
                 self.store.set_int(id, value);
-                if id.starts_with("matrix_text") {
+                if is_line(id) {
                     self.apply_text();
                 } else {
                     self.apply_picture();
@@ -819,7 +838,7 @@ impl Engine {
                 self.store.set_text("matrix_time", DEFAULT_TIME_FORMAT);
                 self.store.set_text("matrix_date", DEFAULT_DATE_FORMAT);
                 self.typed.clear();
-                self.typed_due = None;
+                self.clock_due = None;
                 self.present_clock(None);
             }
             _ => {

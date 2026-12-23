@@ -2,9 +2,9 @@
 //! 各有自己的线程，用 `slint::invoke_from_event_loop` 送回结果。
 
 use crate::control::{
-    Action, BOOT_SOUND, Control, Proposal, SMART_DISPLAY, light_name, no_firmware,
+    Action, BOOT_SOUND, Control, Proposal, SMART_DISPLAY, Undo, light_name, no_firmware,
 };
-use crate::curve_edit::{self, Curves};
+use crate::curve_edit::{Chart, Curves};
 use crate::events::{self, Event};
 use crate::hotkeys::{FnKeys, Hotkey, Hotkeys};
 use crate::keyboard_light::{KeyboardLight, REAR_MODES};
@@ -69,12 +69,14 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, SystemParametersInfoW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
 };
 
+mod changes;
 mod gadgets;
 mod options;
 mod questions;
 mod toast;
 use crate::ally::manager::{Ally, Command as AllyCommand, fps_text};
 use crate::matrix::manager::{Command as MatrixCommand, Matrix};
+use changes::Changes;
 use gadgets::{Gadgets, parse_color};
 use questions::Question;
 
@@ -84,8 +86,9 @@ pub mod ui {
 }
 use ui::{
     App, Binding as KeyBinding, Busy, Change, ClassicExtra, ClassicFans, ClassicOverlay,
-    ClassicUpdates, ClassicWindow, CurvePoint, Dialog, Extra as ExtraRow, Light, ModernPanel,
-    ModernWindow, OptionRow, Reading, Status, Toast, ToastIcon, Tray, UpdateRow, Words,
+    ClassicUpdates, ClassicWindow, CurvePoint, Dialog, Extra as ExtraRow, Gauges, Light,
+    ModernPanel, ModernWindow, OptionRow, Reading, Status, Toast, ToastIcon, Tray, UpdateRow,
+    Waits, Words,
 };
 
 /// `sensor_timer` 的默认值（毫秒）。
@@ -141,18 +144,14 @@ enum View {
     Device,
 }
 
-/// 已完成的改动及其撤销动作。
-struct Entry {
-    change: Change,
-    undo: Option<Action>,
-}
-
 /// 一次改动请求。
 #[derive(Clone, Copy)]
 struct Request {
     /// 从哪个窗口点的；None 为快捷键或自动套用，失败只记日志。
     view: Option<View>,
     action: Action,
+    /// 提出时的模式。开始写以后才删掉那个模式时变回 None。
+    mode: Option<i32>,
     /// 用户手动选择了固定值，同时关闭对应的自动切换。
     ends_auto: Option<Auto>,
     /// 成功后标记为已撤销的记录。
@@ -166,6 +165,7 @@ impl Request {
         Self {
             view,
             action,
+            mode: None,
             ends_auto: None,
             undoes: None,
             asks: Question::before(action),
@@ -208,8 +208,8 @@ struct Lists {
     curves: [Rc<VecModel<CurvePoint>>; 4],
     floor: [Rc<VecModel<CurvePoint>>; 3],
     trail: [Rc<VecModel<CurvePoint>>; 3],
-    /// 附加数值：功耗、显卡、风扇。
-    extras: [Rc<VecModel<ExtraRow>>; 3],
+    /// 附加数值：fPPT、其余的 CPU 功耗、显卡、风扇。
+    extras: [Rc<VecModel<ExtraRow>>; 4],
     lights: Rc<VecModel<Light>>,
     /// 颜色选择器里可以改的 14 个颜色。
     custom: Rc<VecModel<i32>>,
@@ -281,17 +281,20 @@ struct Core {
     font: &'static str,
     snapshot: Option<Snapshot>,
     ranges: [Range; 3],
-    curves: Curves,
+    chart: Chart,
     /// 曲线图的纵轴是转速还是百分比；与源码一样不保存。
     chart_rpm: bool,
-    edited: bool,
     lists: Lists,
-    entries: Vec<Entry>,
+    changes: Changes,
     dialog: Dialog,
     dialog_view: View,
     /// 窗口上还没回答的问题，和回答“是”之后执行的写入。
     asked: Option<(Question, Option<(Request, Proposal)>)>,
     busy: Option<Request>,
+    /// 写过几次充电上限；界面上的滑杆每次都换成真正的值。
+    charge_writes: i32,
+    /// 有几项改动没有写成。
+    refused: i32,
     queue: Vec<Request>,
     quitting: bool,
     classic: Option<ClassicWindow>,
@@ -497,13 +500,14 @@ pub fn run() -> Result<(), String> {
         lists: Lists::new(&ranges),
         ranges,
         chart_rpm: true,
-        curves: Curves::default(),
-        edited: false,
-        entries: Vec::new(),
+        chart: Chart::default(),
+        changes: Changes::default(),
         dialog: Dialog::default(),
         dialog_view: View::Panel,
         asked: None,
         busy: None,
+        charge_writes: 0,
+        refused: 0,
         queue: Vec::new(),
         quitting: false,
         classic: None,
@@ -892,6 +896,11 @@ fn over_taskbar() -> bool {
     )
 }
 
+/// 写进显卡驱动的频率。
+const fn clocks(action: Action) -> bool {
+    matches!(action, Action::ClockOffsets(..) | Action::ClockLimit(_))
+}
+
 fn points(curve: &[u8; 16]) -> Vec<CurvePoint> {
     (0..8)
         .map(|i| CurvePoint {
@@ -1039,9 +1048,10 @@ impl Core {
             let unit = format!(" {}", t!("RPM", "RPM", "转/分钟"));
             chart_y_label(percent, range.min, range.max, rpm, &unit).into()
         });
-        app.set_cpu_extras(ModelRc::from(Rc::clone(&lists.extras[0])));
-        app.set_gpu_extras(ModelRc::from(Rc::clone(&lists.extras[1])));
-        app.set_fan_extras(ModelRc::from(Rc::clone(&lists.extras[2])));
+        app.set_fast_power(ModelRc::from(Rc::clone(&lists.extras[0])));
+        app.set_cpu_extras(ModelRc::from(Rc::clone(&lists.extras[1])));
+        app.set_gpu_extras(ModelRc::from(Rc::clone(&lists.extras[2])));
+        app.set_fan_extras(ModelRc::from(Rc::clone(&lists.extras[3])));
         app.set_lights(ModelRc::from(Rc::clone(&lists.lights)));
         app.set_light_modes(ModelRc::from(Rc::clone(&lists.light_modes)));
         app.set_modes(ModelRc::from(Rc::clone(&lists.modes[0])));
@@ -1091,6 +1101,11 @@ impl Core {
         app.on_act(move |id, first, second| {
             with(|core| core.act(view, &id, first, second));
         });
+        app.on_power_limits(move |total, second, fast| {
+            let fast = (fast >= 0).then_some(fast);
+            let action = Action::PowerLimits((total, second), fast);
+            with(|core| core.propose(Request::new(Some(view), action)));
+        });
         app.on_answer(|yes| {
             with(|core| core.answer(yes));
         });
@@ -1099,8 +1114,11 @@ impl Core {
         });
         app.on_commit_curve(move || {
             with(|core| {
-                if core.edited {
-                    core.act(view, "fans", 0, 0);
+                if let Some((mode, curves)) = core.chart.release() {
+                    core.propose(Request {
+                        mode: Some(mode),
+                        ..Request::new(Some(view), Action::Fans(curves))
+                    });
                 }
             });
         });
@@ -1209,6 +1227,7 @@ impl Core {
         show(self.modern.as_ref(), self.beside_main());
         self.update_gpu_power();
         if page == 0 {
+            self.chart = Chart::default();
             self.show_known_curves();
             self.find_gpu();
         } else if page == 1 {
@@ -1218,12 +1237,14 @@ impl Core {
         }
     }
 
-    /// `Fans.InitGPU`：独显开着却还没有找到时，打开窗口再找一次。
-    /// 驱动可能要等 Windows 装完才有，比切回 Standard 后的几次重试还晚。
+    /// `Fans.InitGPU` 和 `InitGPUPower`：打开窗口时读显卡的最大功耗；独显开着却还没有
+    /// 找到时再找一次。驱动可能要等 Windows 装完才有，比切回 Standard 后的几次重试还晚。
     fn find_gpu(&self) {
         let snapshot = self.snapshot.as_ref();
         let eco = snapshot.and_then(|known| known.settings.gpu_eco);
-        if eco != Some(1) && self.control.find_gpu() {
+        if eco != Some(1) {
+            self.control.asks_gpu_total.store(true, Ordering::Release);
+            self.control.find_gpu();
             let _ = self.reader.send(());
         }
     }
@@ -1375,6 +1396,7 @@ impl Core {
                     }
                 }
                 show(self.fans.as_ref(), self.beside_main());
+                self.chart = Chart::default();
                 self.show_known_curves();
                 self.find_gpu();
             }
@@ -1696,9 +1718,7 @@ impl Core {
             }
         }
         self.snapshot = Some(snapshot);
-        if !self.edited {
-            self.show_known_curves();
-        }
+        self.show_known_curves();
         self.push();
     }
 
@@ -1710,57 +1730,68 @@ impl Core {
         curves.map(|curves| curves.normalized(base as i32, self.control.clamps_fans()))
     }
 
-    fn show_known_curves(&mut self) {
+    /// 存着的曲线，没有时是固件的，再没有就是默认的（`LoadProfile`）。
+    fn stored_curves(&self) -> Curves {
         let firmware = self.firmware_curves();
         let settings = self.control.settings();
-        if let Some(main) = settings.fans.or(firmware.map(|curves| curves.main)) {
-            self.curves.main = main;
-        }
+        let usual = |gpu| default_curve(self.control.base(), gpu);
         let has_mid = self.control.firmware().is_some_and(|found| found.mid_fan);
-        self.curves.mid = has_mid.then(|| {
-            settings
-                .mid_fan
-                .or(firmware.and_then(|curves| curves.mid))
-                .unwrap_or_else(|| default_curve(self.control.base(), false))
-        });
         // `IsXGConnected() || XGM.IsConnected()`；固件的回答用最近一次读到的。
         let connected = self
             .snapshot
             .as_ref()
             .is_some_and(|known| known.settings.xgm.is_some());
-        self.curves.xgm = (connected || self.control.xgm_found()).then(|| {
-            self.control
-                .xgm_curve(firmware.map(|curves| curves.main[0]))
-        });
-        if self.shows_fans() {
-            self.control.remember_xgm_fan(self.curves.xgm);
+        Curves {
+            main: settings
+                .fans
+                .or(firmware.map(|curves| curves.main))
+                .unwrap_or_else(|| [usual(false), usual(true)]),
+            mid: has_mid.then(|| {
+                settings
+                    .mid_fan
+                    .or(firmware.and_then(|curves| curves.mid))
+                    .unwrap_or_else(|| usual(false))
+            }),
+            xgm: (connected || self.control.xgm_found()).then(|| {
+                self.control
+                    .xgm_curve(firmware.map(|curves| curves.main[0]))
+            }),
         }
-        for fan in 0..4 {
-            if let Some(curve) = self.curves.get(fan) {
-                update(&self.lists.curves[fan], points(curve));
+    }
+
+    /// 把现在模式的曲线放上曲线图：选好了还没有写完的，先于存着的。
+    fn show_known_curves(&mut self) {
+        let stored = self.stored_curves();
+        if self.shows_fans() {
+            self.control.remember_xgm_fan(stored.xgm);
+        }
+        let asked = self.waiting(|action| match action {
+            Action::Fans(curves) => Some(curves),
+            _ => None,
+        });
+        self.chart
+            .show(self.control.mode(), asked.unwrap_or(stored));
+        self.show_chart();
+    }
+
+    fn show_chart(&self) {
+        let curves = self.chart.curves();
+        for (fan, list) in self.lists.curves.iter().enumerate() {
+            if let Some(curve) = curves.get(fan) {
+                update(list, points(curve));
             }
         }
     }
 
     /// `at` 是温度和百分比；`all` 时其余的点跟着上下移动。
     fn move_point(&mut self, fan: i32, index: i32, at: (i32, i32), clamp: bool, all: bool) {
-        let (Some(curve), Ok(index)) = (self.curves.get_mut(fan as usize), usize::try_from(index))
-        else {
+        let (Ok(fan), Ok(index)) = (usize::try_from(fan), usize::try_from(index)) else {
             return;
         };
-        let before = *curve;
-        let (temp, percent) = at;
-        if all {
-            curve_edit::move_all(curve, index, temp, percent, clamp);
-        } else {
-            curve_edit::move_point(curve, index, temp, percent, clamp);
+        if self.chart.move_point((fan, index), at, clamp, all) {
+            self.show_chart();
+            self.push();
         }
-        if *curve == before {
-            return;
-        }
-        update(&self.lists.curves[fan as usize], points(curve));
-        self.edited = true;
-        self.push();
     }
 
     fn show_modes(&self) {
@@ -1794,15 +1825,15 @@ impl Core {
         let name = self.control.mode_name(mode);
         self.control.remove_mode(mode);
         self.control.select_mode(0);
-        // 编号会被下一个新模式用上，指向它的撤销不再有效。
-        for entry in &mut self.entries {
-            if matches!(entry.undo, Some(Action::PerformanceMode(old)) if old == mode) {
-                entry.undo = None;
-                entry.change.undoable = false;
-            }
+        self.changes.forget_mode(mode);
+        self.queue
+            .retain(|waiting| waiting.mode != Some(mode) || !waiting.action.of_mode());
+        // 编号会给下一个新模式用，正在写的这一项不能再撤销。
+        if let Some(writing) = &mut self.busy {
+            writing.mode = writing.mode.filter(|asked| *asked != mode);
         }
         self.mode_asked = true;
-        self.switch_mode(name, None);
+        self.switch_mode(name, Undo::Never);
     }
 
     fn show_lights(&self) {
@@ -1820,7 +1851,7 @@ impl Core {
         update(&self.lists.light_modes, names.collect());
     }
 
-    /// 固件有的附加数值，分到三个列表。
+    /// 固件有的附加数值，分到四个列表。
     fn show_extras(&self, gpu_on: bool) {
         let settings = self.snapshot.as_ref().map(|snapshot| &snapshot.settings);
         let row = |extra: Extra| {
@@ -1835,6 +1866,11 @@ impl Core {
                 Extra::GpuPower => settings?.gpu_base?,
                 _ => 0,
             };
+            let waits = self.waits(|action| match action {
+                Action::PowerLimits(..) => extra == Extra::FastPower,
+                Action::Extra(asked, _) => asked == extra,
+                _ => false,
+            });
             Some(ExtraRow {
                 id: extra as i32,
                 kind: match extra {
@@ -1847,15 +1883,12 @@ impl Core {
                 step: if extra == Extra::GpuToCpu { 5 } else { 1 },
                 value: self.control.extra_value(extra, stored),
                 base,
+                waits,
             })
         };
-        let groups: [&[Extra]; 3] = [
-            &[
-                Extra::FastPower,
-                Extra::CrossLoad,
-                Extra::GpuToCpu,
-                Extra::CpuTemperature,
-            ],
+        let groups: [&[Extra]; 4] = [
+            &[Extra::FastPower],
+            &[Extra::CrossLoad, Extra::GpuToCpu, Extra::CpuTemperature],
             if gpu_on { &Extra::GPU } else { &[] },
             &[Extra::HysteresisUp, Extra::HysteresisDown],
         ];
@@ -1923,6 +1956,44 @@ impl Core {
         }
     }
 
+    fn gauges(&self) -> Gauges {
+        let Some(snapshot) = &self.snapshot else {
+            return Gauges {
+                cpu_temp: -1,
+                gpu_temp: -1,
+                ..Gauges::default()
+            };
+        };
+        let sensors = &snapshot.sensors;
+        // `fan_rpm`，默认显示转速。
+        let in_rpm = self.control.option("fan_rpm") != Some(0);
+        let flow = sensors
+            .battery
+            .map(|battery| f64::from(battery.rate_mw) / 1000.0);
+        Gauges {
+            cpu_temp: sensors.cpu_temperature.filter(|t| *t > 0).unwrap_or(-1),
+            gpu_temp: snapshot.gpu_temperature().unwrap_or(-1),
+            cpu_fan: self.fan_text(0, sensors.cpu_fan, in_rpm),
+            gpu_fan: self.fan_text(1, sensors.gpu_fan, in_rpm),
+            mid_fan: self.fan_text(2, sensors.mid_fan, in_rpm),
+            charge: snapshot.charge_percent().unwrap_or(-1.0) as f32,
+            charge_wh: sensors.battery.map_or(0.0, |battery| {
+                battery.remaining_capacity_mwh as f32 / 1000.0
+            }),
+            power_flow: flow
+                .filter(|watts| watts.abs() >= 0.05)
+                .map(|watts| format!("{}: {:.1}W", charging_name(watts > 0.0), watts.abs()))
+                .unwrap_or_default()
+                .into(),
+            // `Math.Round(batteryHealth, 1)`；-1 是未知。
+            health: Some(sensors.battery_health)
+                .filter(|health| *health > 0.0)
+                .map(|health| format!("{}%", (health * 10.0).round() / 10.0))
+                .unwrap_or_default()
+                .into(),
+        }
+    }
+
     fn status(&self) -> Status {
         let control = &self.control;
         let mode = control.mode();
@@ -1960,7 +2031,7 @@ impl Core {
             fps_limited: ally.fps_limit > 0,
             auto_tdp: ally.auto_tdp,
             xgm: -1,
-            has_xgm_fan: self.curves.xgm.is_some(),
+            has_xgm_fan: self.chart.curves().xgm.is_some(),
             xgm_light: if control.xgm_found() {
                 i32::from(control.xgm_light())
             } else {
@@ -1972,11 +2043,6 @@ impl Core {
             font: self.font.into(),
             bios: control.model.bios.replace('.', " ").into(),
             synced: self.gadgets.synced(),
-            cpu_temp: -1,
-            gpu_temp: -1,
-            cpu_fan: -1,
-            gpu_fan: -1,
-            mid_fan: -1,
             has_mid: firmware.mid_fan,
             gpu: -1,
             power_mode: -1,
@@ -1989,7 +2055,6 @@ impl Core {
             mode_base: control.base(),
             mode_index: position(&control.mode_list(), mode),
             mode_name: control.mode_name(mode).into(),
-            mode_proof: proof(known.mode),
             gpu_auto: self.prefs.gpu_auto,
             screen_auto: self.prefs.screen_auto,
             pawn: self.pawn,
@@ -2038,6 +2103,7 @@ impl Core {
             key_mode: position(&control.light_modes(), key_mode),
             key_proof: proof(known.keyboard),
             charge_limit: control.charge_limit(),
+            charge_6080: firmware.charge_6080,
             charge_full: control.memory().charge_full,
             charge_proof: proof(known.charge),
             startup: self.startup,
@@ -2135,36 +2201,19 @@ impl Core {
             return status;
         };
         let (sensors, settings) = (&snapshot.sensors, &snapshot.settings);
-        let rpm = |raw: Option<i32>| raw.filter(|raw| *raw >= 0).map_or(-1, |raw| raw * 100);
-        status.cpu_temp = sensors.cpu_temperature.filter(|t| *t > 0).unwrap_or(-1);
-        status.gpu_temp = snapshot.gpu_temperature().unwrap_or(-1);
-        status.cpu_fan = rpm(sensors.cpu_fan);
-        status.gpu_fan = rpm(sensors.gpu_fan);
-        status.mid_fan = rpm(sensors.mid_fan);
-        // `fan_rpm`，默认显示转速。
-        let in_rpm = control.option("fan_rpm") != Some(0);
-        status.cpu_fan_text = self.fan_text(0, sensors.cpu_fan, in_rpm);
-        status.gpu_fan_text = self.fan_text(1, sensors.gpu_fan, in_rpm);
-        status.mid_fan_text = self.fan_text(2, sensors.mid_fan, in_rpm);
         status.xgm = if control.xgm_test() {
             0
         } else {
             settings.xgm.map_or(-1, i32::from)
         };
-        status.cpu_load = sensors.cpu_usage.map_or(0, i32::from);
-        status.cpu_watts = sensors.cpu_power.unwrap_or(0.0) as f32;
-        status.gpu_watts = sensors.nvidia.and_then(|n| n.power_w).unwrap_or(0.0);
-        status.charge_wh = snapshot.sensors.battery.map_or(0.0, |battery| {
-            battery.remaining_capacity_mwh as f32 / 1000.0
-        });
-        status.charge = snapshot.charge_percent().unwrap_or(-1.0) as f32;
         status.gpu_supported = matches!(settings.gpu_eco, Some(0 | 1));
         status.nvidia = control.is_nvidia(status.gpu_supported);
         status.mux_supported = matches!(settings.gpu_mux, Some(0 | 1));
         // `InitGPUMode`、`VisualiseGPUButtons`；ROG Ally 用自己的一行。
         if !status.ally {
             let modes = status.gpu_supported || status.mux_supported;
-            status.no_gpu = control.no_gpu() || (!modes && status.gpu_fan < 0);
+            let fan = sensors.gpu_fan.is_some_and(|raw| raw >= 0);
+            status.no_gpu = control.no_gpu() || (!modes && !fan);
             status.stop_gpu = !status.gpu_supported;
         }
         status.gpu_direct = status.gpu_supported && control.model.is_always_ultimate();
@@ -2194,13 +2243,6 @@ impl Core {
         status.hdr_control = screen.hdr_control;
         status.fhd = screen.fhd;
         status.power_mode = settings.power_mode.map_or(-1, PowerMode::index);
-        status.power_flow = sensors
-            .battery
-            .map(|battery| f64::from(battery.rate_mw) / 1000.0)
-            .filter(|watts| watts.abs() >= 0.05)
-            .map(|watts| format!("{}: {:.1}W", charging_name(watts > 0.0), watts.abs()))
-            .unwrap_or_default()
-            .into();
         let first = |value: Option<(u32, u32)>| value.map_or(-1, |(ac, _)| ac as i32);
         status.boost = first(settings.boost);
         // 源码的这两个勾选框显示记住的选择，不是计划现在的值；勾上是 0。
@@ -2211,11 +2253,6 @@ impl Core {
         };
         status.aspm = kept(settings.pcie, "aspm", 2);
         status.standby_net = kept(settings.standby_network, "standby_networking", 1);
-        status.health = match sensors.battery_health {
-            // `Math.Round(batteryHealth, 1)`；-1 是未知。
-            health if health > 0.0 => format!("{}%", (health * 10.0).round() / 10.0).into(),
-            _ => SharedString::new(),
-        };
         status.hibernate = settings
             .hibernate_after
             .map_or(-1, |(_, seconds)| (seconds / 60) as i32);
@@ -2250,7 +2287,7 @@ impl Core {
     /// 把全部状态写到每个窗口。
     fn push(&mut self) {
         self.save_memory();
-        let status = self.status();
+        let (gauges, status) = (self.gauges(), self.status());
         self.show_extras(status.clocks_known);
         self.show_lights();
         self.show_modes();
@@ -2266,6 +2303,12 @@ impl Core {
             self.fan_percent(2, mid),
         );
         let busy = self.busy();
+        let waits = Waits {
+            power: self.waits(|action| matches!(action, Action::PowerLimits(..))),
+            // 界面上是驱动的读数，写完以后要等下一次。
+            clocks: self.clocks_unread() || self.waits(clocks),
+            charge: self.waits(|action| matches!(action, Action::ChargeLimit(_))),
+        };
         let busy_text: SharedString = self.busy_text().into();
         let fans_result: SharedString = self.control.results().fans.as_str().into();
         let clamp = self.control.clamps_fans();
@@ -2277,6 +2320,7 @@ impl Core {
             if let Some(dark) = dark {
                 app.invoke_set_dark(dark);
             }
+            app.set_gauges(gauges.clone());
             app.set_status(status.clone());
             app.set_cpu_fan_percent(cpu);
             app.set_clamp(clamp);
@@ -2284,6 +2328,9 @@ impl Core {
             app.set_mid_fan_percent(mid);
             app.set_chart_rpm(self.chart_rpm);
             app.set_busy(busy);
+            app.set_waits(waits.clone());
+            app.set_refused(self.refused);
+            app.set_charge_writes(self.charge_writes);
             app.set_busy_text(busy_text.clone());
             app.set_fans_result(fans_result.clone());
             app.set_debug(debug);
@@ -2343,8 +2390,8 @@ impl Core {
         let tip = self.snapshot.as_ref().map(|snapshot| {
             let battery = snapshot.sensors.battery;
             status_format::tray_tip(
-                (status.cpu_temp, &status.cpu_fan_text),
-                (status.gpu_temp, &status.gpu_fan_text),
+                (gauges.cpu_temp, &gauges.cpu_fan),
+                (gauges.gpu_temp, &gauges.gpu_fan),
                 battery.map_or(0, |battery| battery.rate_mw),
             )
         });
@@ -2354,6 +2401,26 @@ impl Core {
 
     fn busy(&self) -> Busy {
         self.busy.as_ref().map_or(Busy::None, Request::busy)
+    }
+
+    /// 这样的改动还在写，或者排着队。
+    fn waits(&self, kind: impl Fn(Action) -> bool) -> bool {
+        self.waiting(|action| kind(action).then_some(())).is_some()
+    }
+
+    /// 同类改动里最新的、还没写完的值；给别的模式的不算。
+    fn waiting<T>(&self, pick: impl Fn(Action) -> Option<T>) -> Option<T> {
+        let mode = Some(self.control.mode());
+        let asked = self.queue.iter().rev().chain(&self.busy);
+        asked
+            .filter(|request| request.mode == mode || !request.action.of_mode())
+            .find_map(|request| pick(request.action))
+    }
+
+    /// 写过显卡频率，手上的读数还是写之前读的。
+    fn clocks_unread(&self) -> bool {
+        let written = self.control.clock_writes.load(Ordering::Acquire);
+        (self.snapshot.as_ref()).is_some_and(|snapshot| snapshot.settings.clock_writes != written)
     }
 
     /// 进行中的文字，与源码换掉的标签相同（`LockGPUModes`、`ServiesToggle`）。
@@ -2573,9 +2640,10 @@ impl Core {
                 return self.push();
             }
             "apply-fans" | "apply-power" => {
-                let curves = self.curves;
+                self.show_known_curves();
+                let curves = self.chart.curves();
                 let default_power = self.control.default_power();
-                self.control.edit_mode(|settings| {
+                self.control.edit_mode(self.control.mode(), |settings| {
                     if id == "apply-fans" {
                         settings.fans.get_or_insert(curves.main);
                         settings.mid_fan = settings.mid_fan.or(curves.mid);
@@ -2618,7 +2686,7 @@ impl Core {
             "undervolt" | "igpu-undervolt" | "temp-limit" => {
                 // 只记下来；按“套用”才写入，自动套用随之关闭。
                 let default = self.control.tuning_limits().default_temp;
-                self.control.edit_mode(|settings| {
+                self.control.edit_mode(self.control.mode(), |settings| {
                     if id == "undervolt" {
                         settings.undervolt = first;
                     } else if id == "igpu-undervolt" {
@@ -2657,9 +2725,12 @@ impl Core {
                 return self.apply_mkeys(true);
             }
             "key-timeout" => {
-                let seconds = self.prefs.keyboard_timeout.get_or_insert(KEYBOARD_TIMEOUT);
-                seconds[first as usize] = second;
-                self.save_prefs();
+                // `ValueChanged` 只在数值改变时触发，没有改就还是没有设过。
+                let mut seconds = self.prefs.keyboard_timeout.unwrap_or(KEYBOARD_TIMEOUT);
+                if std::mem::replace(&mut seconds[first as usize], second) != second {
+                    self.prefs.keyboard_timeout = Some(seconds);
+                    self.save_prefs();
+                }
                 return self.push();
             }
             "mode" => return self.set_mode(Some(view), first, None),
@@ -2724,7 +2795,7 @@ impl Core {
                     }
                 };
                 if let Ok(Action::Plan(setting, value)) = action {
-                    self.control.keep_plan(setting, value);
+                    self.control.keep_plan(self.control.mode(), setting, value);
                 }
                 // `SetBalancedASPM`。
                 if id == "aspm" && !balanced_plan() {
@@ -2738,7 +2809,6 @@ impl Core {
             }
             "hibernate" => plan(PlanSetting::HibernateAfter, first * 60),
             "boot-sound" => Ok(Action::BootSound(first == 1)),
-            "power-limit" => Ok(Action::PowerLimit(first, second)),
             "extra" => Extra::ALL
                 .get(first as usize)
                 .map(|extra| Action::Extra(*extra, second))
@@ -2754,7 +2824,6 @@ impl Core {
             "auto-tuning" => Ok(Action::AutoTuning(first == 1)),
             "clock-offsets" => Ok(Action::ClockOffsets(first, second)),
             "clock-limit" => Ok(Action::ClockLimit(first)),
-            "fans" => Ok(Action::Fans(self.curves)),
             "fans-factory" => Ok(Action::FactoryDefaults),
             _ => match self.option_action(id, first, second) {
                 Some(choice) => Ok(Action::Option(choice)),
@@ -2830,6 +2899,7 @@ impl Core {
     }
 
     fn refuse(&mut self, view: View, reason: String) {
+        self.refused += 1;
         self.message(
             view,
             t!("Nothing was written", "沒有寫入", "没有写入"),
@@ -2837,9 +2907,16 @@ impl Core {
         );
     }
 
-    fn propose(&mut self, request: Request) {
+    fn propose(&mut self, mut request: Request) {
         if let Action::PerformanceMode(mode) = request.action {
             return self.set_mode(request.view, mode, request.undoes);
+        }
+        let mode = self.control.mode();
+        if *request.mode.get_or_insert(mode) != mode && request.action.of_mode() {
+            // 排队时换了模式：这是给原来那个模式的，不能写进现在的。
+            journal::write(&format!("{:?}: the mode has changed", request.action));
+            self.refused += 1;
+            return self.next();
         }
         if let Some(auto) = request.ends_auto {
             self.end_auto(auto);
@@ -2863,7 +2940,6 @@ impl Core {
                 None => self.start(request, proposal),
             },
             Err(reason) => {
-                self.edited = false;
                 self.show_known_curves();
                 match request.view {
                     // 已经是这个值：和源码一样没有反应。
@@ -2900,28 +2976,26 @@ impl Core {
         self.mode_timer.stop();
         self.control.select_mode(mode);
         self.mode_asked = true;
-        if let Some(entry) = undoes.and_then(|index| self.entries.get_mut(index)) {
-            entry.change.state = 2;
-            entry.change.undoable = false;
-            entry.undo = None;
+        if let Some(index) = undoes {
+            self.changes.undone(index);
         }
         self.apply_mode(before);
     }
 
     fn apply_mode(&mut self, before: i32) {
-        let undo = (before != self.control.mode()).then_some(Action::PerformanceMode(before));
+        let undo = Undo::between(before, self.control.mode(), Action::PerformanceMode);
         self.switch_mode(self.control.mode_name(before), undo);
     }
 
-    fn switch_mode(&mut self, before: String, undo: Option<Action>) {
+    fn switch_mode(&mut self, before: String, undo: Undo) {
+        let mode = self.control.mode();
         let change = Change {
             time: timestamp().get(..5).unwrap_or_default().into(),
             what: t!("Performance mode", "效能模式", "性能模式").into(),
             before: before.into(),
-            after: self.control.mode_name(self.control.mode()).into(),
+            after: self.control.mode_name(mode).into(),
             proof: t!("Accepted by the firmware", "韌體已接受", "固件已接受").into(),
-            state: 0,
-            undoable: undo.is_some(),
+            ..Change::default()
         };
         let ticket = self.control.begin_mode();
         let asked = std::mem::take(&mut self.mode_asked);
@@ -2930,7 +3004,7 @@ impl Core {
             let accepted = change.clone();
             let result = control.apply_mode(ticket, asked, move || {
                 post(move |core| {
-                    core.log(accepted, undo);
+                    core.log(accepted, undo, Some(mode));
                     core.push();
                 });
             });
@@ -2939,7 +3013,6 @@ impl Core {
                     core.fail(Change {
                         proof: error.into(),
                         state: 1,
-                        undoable: false,
                         ..change
                     });
                 }
@@ -2948,15 +3021,16 @@ impl Core {
             });
             log("CPU tuning", control.late_tuning(ticket));
         });
-        self.edited = false;
         self.show_known_curves();
+        self.show_changes();
         self.push();
     }
 
     /// 源码只把失败写进日志；这里另外用短提示说一声，不挡操作。
     fn fail(&mut self, change: Change) {
+        self.refused += 1;
         let what = change.what.to_string();
-        self.log(change, None);
+        self.log(change, Undo::AsBefore, Some(self.control.mode()));
         self.toast(t!(
             "{what}: not applied, see the log",
             "{what}：沒有套用成功，詳見日誌",
@@ -2981,11 +3055,8 @@ impl Core {
     }
 
     fn undo(&mut self, view: View, row: i32) {
-        // 界面上新的在前。
-        let Some(index) = self.entries.len().checked_sub(row as usize + 1) else {
-            return;
-        };
-        if let Some(action) = self.entries[index].undo {
+        let mode = self.control.mode();
+        if let Some((index, action)) = self.changes.undo(row as usize, mode) {
             self.propose(Request {
                 undoes: Some(index),
                 ..Request::new(Some(view), action)
@@ -3016,33 +3087,30 @@ impl Core {
                     after: after.into(),
                     proof: proof.into(),
                     state: i32::from(!done),
-                    undoable: done && undo.is_some(),
+                    ..Change::default()
                 };
-                core.finish(request, change, undo.filter(|_| done));
+                core.finish(change, undo);
             });
         });
         self.push();
     }
 
-    fn finish(&mut self, request: Request, change: Change, undo: Option<Action>) {
-        self.busy = None;
+    fn finish(&mut self, change: Change, undo: Undo) {
+        // 写入途中 `remove_mode` 可能改过它，所以不另外带一份。
+        let Some(request) = self.busy.take() else {
+            return;
+        };
         let failed = change.state != 0;
-        if !failed {
-            // 同一项设置只有最近一次改动可以撤销。
-            for entry in &mut self.entries {
-                if entry.change.what == change.what {
-                    entry.change.undoable = false;
-                    entry.undo = None;
-                }
-            }
-            if let Some(entry) = request.undoes.and_then(|index| self.entries.get_mut(index)) {
-                entry.change.state = 2;
-            }
-        }
         if failed {
             self.fail(change);
         } else {
-            self.log(change, undo);
+            if let Some(index) = request.undoes {
+                self.changes.undone(index);
+            }
+            self.log(change, undo, request.mode);
+        }
+        if matches!(request.action, Action::ChargeLimit(_)) {
+            self.charge_writes += 1;
         }
         self.asus_services = services::asus_count();
         if let (Action::AsusServices(run), false) = (request.action, failed) {
@@ -3059,7 +3127,6 @@ impl Core {
             self.set_fan_max(measured.map(|top| Some(top).filter(|top| *top > 0)));
         }
         self.startup = startup::scheduled().unwrap_or(self.startup);
-        self.edited = false;
         self.show_known_curves();
         let _ = self.reader.send(());
         if !failed {
@@ -3077,10 +3144,11 @@ impl Core {
         if matches!(request.action, Action::GpuMux(_)) && !failed {
             restart_windows();
         }
-        if matches!(
-            request.action,
-            Action::PowerLimit(..) | Action::Extra(Extra::FastPower, _)
-        ) && !failed
+        if matches!(request.action, Action::Fans(_)) {
+            self.background("power limit fix", Control::late_power_fix);
+        }
+        if matches!(request.action, Action::PowerLimits(..))
+            && !failed
             && self.control.settings().apply_power
         {
             let ticket = self.control.ticket.load(Ordering::Acquire);
@@ -3107,43 +3175,31 @@ impl Core {
     /// `AutoGPUMode`：接电源用 Standard，电池用 Eco；不用切换时接着选刷新率。
     /// 独显正在使用或接着外接屏幕时先问。
     fn apply_gpu_auto(&mut self, delay: Duration) {
-        let auto = self.prefs.gpu_auto;
-        let forced = self.control.forced_gpu_mode().filter(|_| !auto);
-        if !(auto || matches!(forced, Some(0 | 1))) || !self.control.writable() {
-            self.background("GPU mode", |control| {
-                control.keep_gpu_mode();
-                Ok(())
-            });
+        if !self.control.writable() {
             return self.apply_screen(false);
         }
-        let usbc_eco = self.prefs.usbc_eco;
+        let (auto, usbc_eco) = (self.prefs.gpu_auto, self.prefs.usbc_eco);
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
-            let (switch, target) = match forced {
-                Some(mode) => control.gpu_target(mode),
-                None => control.gpu_auto_target(usbc_eco),
+            let Some(target) = control.auto_gpu_switch(auto, usbc_eco) else {
+                control.keep_gpu_mode();
+                return post(|core| core.apply_screen(false));
             };
-            let asks = if !switch || target != 1 {
+            let asks = if target != 1 {
                 None
             } else if control.gpu_in_use() {
                 Some(Question::GpuInUse)
             } else {
                 (auto && control.gpu_display_connected()).then_some(Question::ExternalDisplay)
             };
-            if switch && asks.is_none() {
+            if asks.is_none() {
                 std::thread::sleep(delay);
-            } else if !switch {
-                control.keep_gpu_mode();
             }
             post(move |core| {
-                if switch {
-                    core.propose(Request {
-                        asks,
-                        ..Request::new(None, Action::GpuEco(target))
-                    });
-                } else {
-                    core.apply_screen(false);
-                }
+                core.propose(Request {
+                    asks,
+                    ..Request::new(None, Action::GpuEco(target))
+                });
             });
         });
     }
@@ -3359,8 +3415,12 @@ impl Core {
         }
         let before = self.control.mode();
         let saved = self.control.select_mode_for_source();
+        let (auto, usbc_eco) = (self.prefs.gpu_auto, self.prefs.usbc_eco);
         let control = Arc::clone(&self.control);
         std::thread::spawn(move || {
+            // 要切换显卡时源码不执行 `AutoScreen`。现在就判断，后面可能已经切换完了。
+            let switches =
+                control.forced_miniled() && control.auto_gpu_switch(auto, usbc_eco).is_some();
             let source = read_source(&control);
             post(move |core| core.source = source);
             log("charge limit", control.write_charge());
@@ -3389,7 +3449,7 @@ impl Core {
                 }
             }
             ambient::init(&control);
-            log("Mini LED", control.init_miniled());
+            log("Mini LED", control.init_miniled(!switches));
             if control.is_oled() && control.dimming().init().is_some() {
                 log("dimming", control.write_dimming());
             }
@@ -3486,13 +3546,12 @@ impl Core {
                 if force {
                     self.apply_screen(false);
                 }
-                let miniled = self.control.forced_miniled();
                 self.background("screen", move |control| {
                     if !force {
                         control.init_screen();
                     }
-                    if miniled {
-                        control.init_miniled()
+                    if control.forced_miniled() {
+                        control.init_miniled(true)
                     } else {
                         Ok(())
                     }
@@ -3657,14 +3716,18 @@ impl Core {
         });
     }
 
-    fn log(&mut self, change: Change, undo: Option<Action>) {
+    fn log(&mut self, change: Change, undo: Undo, mode: Option<i32>) {
         journal::write(&format!(
             "{}: {} -> {} ({})",
             change.what, change.before, change.after, change.proof
         ));
-        self.entries.push(Entry { change, undo });
-        let changes = self.entries.iter().rev().map(|entry| entry.change.clone());
-        self.lists.changes.set_vec(changes.collect::<Vec<_>>());
+        self.changes.push(change, undo, mode);
+        self.show_changes();
+    }
+
+    fn show_changes(&self) {
+        let rows = self.changes.rows(self.control.mode());
+        self.lists.changes.set_vec(rows);
     }
 
     /// 按键选好的动作：没有选过时沿用 G-Helper 的；空文字是默认动作。
@@ -3939,13 +4002,6 @@ impl Core {
         let text = light_name(KeyboardLight::Mode(shown));
         self.toast_icon(text, ToastIcon::BacklightUp);
         self.propose(Request::new(None, Action::Keyboard(light)));
-    }
-
-    /// 同类改动里最新的、还没写完的值；连按时从它接着算。
-    fn waiting<T>(&self, pick: impl Fn(Action) -> Option<T>) -> Option<T> {
-        let queued = self.queue.iter().rev().map(|request| request.action);
-        let busy = self.busy.iter().map(|request| request.action);
-        queued.chain(busy).find_map(pick)
     }
 
     /// `Timer_Elapsed`：闲置后关键盘灯，有操作时恢复。用户设过时间才执行。

@@ -149,14 +149,15 @@ impl Control {
     }
 
     /// `SetRyzenPower(true)`。外层错误表示打不开 SMU，内层是 CPU 拒绝。
-    pub(crate) fn write_smu_power(
-        &self,
-        settings: &ModeSettings,
-    ) -> Result<Result<(), String>, String> {
-        let Some(limits) = self.smu_limits(settings) else {
+    pub(crate) fn write_smu_power(&self) -> Result<Result<(), String>, String> {
+        if !self.has_smu_limits(&self.settings()) {
+            return Ok(Ok(()));
+        }
+        // 与 `Control::write` 一样，轮到自己以后才读要写的值。
+        let smu = self.open_smu()?;
+        let Some(limits) = self.smu_limits(&self.settings()) else {
             return Ok(Ok(()));
         };
-        let smu = self.open_smu()?;
         self.known().ryzen_power = true;
         Ok(smu.set_power_limits(limits))
     }
@@ -166,7 +167,8 @@ impl Control {
         if !self.cpu.amd {
             return Ok(());
         }
-        let settings = self.settings();
+        let mode = self.mode();
+        let settings = self.settings_of(mode);
         if !settings.apply_tuning {
             return self.reset_tuning();
         }
@@ -174,10 +176,10 @@ impl Control {
             || settings.igpu_undervolt != 0
             || self.core_undervolts().is_some();
         if undervolted && self.undervolt_past() == Some(Past::Stopped) {
-            self.edit_mode(|settings| {
+            self.edit_mode(mode, |settings| {
                 (settings.undervolt, settings.igpu_undervolt) = (0, 0);
             });
-            self.clear_core_undervolts(self.mode());
+            self.clear_core_undervolts(mode);
             return Err(crate::t!(
                 "The CPU undervolt was skipped, because the laptop stopped unexpectedly after it was last applied. Set it again to use it.",
                 "已略過 CPU 降壓，因為上次套用後筆電曾意外停止。要使用請重新設定。",

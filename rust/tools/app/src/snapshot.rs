@@ -108,6 +108,8 @@ pub struct Settings {
     pub screen: ScreenState,
     /// 核心偏移、显存偏移、上限；独显不在 Active 时为 None，避免唤醒它。
     pub clocks: Option<(i32, i32, i32)>,
+    /// 读它们之前写过几次（`Control::clock_writes`）。
+    pub clock_writes: u64,
     /// `IsClockOffsetSupported` 为假。
     pub no_offsets: bool,
     pub firmware_curves: [Option<Curves>; 3],
@@ -277,9 +279,14 @@ impl Reader {
         let active =
             (self.snapshot.sensors.nvidia).is_some_and(|reading| reading.state == GpuState::Active);
         let mut no_offsets = self.snapshot.settings.no_offsets;
+        // 先看写过几次再读：读的时候又写了，读到的就不算数。
+        let clock_writes = self.control.clock_writes.load(Ordering::Acquire);
         let clocks = match &self.system.nvidia {
-            // 没有加载时保留上一次的结果。
-            None => self.snapshot.settings.clocks,
+            // 没有加载时保留上一次的结果，除非后来写过。
+            None if clock_writes == self.snapshot.settings.clock_writes => {
+                self.snapshot.settings.clocks
+            }
+            None => None,
             Some(nvidia) if active => {
                 let clocks = nvidia.clocks();
                 let mut offsets = clocks.offsets();
@@ -302,10 +309,16 @@ impl Reader {
             }
         }
         let gpu_base = self.device(DeviceId::GPU_BASE).filter(|base| *base > 0);
-        let gpu_max = self.snapshot.settings.gpu_max.or_else(|| {
-            (active && gpu_base.is_some())
-                .then(|| NvidiaClocks::max_power(&self.snapshot.model.model))
-        });
+        let gpu_eco = self.device(eco);
+        // `InitGPUPower`：每次打开风扇窗口都读，会唤醒独显；没有打开过时等它使用中再读。
+        let asked = self.control.asks_gpu_total.swap(false, Ordering::AcqRel);
+        let known = self.snapshot.settings.gpu_max;
+        let reads = asked && gpu_eco != Some(1) || active && known.is_none();
+        let gpu_max = if reads && gpu_base.is_some() {
+            Some(NvidiaClocks::max_power(&self.snapshot.model.model))
+        } else {
+            known
+        };
         self.snapshot.settings = Settings {
             gpu_base,
             gpu_extra: gpu_base.and_then(|_| self.device(DeviceId::GPU_POWER)),
@@ -313,7 +326,7 @@ impl Reader {
             hysteresis: self.backend.as_ref().ok().and_then(|backend| {
                 dsts_fan_hysteresis(&backend.read_dsts(DeviceId::FAN_HYSTERESIS).ok()?).ok()?
             }),
-            gpu_eco: self.device(eco),
+            gpu_eco,
             gpu_mux: self.device(mux),
             xgm: (self.device(DeviceId::GPU_XG_CONNECTED) == Some(1))
                 .then(|| self.device(DeviceId::GPU_XG) == Some(1)),
@@ -326,6 +339,7 @@ impl Reader {
             hibernate_after: read_plan_setting(PlanSetting::HibernateAfter).ok(),
             refresh: read_refresh_rates(),
             clocks,
+            clock_writes,
             no_offsets,
             firmware_curves,
             fan_floors: [FanDevice::Cpu, FanDevice::Gpu, FanDevice::Mid].map(|fan| {
@@ -345,7 +359,7 @@ impl Reader {
         self.snapshot.peripherals = match enumerate_hid_devices(Some(0x0b05)) {
             Ok(devices) => Peripherals {
                 count: Some(devices.len()),
-                kinds: Some(hid_peripheral_summary(&devices)),
+                kinds: Some(hid_peripheral_summary(&devices)).filter(|kinds| !kinds.is_empty()),
             },
             Err(_) => Peripherals::default(),
         };

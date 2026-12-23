@@ -1,5 +1,6 @@
 // 主窗口上的外设按钮：图标、就绪或充电标记和五格电量（`VisualizePeripherals`）。
 import { App, Gadget } from "state.slint";
+import { Hit } from "input.slint";
 
 export component GadgetIcon inherits Rectangle {
     in property <Gadget> item;
@@ -72,7 +73,7 @@ export component GadgetButton inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea {
+    touch := Hit {
         clicked => { App.open-gadget(root.item.id); }
         changed has-hover => { if (self.has-hover && !root.item.ready) { App.hover-gadget(root.item.id); } }
     }

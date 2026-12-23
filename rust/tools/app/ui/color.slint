@@ -1,5 +1,6 @@
 // 颜色选择器，两种外观共用；配色由使用的窗口给出。
 import { App, Words } from "state.slint";
+import { Hit } from "input.slint";
 
 // 可以改的颜色：0 至 2 是灯，10 和 11 是浮层的 CPU 和 GPU。
 global Slots {
@@ -35,7 +36,7 @@ export component Swatch inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Hit { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 component PickerButton inherits Rectangle {

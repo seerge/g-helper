@@ -430,6 +430,9 @@ msgstr "Düşük Pil Uyarısı seviyesi"
 msgid "Low battery alert"
 msgstr "Düşük pil uyarısı"
 
+msgid "Max"
+msgstr "Yüksek"
+
 msgid "Max refresh rate for lower latency"
 msgstr "En düşük gecikme için en yüksek yenileme hızı"
 
@@ -444,6 +447,9 @@ msgstr "iGPU için Atanan Bellek"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Orta"
 
 msgid "Mid Fan Profile"
 msgstr "Orta Fan Profili"
@@ -619,6 +625,9 @@ msgstr "Kaydırma Tekerleği"
 msgid "Secondary"
 msgstr "İkincil"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Pil tasarrufu için {0}Hz kullanılır, şarja takıldığında eski haline gelir"
+
 msgid "Shutdown"
 msgstr "Kapanış"
 
@@ -786,6 +795,9 @@ msgstr "Ayrıcalıklı dGPU"
 
 msgid "iGPU only"
 msgstr "Sadece iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Pil tasarrufu için {0}Hz yenileme hızı"
 
 msgctxt "Matrix"
 msgid "Medium"

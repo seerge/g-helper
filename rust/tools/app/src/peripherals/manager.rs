@@ -60,7 +60,8 @@ pub enum Command {
     Open(u32),
     Close,
     Set(String, i32),
-    Text(String, String),
+    /// 第几次输入、哪一行和文字。
+    Text(u32, String, String),
     Export(PathBuf),
     Import(PathBuf),
     /// 笔记本的灯效；`true` 时同步给打开了同步的设备。
@@ -140,6 +141,8 @@ struct Manager {
     slots: Vec<Slot>,
     next_id: u32,
     open: Option<u32>,
+    /// 最后一次输入。
+    text: u32,
     listeners: Vec<(WindowsHidProvider, usize)>,
     next_frame: Option<Instant>,
     /// 有设备读写失败被移除，或者还没有查找过。
@@ -171,6 +174,7 @@ impl Manager {
             slots: Vec::new(),
             next_id: 1,
             open: None,
+            text: 0,
             listeners: Vec::new(),
             next_frame: None,
             lost: true,
@@ -232,6 +236,9 @@ impl Manager {
     }
 
     fn handle(&mut self, command: Command) {
+        if let Command::Text(text, ..) = command {
+            self.text = text;
+        }
         // 颜色由键盘灯那边检查过才送来。
         let harmless = matches!(
             command,
@@ -258,7 +265,7 @@ impl Manager {
                     self.sent.clear();
                 }
             }
-            Command::Text(id, text) => {
+            Command::Text(_, id, text) => {
                 self.shown(|device, context| device.set_text(&id, &text, context));
             }
             Command::Export(path) => {
@@ -330,7 +337,10 @@ impl Manager {
     fn show(&self) {
         let slot = self.slots.iter().find(|slot| Some(slot.id) == self.open);
         if let Some(slot) = slot {
-            let page = slot.device.page(&self.context);
+            let page = Page {
+                text: self.text,
+                ..slot.device.page(&self.context)
+            };
             (self.notify)(Update::Page(Some(Box::new(page))));
         }
     }

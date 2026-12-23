@@ -75,6 +75,11 @@ pub struct MouseDevice {
     action_names: Arc<[String]>,
 }
 
+/// `Slider.Value`：取最接近的一格。
+fn nearest(value: i32, step: i32) -> i32 {
+    (value as f32 / step as f32).round_ties_even() as i32 * step
+}
+
 /// `sliderZoneModeDPI`：上限和刻度照型号，下限是界面上固定的 400。
 fn zone_range(model: MouseModel) -> (i32, i32, i32) {
     (400, model.max_dpi(), model.dpi_increment())
@@ -413,8 +418,9 @@ impl MouseDevice {
         Some((index, (*self.dpi.get(index)?)?))
     }
 
-    fn change_dpi(&mut self, change: impl FnOnce(&mut DpiSetting)) {
-        let Some((index, mut setting)) = self.current_dpi() else {
+    /// 改第 `index` 档。编号写在那一行的 id 里：滑杆和文字框的值可能在换了一档以后才到。
+    fn change_dpi(&mut self, index: usize, change: impl FnOnce(&mut DpiSetting)) {
+        let Some(mut setting) = self.dpi.get(index).copied().flatten() else {
             return;
         };
         change(&mut setting);
@@ -516,13 +522,14 @@ impl MouseDevice {
         slots.removable = model.can_change_dpi_count() && self.dpi_count > 2;
         rows.push(slots);
         let dpi_range = (model.min_dpi(), model.max_dpi(), model.dpi_increment());
-        if let Some((_, setting)) = self.current_dpi() {
+        if let Some((slot, setting)) = self.current_dpi() {
+            let (value, color) = (format!("dpi-value-{slot}"), format!("dpi-color-{slot}"));
             let mut slider =
-                Row::slider("dpi-value", "DPI", setting.dpi as i32, dpi_range, "").enabled(normal);
+                Row::slider(&value, "DPI", setting.dpi as i32, dpi_range, "").enabled(normal);
             slider.exponential = true;
             rows.push(slider);
             if model.has_dpi_colors() {
-                rows.push(Row::color("dpi-color", "{Color}", rgb(setting.argb)).enabled(normal));
+                rows.push(Row::color(&color, "{Color}", rgb(setting.argb)).enabled(normal));
             }
         }
         if model.can_set_polling_rate() {
@@ -903,8 +910,19 @@ impl Device for MouseDevice {
         let index = usize::try_from(value).unwrap_or(0);
         let mouse = self.mouse;
         let model = mouse.model;
-        if let Some(slot) = id.strip_prefix("bind-").and_then(|slot| slot.parse().ok()) {
-            return self.bind(slot, value, context);
+        if let Some((id, slot)) = id.rsplit_once('-')
+            && let Ok(slot) = slot.parse()
+        {
+            return match id {
+                "bind" => self.bind(slot, value, context),
+                "dpi-value" => {
+                    let value = nearest(value, model.dpi_increment());
+                    let value = value.clamp(model.min_dpi(), model.max_dpi());
+                    self.change_dpi(slot, |setting| setting.dpi = value as u32);
+                }
+                "dpi-color" => self.change_dpi(slot, |setting| setting.argb = argb(value)),
+                _ => {}
+            };
         }
         match id {
             "profile" if value != self.profile => {
@@ -920,12 +938,6 @@ impl Device for MouseDevice {
                     mouse.delete_dpi_slot(index, self.dpi_count, self.dpi_profile, &self.dpi);
                 self.apply_dpi_count(change);
             }
-            "dpi-value" => {
-                let step = model.dpi_increment();
-                let value = (value / step * step).clamp(model.min_dpi(), model.max_dpi());
-                self.change_dpi(|setting| setting.dpi = value as u32);
-            }
-            "dpi-color" => self.change_dpi(|setting| setting.argb = argb(value)),
             "polling" => {
                 let Some(rate) = model.polling_rates(mouse.booster).get(index).copied() else {
                     return;
@@ -984,7 +996,7 @@ impl Device for MouseDevice {
                     "zone-mode" => state.enabled = value == 1,
                     "zone-dpi" => {
                         let (low, high, step) = zone_range(model);
-                        state.dpi = (value / step * step).clamp(low, high);
+                        state.dpi = nearest(value, step).clamp(low, high);
                     }
                     _ => state.polling = ZONE_RATES.get(index).copied().unwrap_or(state.polling),
                 }
@@ -1242,11 +1254,13 @@ mod tests {
         let context = context();
         let model = MouseModel::HarpeIIAceWireless;
         let (mut mouse, _) = device(model);
-        let step = model.dpi_increment();
+        // `Math.Round`：每格 50，正中间时取偶数格。
         for (typed, kept) in [
             (1, 400),
-            (1_000_000, model.max_dpi()),
-            (830, 830 / step * step),
+            (1_000_000, 42_000),
+            (830, 850),
+            (825, 800),
+            (875, 900),
         ] {
             mouse.set("zone-dpi", typed, &context);
             assert_eq!(mouse.zone_mode.dpi, kept);
@@ -1292,14 +1306,16 @@ mod tests {
         assert_eq!(sent[1][1..3], [0x50, 3]);
         assert_eq!(row(&mouse.page(&context), "polling").unwrap().value, 1);
 
-        mouse.set("dpi-value", 1649, &context);
-        // 步进 100 时编码为 (1600 - 100) / 100。
-        let step = MouseModel::GladiusIII.dpi_increment();
-        let code = (1649 / step * step - step) / step;
-        assert_eq!(
-            heads(&written, 7)[0][1..7],
-            [0x51, 0x31, 1, 0, code as u8, 0]
-        );
+        mouse.set("dpi-value-1", 1649, &context);
+        // 每格 50，1650 编码为 (1650 - 50) / 50。
+        assert_eq!(heads(&written, 7)[0][1..7], [0x51, 0x31, 1, 0, 32, 0]);
+        // 换到第一档以后才到的值，仍然是第二档的。
+        mouse.set("dpi", 0, &context);
+        let first = mouse.dpi[0];
+        heads(&written, 3);
+        mouse.set("dpi-value-1", 1700, &context);
+        assert_eq!(heads(&written, 7)[0][1..7], [0x51, 0x31, 1, 0, 33, 0]);
+        assert_eq!((mouse.dpi[0], mouse.dpi_profile), (first, 1));
     }
 
     #[test]

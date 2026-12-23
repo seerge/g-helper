@@ -433,6 +433,9 @@ msgstr "Ostrzeżenie o niskim poziomie baterii"
 msgid "Low battery alert"
 msgstr "Alert niskiego poziomu baterii"
 
+msgid "Max"
+msgstr "Wysokie"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Maksymalna częstotliwość odświeżania dla mniejszych opóźnień"
 
@@ -447,6 +450,9 @@ msgstr "Pamięć przypisana do iGPU"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Średnie"
 
 msgid "Mid Fan Profile"
 msgstr "Krzywa wentylatora centralnego"
@@ -628,6 +634,9 @@ msgstr "Rolka"
 msgid "Secondary"
 msgstr "Drugorzędne"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Automatycznie ustaw odświeżanie {0} Hz w czasie pracy na baterii"
+
 msgid "Shutdown"
 msgstr "Zamknij"
 
@@ -798,6 +807,9 @@ msgstr "tylko dGPU"
 
 msgid "iGPU only"
 msgstr "tylko iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Częstotliwość odświeżania {0} Hz dla oszczędzania baterii"
 
 msgctxt "Matrix"
 msgid "Medium"

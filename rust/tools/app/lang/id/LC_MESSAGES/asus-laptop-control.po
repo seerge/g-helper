@@ -295,6 +295,9 @@ msgstr "Peringatan Baterai Rendah pada"
 msgid "Low battery alert"
 msgstr "Peringatan baterai lemah"
 
+msgid "Max"
+msgstr "Kuat"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Maks refresh rate untuk mengurangi latensi"
 
@@ -306,6 +309,9 @@ msgstr "Memori yang dialokasikan ke iGPU"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Sedang"
 
 msgid "Mid Fan Profile"
 msgstr "Profil Kipas Sedang"
@@ -435,6 +441,9 @@ msgstr "Roda Gulir"
 
 msgid "Secondary"
 msgstr "Sekunder"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Atur ke {0}Hz untuk menghemat baterai, dan kembalikan saat mengisi daya"
 
 msgid "Shutdown"
 msgstr "Matikan"
@@ -576,6 +585,9 @@ msgstr "dGPU eksklusif"
 
 msgid "iGPU only"
 msgstr "Hanya iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz refresh rate untuk menghemat baterai"
 
 msgctxt "Matrix"
 msgid "Medium"

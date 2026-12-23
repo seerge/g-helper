@@ -14,6 +14,8 @@ they found is fixed apart from the differences below:
   source is also in the port. It is `tools/codegen/compare_source.py`, and `skipped.tsv` beside it
   gives the reason for each exception. It compares names, not behavior.
 - On the same day, a search for ported functions that the program never called led to about 45 more.
+- Six reviews of the changes for 0.295.3, the last one cut short, then confirmed about 60 mistakes, some
+  of them older. The last ones concerned sliders, number fields, and changes made while another setting is being written.
 
 ## Different on purpose
 
@@ -43,6 +45,9 @@ they found is fixed apart from the differences below:
   layout.
 - The tray menu also has **Open** and an entry that switches between the two interfaces.
 - On-screen messages get wider when their text would not fit.
+- A click on a slider does not give it the keyboard focus. Press Tab to reach it.
+- If the mode changes while a change of a power limit, fan curve or GPU clock, or **Factory Defaults**, still
+  waits for another write, it is dropped. G-Helper stores it for the mode you left.
 - Texts that only the new interface has are in English and Chinese. The other 19 languages show them
   in English, next to G-Helper's translations.
 - The `debug` panel sends nothing while writes are locked. Like G-Helper's, it checks and undoes
@@ -50,21 +55,33 @@ they found is fixed apart from the differences below:
 
 ## Tested
 
-All tests were on one GA401QM with BIOS `GA401QM.416` and Windows 11. The keyboard light cannot
-report its state, so its effects were only sent.
+All tests were on one GA401QM with BIOS `GA401QM.416` and Windows 11. A script repeats the first part
+with the file of each release since 0.295.3, and `TEST-RESULTS.txt` in the release has every step:
 
 | Feature | Result |
 | --- | --- |
-| Silent, Balanced, Turbo | Accepted by the firmware |
-| Fan curves | Accepted by the firmware |
-| CPU boost, saved with the mode | Read back from Windows |
-| CPU power limits | Read back through PawnIO |
-| Charge limit | Accepted by the firmware |
+| Silent, Balanced, Turbo | Accepted by the firmware, and the Windows power mode followed |
+| Fan curves and CPU power limits, on and off | Accepted by the firmware |
+| GPU clock limit while the GPU sleeps | Accepted by the driver |
+| 60 Hz and 120 Hz | Read back from Windows |
 | Eco and Standard | Read back from the firmware, and the GPU was usable again |
-| GPU clocks | Read back from the driver |
-| CPU temperature limit | Read back through PawnIO |
+| Boot sound | Read back from the firmware |
+| Keyboard brightness | Sent. The keyboard cannot report it |
+| Both interfaces | Every main window opened, and the program quit without an error |
+
+These were tested separately, by hand or with a script, and some of them only with earlier versions:
+
+| Feature | Result |
+| --- | --- |
+| CPU power and temperature limits | Read back through PawnIO |
+| CPU boost, saved with the mode | Read back from Windows |
+| Charge limit | Accepted by the firmware |
+| GPU clock offsets | Read back from the driver |
+| NVIDIA services with Eco and Standard | Stopped and started, and the GPU was usable again |
 | Battery report and tray icon options | Worked |
 | Overlay, on-screen messages and the `debug` panel | Worked |
+| Number fields, sliders and **Undo**, with the mouse, the wheel and the keyboard | The stored values matched what was entered |
+| A fan curve, a power limit and GPU clocks changed again while an earlier change was being written | The latest values were shown and stored |
 | Unplugging and plugging in the charger | Mode and refresh rate followed |
 | Waking from Modern Standby | Mode applied again |
 | Start at sign-in after a reboot | Worked |

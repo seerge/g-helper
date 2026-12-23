@@ -406,6 +406,9 @@ msgstr "Upozornit na vybitou baterii při"
 msgid "Low battery alert"
 msgstr "Upozornění na slabou baterii"
 
+msgid "Max"
+msgstr "Maximální"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Max. obn. frekvence pro nižší latenci"
 
@@ -420,6 +423,9 @@ msgstr "Paměť přidělená iGPU"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Střední"
 
 msgid "Mid Fan Profile"
 msgstr "Profil středního ventilátoru"
@@ -589,6 +595,9 @@ msgstr "Kolečko"
 msgid "Secondary"
 msgstr "Sekundární"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Nastaví {0} Hz na baterii a max. hz v síti"
+
 msgid "Shutdown"
 msgstr "Vypínání"
 
@@ -744,6 +753,9 @@ msgstr "Výhradně dGPU"
 
 msgid "iGPU only"
 msgstr "jen iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0} Hz obn. frekvence pro úsporu baterie"
 
 msgctxt "Matrix"
 msgid "Medium"

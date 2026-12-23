@@ -5,6 +5,7 @@ import { App, Field, Gear, KeyCap, Words } from "state.slint";
 import { Classic, RButton, Combo, Check, Slider, Tip } from "classic-kit.slint";
 import { Tone, Act, Range, Switch, ModeBox } from "modern.slint";
 import { ColorPicker } from "color.slint";
+import { Count, FocusHome, Grip, Hit } from "input.slint";
 
 global Skin {
     in-out property <bool> classic;
@@ -57,84 +58,96 @@ component Paint inherits Rectangle {
             reject
         }
     }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Hit { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Ink inherits TextInput {
+    single-line: true;
+    color: Skin.ink;
+    font-size: Skin.size;
+    vertical-alignment: center;
 }
 
 component Entry inherits Rectangle {
-    in property <string> value;
+    in-out property <string> value;
     in property <string> label;
-    in property <bool> number;
     in property <bool> enabled: true;
     callback edited(string);
-    callback accepted(string);
-    property <string> shown: root.value;
-    property <int> turn: Gear.turn;
-    changed shown => { if (!input.has-focus) { input.text = root.shown; } }
     height: 24px;
     border-width: 1px;
     border-radius: Skin.classic ? 2px : 5px;
     border-color: input.has-focus ? Skin.ink : Skin.line;
     background: Skin.raised;
-    input := TextInput {
+    input := Ink {
         x: 6px; width: parent.width - 12px; height: 100%;
-        text: root.value;
+        text <=> root.value;
         enabled: root.enabled;
-        single-line: true;
-        input-type: root.number ? InputType.number : InputType.text;
-        color: Skin.ink;
-        font-size: Skin.size;
-        vertical-alignment: center;
-        horizontal-alignment: root.number ? right : left;
         accessible-label: root.label;
         edited => { root.edited(self.text); }
-        accepted => { root.accepted(self.text); self.text = root.shown; }
-        changed has-focus => { if (!self.has-focus && root.number && self.text != root.shown) { root.accepted(self.text); self.text = root.shown; } }
+    }
+}
+
+// `numericUpDownDPI`
+component Number inherits Count {
+    in property <string> label;
+    height: 24px;
+    border-width: 1px;
+    border-radius: Skin.classic ? 2px : 5px;
+    border-color: input.has-focus ? Skin.ink : Skin.line;
+    background: Skin.raised;
+    input := Ink {
+        x: 6px; width: parent.width - 12px; height: 100%;
+        text <=> root.text;
+        enabled: root.enabled;
+        input-type: number;
+        horizontal-alignment: right;
+        accessible-label: root.label;
+        edited => { root.edited(); }
+        accepted => { root.take(); self.select-all(); }
+        key-pressed(event) => { root.key(event) }
+        changed has-focus => { root.focus-changed(self.has-focus); }
     }
 }
 
 component Track inherits Rectangle {
     in property <Field> field;
-    out property <int> value: root.convert(root.position);
-    // 按比例分布时，滑杆走的是 0 至 1000 的位置。
-    property <bool> curved: root.field.exponential && root.field.minimum > 0;
-    property <float> actual: root.curved ? Math.log(root.field.value / root.field.minimum, 10) / Math.log(root.field.maximum / root.field.minimum, 10) * 1000 : root.field.value;
-    property <float> position: root.actual;
-    property <int> turn: Gear.turn;
-    pure function convert(at: float) -> int {
-        !root.curved ? at.round()
-            : (root.field.minimum * Math.pow(root.field.maximum / root.field.minimum, at / 1000) / root.field.step).round() * root.field.step
-    }
+    in-out property <float> value: root.field.value;
+    property <bool> exponential: root.field.exponential && root.field.minimum > 0;
     height: 24px;
-    if Skin.classic: slider := Slider {
+    if Skin.classic: Slider {
         label: Words.text(root.field.label);
         width: 100%;
-        minimum: root.curved ? 0 : root.field.minimum;
-        maximum: root.curved ? 1000 : root.field.maximum;
-        step: root.curved ? 1 : root.field.step;
-        value: root.actual;
+        minimum: root.field.minimum;
+        maximum: root.field.maximum;
+        step: root.field.step;
+        exponential: root.exponential;
+        actual: root.field.value;
+        value <=> root.value;
+        of: root.field.id;
         enabled: root.field.enabled;
         property <int> turn: Gear.turn;
-        property <float> actual: root.actual;
-        changed actual => { self.value = self.actual; }
-        changed turn => { self.value = self.actual; }
-        changed value => { root.position = self.value; }
-        committed(v) => { root.position = v; Gear.change(root.field.id, root.convert(v)); }
+        changed turn => { self.settle(); }
+        committed(v) => { Gear.change(root.field.id, v); }
     }
-    if !Skin.classic: range := Range {
+    if !Skin.classic: Range {
         label: Words.text(root.field.label);
         width: 100%;
-        minimum: root.curved ? 0 : root.field.minimum;
-        maximum: root.curved ? 1000 : root.field.maximum;
-        step: root.curved ? 1 : root.field.step;
-        actual: root.actual;
+        minimum: root.field.minimum;
+        maximum: root.field.maximum;
+        step: root.field.step;
+        exponential: root.exponential;
+        actual: root.field.value;
+        value <=> root.value;
+        of: root.field.id;
         enabled: root.field.enabled;
-        changed value => { root.position = self.value; }
-        committed(v) => { Gear.change(root.field.id, root.convert(v)); }
+        property <int> turn: Gear.turn;
+        changed turn => { self.settle(); }
+        committed(v) => { Gear.change(root.field.id, v); }
     }
 }
 
 component Line inherits VerticalLayout {
-    in property <Field> field;
+    in-out property <Field> field;
     in property <length> name-width: 190px;
     callback pick(Field);
     // 0 标题
@@ -176,13 +189,16 @@ component Line inherits VerticalLayout {
                     horizontal-alignment: right;
                     text: track.value == 0 && root.field.zero != "" ? root.field.zero : track.value * root.field.scale + root.field.base + root.field.text;
                 }
-                if root.field.exponential: Entry {
+                if root.field.exponential: Number {
                     width: 62px;
-                    number: true;
                     label: root.field.label;
-                    value: track.value;
+                    minimum: root.field.minimum;
+                    maximum: root.field.maximum;
+                    step: root.field.step;
+                    actual: track.value;
+                    of: root.field.id;
                     enabled: root.field.enabled;
-                    accepted(text) => { if (text.is-float()) { Gear.change(root.field.id, text.to-float()); } }
+                    committed(to) => { Gear.change(root.field.id, to); }
                 }
             }
             if root.field.kind == 4: Paint {
@@ -194,7 +210,7 @@ component Line inherits VerticalLayout {
             }
             if root.field.kind == 8: Entry {
                 label: root.field.label;
-                value: root.field.text;
+                value <=> root.field.text;
                 enabled: root.field.enabled;
                 edited(text) => { Gear.write(root.field.id, text); }
             }
@@ -234,7 +250,7 @@ component Line inherits VerticalLayout {
                 accessible-label: @tr("Remove") + " " + text;
                 accessible-action-default => { Gear.change(root.field.id + "-delete", i); }
                 Text { text: "×"; color: remove.has-hover ? Classic.turbo : Skin.quiet; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-                remove := TouchArea { clicked => { Gear.change(root.field.id + "-delete", i); } }
+                remove := Hit { clicked => { Gear.change(root.field.id + "-delete", i); } }
             }
         }
     }
@@ -272,7 +288,7 @@ component Cap inherits Rectangle {
         font-weight: root.key.bound ? 700 : 400;
     }
     if root.key.bound: Rectangle { x: parent.width * 0.25; y: parent.height - 7px; width: 50%; height: 2px; background: root.paint.red * 0.299 + root.paint.green * 0.587 + root.paint.blue * 0.114 > 140 ? black : white; }
-    touch := TouchArea { clicked => { Gear.change("key", root.index); } }
+    touch := Hit { clicked => { Gear.change("key", root.index); } }
     if root.key.tip != "": Tooltip { Tip { text: root.key.tip; } }
 }
 
@@ -299,7 +315,7 @@ export component DeviceWindow inherits Window {
     width: root.main + (Gear.side.length > 0 ? 290px : 0px);
     height: min(Gear.limit, max(left.preferred-height, body.preferred-height, root.picker-open ? picker.needed : 0px));
     changed height => { App.resized(); }
-    keys := FocusScope {
+    keys := FocusHome {
         key-pressed(event) => {
             if (event.text == Key.Escape) { if (root.picker-open) { picker.cancel(); } else { App.open-gadget(0); } return accept; }
             reject
@@ -321,7 +337,7 @@ export component DeviceWindow inherits Window {
                 height: 160px;
                 Image { height: 148px; width: 76px; source: @image-url("icons/mouse-layout.png"); colorize: Skin.ink; }
             }
-            for row in Gear.side: Line { field: row; name-width: 104px; pick(row) => { root.picking = row; root.picker-open = true; } }
+            for row in Gear.side: Line { field <=> row; name-width: 104px; pick(row) => { root.picking = row; root.picker-open = true; } }
         }
         body := VerticalLayout {
             x: Gear.side.length > 0 ? 290px : 0px; y: 0; width: root.main;
@@ -334,7 +350,7 @@ export component DeviceWindow inherits Window {
                 VerticalLayout { alignment: center; Image { width: 16px; height: 16px; source: @image-url("icons/battery.png"); colorize: Skin.ink; } }
                 Word { text: @tr("Battery State") + ": " + Gear.battery; }
             }
-            for row in Gear.rows: Line { field: row; pick(row) => { root.picking = row; root.picker-open = true; } }
+            for row in Gear.rows: Line { field <=> row; pick(row) => { root.picking = row; root.picker-open = true; } }
             if Gear.has-keys: Rectangle {
                 height: root.lines * root.unit + 8px;
                 // `pictureAlly`：只有手柄同时有左栏和按键图。
@@ -365,17 +381,18 @@ export component DeviceWindow inherits Window {
                     image-fit: fill;
                     accessible-role: image;
                     accessible-label: Words.text("Anime Matrix");
-                    drag := TouchArea {
+                    Grip {
+                        takes-focus: false;
                         mouse-cursor: move;
-                        pointer-event(event) => {
-                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { Gear.drag(0, self.mouse-x / self.width, self.mouse-y / self.height); }
-                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { Gear.drag(2, self.mouse-x / self.width, self.mouse-y / self.height); }
-                        }
-                        moved => { Gear.drag(1, self.mouse-x / self.width, self.mouse-y / self.height); }
+                        function send(phase: int) { Gear.drag(phase, self.mouse-x / self.width, self.mouse-y / self.height); }
+                        grabbed => { self.send(0); }
+                        moved => { self.send(1); }
+                        released => { self.send(2); }
+                        dropped => { self.send(2); }
                     }
                 }
             }
-            for row in Gear.below: Line { field: row; pick(row) => { root.picking = row; root.picker-open = true; } }
+            for row in Gear.below: Line { field <=> row; pick(row) => { root.picking = row; root.picker-open = true; } }
         }
     }
     picker := ColorPicker {

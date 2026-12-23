@@ -55,6 +55,9 @@ pub(super) struct Gadgets {
     /// 翻译过的选项列表。按键绑定有一百多项，每行共用同一份。
     options: Vec<Options>,
     turn: i32,
+    /// 送出过几次输入的文字，以及窗口打开以后最后一次的序号。
+    texts: u32,
+    awaited: u32,
     refreshed: Option<Instant>,
     change_timer: slint::Timer,
 }
@@ -78,6 +81,8 @@ impl Gadgets {
             frame: Rc::new(VecModel::default()),
             options: Vec::new(),
             turn: 0,
+            texts: 0,
+            awaited: 0,
             refreshed: None,
             change_timer: slint::Timer::default(),
         }
@@ -145,10 +150,12 @@ impl Gadgets {
         }
     }
 
-    fn write(&self, id: String, text: String) {
+    fn write(&mut self, id: String, text: String) {
+        self.texts += 1;
+        self.awaited = self.texts;
         match self.open {
-            Some(Source::Device) => self.devices.send(Command::Text(id, text)),
-            Some(Source::Matrix) => self.send_matrix(MatrixCommand::Text(id, text)),
+            Some(Source::Device) => self.devices.send(Command::Text(self.texts, id, text)),
+            Some(Source::Matrix) => self.send_matrix(MatrixCommand::Text(self.texts, id, text)),
             Some(Source::Ally | Source::Laptop) | None => {}
         }
     }
@@ -438,6 +445,7 @@ impl Core {
 
     /// 窗口已经关上。
     pub(super) fn gadget_closed(&mut self) {
+        self.gadgets.awaited = 0;
         match self.gadgets.open.take() {
             Some(Source::Device) => self.gadgets.devices.send(Command::Close),
             Some(Source::Matrix) => self.gadgets.send_matrix(MatrixCommand::Close),
@@ -448,8 +456,8 @@ impl Core {
     }
 
     fn show_page(&mut self, source: Source, page: Page) {
-        // 关闭之后才送到的内容不再显示。
-        if self.gadgets.open != Some(source) {
+        // 关闭之后才送到的内容不再显示。输入之前的也不要，会盖掉刚输入的；新的一页马上就到。
+        if self.gadgets.open != Some(source) || page.text < self.gadgets.awaited {
             return;
         }
         if self.gadgets.window.is_none() {

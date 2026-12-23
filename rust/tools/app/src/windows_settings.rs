@@ -15,7 +15,7 @@ use asus_planner::display::native::{
 };
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
-use std::sync::{Arc, OnceLock, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 use windows_sys::Win32::Devices::Display::{
     DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
@@ -180,6 +180,12 @@ pub fn plan_id(text: &str) -> Option<u128> {
     (digits.len() == 32)
         .then(|| u128::from_str_radix(&digits, 16).ok())
         .flatten()
+}
+
+/// 电源模式和计划的写入依次进行。换模式时也写它们，所以拿到以后才读设置，见 `Control::write`。
+pub fn power_turn() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// `SetPowerMode`：回到平衡计划（或用户指定的 `plan`）再换电源模式；省电模式打开时不换。

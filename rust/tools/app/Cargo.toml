@@ -63,6 +63,8 @@ windows-sys = { workspace = true, features = [
 [target.'cfg(not(windows))'.dev-dependencies]
 slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
 slint-interpreter = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "bundle-translations"] }
+# 读出滑杆现在的值；不是稳定的接口，跟着 slint 的版本。
+i-slint-core = { version = "1.19.1", default-features = false }
 # 运行时才加载 fontconfig，编译不需要它的开发文件。
 fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
 

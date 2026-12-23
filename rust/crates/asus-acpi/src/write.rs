@@ -916,15 +916,35 @@ where
         })
     }
 
-    /// 写性能模式和该模式的曲线、功耗上限，同源码一样只核对固件返回值。
+    /// 只写性能模式，同源码一样只核对固件返回值。固件随之载入该模式默认的曲线和功耗。
     pub fn write_mode(&self, saved: &SavedSettings) -> Result<(), WriteError> {
-        self.write_accepted(saved, Self::apply_mode_and_custom)
+        self.write_accepted(saved, |_, io, requests| execute_any(io, &requests.mode))
     }
 
-    /// 只写曲线和功耗上限。被拒绝时重写性能模式，让固件载入该模式的默认值；
-    /// 重写也失败就锁定。
-    pub fn write_custom(&self, saved: &SavedSettings) -> Result<(), WriteError> {
-        self.write_accepted(saved, Self::apply_custom)
+    /// `AutoFans`：只写曲线。被拒绝时重写性能模式，让固件载入默认的曲线；重写也失败就锁定。
+    pub fn write_curves(&self, saved: &SavedSettings) -> Result<(), WriteError> {
+        self.write_accepted(saved, |this, io, requests| {
+            let result = execute_curves(io, requests);
+            if result.is_err() {
+                this.fall_back(io, requests)?;
+            }
+            result
+        })
+    }
+
+    /// `SetPower`：只写功耗上限，曲线能不能写都不影响它。被拒绝时重写性能模式；
+    /// 曲线跟着没了，源码的曲线不受影响，所以再写一次；曲线也被拒绝就再重写模式。
+    pub fn write_power(&self, saved: &SavedSettings) -> Result<(), WriteError> {
+        self.write_accepted(saved, |this, io, requests| {
+            let result = execute_all(io, &requests.power);
+            if result.is_err() {
+                this.fall_back(io, requests)?;
+                if execute_curves(io, requests).is_err() {
+                    this.fall_back(io, requests)?;
+                }
+            }
+            result
+        })
     }
 
     /// `SetGPUPower` 和 `SetCrossPower`。固件拒绝时原来的值不变，所以不用写回。
@@ -1124,39 +1144,19 @@ where
         write(self, &mut *io)
     }
 
-    /// 写性能模式，再写曲线和功耗上限。
-    fn apply_mode_and_custom(
-        &self,
-        io: &mut T,
-        requests: &SavedRequests,
-    ) -> Result<(), WriteError> {
-        execute_any(io, &requests.mode)?;
-        self.apply_custom(io, requests)
-    }
-
-    /// 有一项被拒绝就退回该模式的固件默认值。
-    fn apply_custom(&self, io: &mut T, requests: &SavedRequests) -> Result<(), WriteError> {
-        let curves = execute_curves(io, requests);
-        let accepted = curves.is_ok();
-        let result = curves.and_then(|()| execute_all(io, &requests.power));
-        if result.is_ok() {
-            return result;
-        }
-        if let Err(error) = execute_any(io, &requests.mode) {
+    /// 退回该模式的固件默认值；模式也写不进去就锁定。
+    fn fall_back(&self, io: &mut T, requests: &SavedRequests) -> Result<(), WriteError> {
+        execute_any(io, &requests.mode).map_err(|error| {
             self.faulted.store(true, Ordering::Release);
-            return Err(WriteError::RollbackFailed(error.to_string()));
-        }
-        if accepted {
-            // 只有功耗被拒绝。退回默认值时曲线也没了，源码的曲线不受影响，所以再写一次。
-            return execute_curves(io, requests).and(result);
-        }
-        result
+            WriteError::RollbackFailed(error.to_string())
+        })
     }
 
     /// `FanSensorControl.StartCalibration`：极速模式加全速曲线，等全部风扇连续
     /// `FAN_MAXIMUM_STABLE` 次没有更快，返回最高读数（单位 100 RPM）。
     /// 每个风扇各自判断，没有这个风扇或读数不合理的是 0；全都不合理才算失败。
-    /// 无论测量是否成功都写回 `restore` 的模式、曲线和功耗上限；写不回去就锁定。
+    /// 无论测量是否成功都写回 `restore` 的模式，写不回去就锁定。曲线和功耗上限由调用方
+    /// 重新套用模式时写（`FinishCalibration`）。
     pub fn measure_fan_maximum(
         &self,
         restore: &SavedSettings,
@@ -1218,10 +1218,7 @@ where
             }
             Ok(valid)
         });
-        if let Err(error) = self.apply_mode_and_custom(&mut *io, &restore) {
-            self.faulted.store(true, Ordering::Release);
-            return Err(WriteError::RollbackFailed(error.to_string()));
-        }
+        self.fall_back(&mut *io, &restore)?;
         measured
     }
 
@@ -1388,7 +1385,7 @@ mod performance_mode_indirect_tests {
             power_limit: Some((25, 20)),
             ..BARE
         };
-        let run = |saved: SavedSettings, statuses: Vec<i32>| {
+        let run_all = |writes: &[Write], saved: SavedSettings, statuses: Vec<i32>| {
             let authority =
                 WriteAuthority::authorize_saved_settings("GA401QM", "GA401QM.416", GA401QM, true)
                     .unwrap();
@@ -1401,31 +1398,29 @@ mod performance_mode_indirect_tests {
                     writes: vec![],
                 },
             );
-            let result = c.write_mode(&saved);
+            let result = writes.iter().try_for_each(|write| write(&c, &saved));
             let writes = c.io.lock().unwrap().writes.clone();
             (result, writes)
         };
-        // 日常改动只写自己的部分。
-        for (charge_only, expected) in [(true, vec![60]), (false, vec![2, first, first, 25, 20])] {
-            let authority =
-                WriteAuthority::authorize_saved_settings("GA401QM", "GA401QM.416", GA401QM, true)
-                    .unwrap();
-            let c = WriteCoordinator::new(
-                authority,
-                ModeIo {
-                    samples: vec![(0, 0)],
-                    reads: 0,
-                    statuses: vec![],
-                    writes: vec![],
-                },
-            );
-            let write = if charge_only {
-                c.write_charge_limit(&saved)
-            } else {
-                c.write_mode(&saved)
-            };
-            assert_eq!(write, Ok(()));
-            assert_eq!(c.io.lock().unwrap().writes, expected);
+        type Write = fn(&WriteCoordinator<ModeIo>, &SavedSettings) -> Result<(), WriteError>;
+        let (charge, mode): (Write, Write) = (
+            WriteCoordinator::write_charge_limit,
+            WriteCoordinator::write_mode,
+        );
+        let (curves, power): (Write, Write) = (
+            WriteCoordinator::write_curves,
+            WriteCoordinator::write_power,
+        );
+        let all = [mode, curves, power];
+        let run = |saved, statuses| run_all(&all, saved, statuses);
+        // 每一种写入只写自己的部分。
+        for (write, expected) in [
+            (charge, vec![60]),
+            (mode, vec![2]),
+            (curves, vec![first, first]),
+            (power, vec![25, 20]),
+        ] {
+            assert_eq!(run_all(&[write], saved, vec![]), (Ok(()), expected));
         }
         assert_eq!(run(saved, vec![]), (Ok(()), vec![2, first, first, 25, 20]));
         let scaled = saved_requests(
@@ -1475,6 +1470,12 @@ mod performance_mode_indirect_tests {
         let (result, writes) = run(saved, vec![1, 0, 0]);
         assert_eq!(result, Err(WriteError::FanCurvesUnsupported));
         assert_eq!(writes, vec![2, first, range, 2]);
+        // `SetPower` 不看曲线：曲线会被拒绝的机型照样写功耗。
+        assert_eq!(run_all(&[power], saved, vec![]).1, vec![25, 20]);
+        let (result, writes) = run_all(&[power], saved, vec![0, 1, 0, 0]);
+        assert_eq!(result, Err(WriteError::Rejected(0)));
+        // 曲线也被拒绝时再退回一次，不留下写了一半的。
+        assert_eq!(writes, vec![25, 2, first, range, 2]);
         // 功耗上限被拒绝同样退回，已经接受的曲线再写一次。
         let (result, writes) = run(saved, vec![1, 1, 1, 0]);
         assert_eq!(result, Err(WriteError::Rejected(0)));
@@ -1511,7 +1512,8 @@ mod performance_mode_indirect_tests {
             );
             let result = c
                 .write_charge_limit(&saved)
-                .and_then(|()| c.write_mode(&saved));
+                .and_then(|()| c.write_mode(&saved))
+                .and_then(|()| c.write_power(&saved));
             let writes = c.io.lock().unwrap().writes.clone();
             (result, writes)
         };
@@ -1826,7 +1828,7 @@ mod performance_mode_indirect_tests {
                 },
             );
             let result = [
-                c.write_custom(&saved),
+                c.write_curves(&saved).and_then(|()| c.write_power(&saved)),
                 c.write_extras(&extras, &Extra::GPU),
                 c.write_extras(&extras, &Extra::CROSS),
                 c.write_hysteresis(&extras),
@@ -1926,17 +1928,17 @@ mod performance_mode_indirect_tests {
         let point = i32::from_le_bytes([20, 30, 40, 50]);
         let (result, writes) = measure(&[70], vec![]);
         assert_eq!(result, Ok([70, 70, 0]));
-        assert_eq!(writes, vec![1, point, point, 0, 25, 20]);
-        // 读数不合理或曲线被拒绝：没有结果，但设置都写回了。
+        assert_eq!(writes, vec![1, point, point, 0]);
+        // 读数不合理或曲线被拒绝：没有结果，但模式写回了。
         let (result, writes) = measure(&[12], vec![]);
         assert!(matches!(
             result,
             Err(WriteError::IndirectReadbackUnobservable(_))
         ));
-        assert_eq!(writes, vec![1, point, point, 0, 25, 20]);
+        assert_eq!(writes, vec![1, point, point, 0]);
         let (result, writes) = measure(&[70], vec![1, 0, 0]);
         assert_eq!(result, Err(WriteError::Rejected(0)));
-        assert_eq!(writes, vec![1, point, point, 0, 25, 20]);
+        assert_eq!(writes, vec![1, point, point, 0]);
         // 只有一个风扇：另一条曲线被拒绝，读数一直是 0。
         let (result, _) = measure(&[70], vec![1, 1, 0]);
         assert_eq!(result, Ok([70, 70, 0]));

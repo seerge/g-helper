@@ -346,6 +346,9 @@ msgstr "Lav batteriadvarsel ved"
 msgid "Low battery alert"
 msgstr "Advarsel om lavt batteri"
 
+msgid "Max"
+msgstr "Maksimal"
+
 msgid "Max refresh rate for lower latency"
 msgstr "Maks. opdateringshastighed for lavere latenstid"
 
@@ -360,6 +363,9 @@ msgstr "Hukommelse tildelt til iGPU"
 
 msgid "Microphone"
 msgstr "Mikrofon"
+
+msgid "Mid"
+msgstr "Mellem"
 
 msgid "Mid Fan Profile"
 msgstr "Midt blæserprofil"
@@ -514,6 +520,9 @@ msgstr "Scroll-hjul"
 msgid "Secondary"
 msgstr "Sekundær"
 
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Sætter {0} Hz for at spare på batteri, og tilbage når tilsluttet"
+
 msgid "Shutdown"
 msgstr "Luk ned"
 
@@ -642,6 +651,9 @@ msgstr "dGPU eksklusivt"
 
 msgid "iGPU only"
 msgstr "Kun iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0}Hz opdateringshastighed for at spare på batteriet"
 
 msgctxt "Matrix"
 msgid "Medium"

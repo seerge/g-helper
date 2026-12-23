@@ -457,6 +457,9 @@ msgstr "Senkančio akumuliatoriaus įspėjimas"
 msgid "Low battery alert"
 msgstr "Įspėjimas apie senkančią bateriją"
 
+msgid "Max"
+msgstr "Maks."
+
 msgid "Max refresh rate for lower latency"
 msgstr "Maksimalus kadrų dažnis (mažesnė delsa)"
 
@@ -471,6 +474,9 @@ msgstr "Atmintis priskirta integruotai vaizdo plokštei"
 
 msgid "Microphone"
 msgstr "Mikrofonas"
+
+msgid "Mid"
+msgstr "Vid."
 
 msgid "Mid Fan Profile"
 msgstr "Vidurinio aušintuvo profilis"
@@ -657,6 +663,9 @@ msgstr "Ratukas"
 
 msgid "Secondary"
 msgstr "Antrinis"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "Baterijos režimu nustatomas {0}Hz dažn., atstatoma įkraunant"
 
 msgid "Shutdown"
 msgstr "Išjungus"
@@ -846,6 +855,9 @@ msgstr "Tik dGPU"
 
 msgid "iGPU only"
 msgstr "Tik iGPU"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "Nustatomas {0}Hz kadrų dažnis (tausojama baterija)"
 
 msgctxt "Matrix"
 msgid "Medium"

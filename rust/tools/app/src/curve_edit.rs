@@ -14,7 +14,7 @@ pub const MIN_TEMP: u8 = 20;
 
 /// 把第 `index` 点移到（温度, 百分比）。其余点按源码规则让位；与源码不同的是
 /// 相邻温度点至少相差 1 °C，且遵守上面的上下限。
-pub fn move_point(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, clamp: bool) {
+fn move_point(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, clamp: bool) {
     if index >= 8 {
         return;
     }
@@ -27,7 +27,7 @@ pub fn move_point(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, c
 }
 
 /// 按着 Shift 拖动：第 `index` 点左右移动，全部点一起上下移动。上下限和上面相同。
-pub fn move_all(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, clamp: bool) {
+fn move_all(curve: &mut [u8; 16], index: usize, temp: i32, percent: i32, clamp: bool) {
     if index >= 8 {
         return;
     }
@@ -76,12 +76,62 @@ impl Curves {
             .or(self.xgm.as_ref().filter(|_| fan == 3))
     }
 
-    pub fn get_mut(&mut self, fan: usize) -> Option<&mut [u8; 16]> {
+    fn get_mut(&mut self, fan: usize) -> Option<&mut [u8; 16]> {
         match fan {
             2 => self.mid.as_mut(),
             3 => self.xgm.as_mut(),
             _ => self.main.get_mut(fan),
         }
+    }
+}
+
+/// 曲线图上的曲线，和它们是哪个模式的：松开时只能存进那个模式。
+#[derive(Default)]
+pub struct Chart {
+    mode: i32,
+    curves: Curves,
+    /// 用户改过，还没有松开。
+    changed: bool,
+}
+
+impl Chart {
+    pub fn curves(&self) -> Curves {
+        self.curves
+    }
+
+    /// 放上一个模式的曲线。用户正在改这个模式的时不动，否则刚改的会被拉回去。
+    pub fn show(&mut self, mode: i32, curves: Curves) {
+        if !self.changed || self.mode != mode {
+            *self = Self {
+                mode,
+                curves,
+                changed: false,
+            };
+        }
+    }
+
+    /// 移动一个点，返回有没有变。`at` 是温度和百分比；`all` 时其余的点跟着上下移动。
+    pub fn move_point(
+        &mut self,
+        (fan, index): (usize, usize),
+        (temp, percent): (i32, i32),
+        clamp: bool,
+        all: bool,
+    ) -> bool {
+        let Some(curve) = self.curves.get_mut(fan) else {
+            return false;
+        };
+        let before = *curve;
+        let edit = if all { move_all } else { move_point };
+        edit(curve, index, temp, percent, clamp);
+        let changed = *curve != before;
+        self.changed |= changed;
+        changed
+    }
+
+    /// 松开了：改过的曲线和它们的模式。
+    pub fn release(&mut self) -> Option<(i32, Curves)> {
+        std::mem::take(&mut self.changed).then_some((self.mode, self.curves))
     }
 }
 
@@ -152,6 +202,38 @@ mod tests {
         assert_eq!(curve[8..], [0, 0, 0, 0, 18, 36, 54, 70]);
         move_all(&mut curve, 7, 98, 0, false);
         assert_eq!(curve[15], MIN_TOP_PERCENT);
+    }
+
+    #[test]
+    fn a_released_curve_belongs_to_the_mode_it_was_shown_for() {
+        let of = |percent: u8| {
+            let mut curve = USER;
+            curve[8..].fill(percent);
+            Curves {
+                main: [curve; 2],
+                ..Curves::default()
+            }
+        };
+        let (silent, balanced) = ((2, of(60)), (0, of(80)));
+        let mut chart = Chart::default();
+        chart.show(silent.0, silent.1);
+        assert_eq!(chart.release(), None);
+        // 新的读数来了，正在改的不动。
+        assert!(chart.move_point((0, 7), (98, 70), false, false));
+        let changed = chart.curves();
+        chart.show(silent.0, silent.1);
+        assert_eq!(chart.release(), Some((silent.0, changed)));
+        assert_eq!(chart.release(), None);
+        // 还按着就换走模式再换回来：没有松开的改动不要了，也不会混进另一个模式的曲线。
+        assert!(chart.move_point((0, 7), (98, 75), false, false));
+        chart.show(balanced.0, balanced.1);
+        assert_eq!(chart.curves(), balanced.1);
+        chart.show(silent.0, silent.1);
+        assert_eq!((chart.curves(), chart.release()), (silent.1, None));
+        // 没有动，或者没有这个风扇。
+        assert!(!chart.move_point((0, 7), (98, 60), false, false));
+        assert!(!chart.move_point((2, 7), (98, 90), false, false));
+        assert_eq!(chart.release(), None);
     }
 
     #[test]
