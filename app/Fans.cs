@@ -1046,6 +1046,14 @@ namespace GHelper
         }
 
 
+        private void InitPowerOptions()
+        {
+            checkApplyPower.Checked = AppConfig.IsApplyPower();
+            checkManualMode.Visible = AppConfig.CanSelectManualMode();
+            checkManualMode.Enabled = checkApplyPower.Checked;
+            checkManualMode.Checked = AppConfig.IsManualModeSelected();
+        }
+
         public void InitPower()
         {
 
@@ -1096,10 +1104,7 @@ namespace GHelper
 
             }
 
-            checkApplyPower.Checked = AppConfig.IsApplyPower();
-            checkManualMode.Visible = AppConfig.CanSelectManualMode();
-            checkManualMode.Enabled = checkApplyPower.Checked;
-            checkManualMode.Checked = AppConfig.IsManualModeRequired();
+            InitPowerOptions();
 
             int limit_total = AppConfig.GetMode("limit_total", AsusACPI.DefaultTotal);
             int limit_slow = AppConfig.GetMode("limit_slow", limit_total);
@@ -1343,7 +1348,6 @@ namespace GHelper
                 LoadProfile(seriesXGM, AsusFan.XGM, true);
 
             checkApplyFans.Checked = false;
-            checkApplyPower.Checked = false;
             seriesCPU.Color = Color.Gray;
             seriesGPU.Color = Color.Gray;
             seriesMid.Color = Color.Gray;
@@ -1352,7 +1356,7 @@ namespace GHelper
             AppConfig.SetMode("auto_apply", 0);
             AppConfig.SetMode("auto_apply_power", 0);
             AppConfig.RemoveMode("manual_mode");
-            checkManualMode.Checked = checkManualMode.Enabled = false;
+            InitPowerOptions();
 
             trackUV.Value = CpuInfo.MaxCPUUV;
             trackUViGPU.Value = CpuInfo.MaxIGPUUV;

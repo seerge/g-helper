@@ -1548,7 +1548,7 @@ namespace GHelper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Manual mode (experimental).
+        ///   Looks up a localized string similar to Use Manual mode.
         /// </summary>
         internal static string ManualMode {
             get {

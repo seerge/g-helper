@@ -1121,7 +1121,7 @@ namespace GHelper
             checkManualMode.Padding = new Padding(16, 6, 16, 6);
             checkManualMode.Size = new Size(490, 46);
             checkManualMode.TabIndex = 46;
-            checkManualMode.Text = "Manual mode (experimental)";
+            checkManualMode.Text = "Use Manual mode";
             checkManualMode.UseVisualStyleBackColor = false;
             // 
             // checkApplyPower

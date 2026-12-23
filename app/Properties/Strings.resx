@@ -564,7 +564,7 @@ Do you still want to continue?</value>
     <value>Left Trigger Deadzones</value>
   </data>
   <data name="ManualMode" xml:space="preserve">
-    <value>Manual mode (experimental)</value>
+    <value>Use Manual mode</value>
   </data>
   <data name="MatrixAudio" xml:space="preserve">
     <value>Audio</value>
