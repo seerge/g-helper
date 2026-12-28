@@ -421,8 +421,130 @@ namespace GHelper.USB
             if (!AppConfig.IsSleepBacklight() || !AppConfig.Is("keyboard_sleep")) ApplyBrightness(0, "Sleep");
         }
 
+        static readonly object lightSync = new();
+        static int actualLevel;
+        static bool levelKnown;
+        static int generation, requestedLevel, hardwareLevel;
+        static double phase;
+        static bool moving;
+        static KeyboardBreath? session;
+
+        // A static-mode command after a black frame briefly relights the keyboard.
+        // Keep the same RGB session at both endpoints until a real handoff.
+        static void ReleaseSession()
+        {
+            ++generation;
+            moving=false;
+            var previous=session;
+            session=null;
+            if (previous==null) return;
+            try
+            {
+                if (actualLevel==0 && hardwareLevel!=0) WriteLevel(0,"Fade handoff");
+                previous.Dispose();
+            }
+            catch(Exception e) { Logger.WriteLine("Backlight handoff: "+e.Message); }
+        }
+
+        internal static void EndBreath()
+        {
+            lock (lightSync) ReleaseSession();
+        }
+
         public static void ApplyBrightness(int brightness, string log = "Backlight")
         {
+            lock (lightSync)
+            {
+                int target=AmbientLight.Filter(brightness);
+                bool automatic=log is "Ambient" or "Timeout" or "Auto" or "Lid";
+                if (target>0 && automatic &&
+                    (!InputDispatcher.backlightActivity || InputDispatcher.IsBacklightIdle()))
+                    target=0;
+                if (session!=null && session.Changed) ReleaseSession();
+                bool fade=automatic && !InputDispatcher.lidClose && !InputDispatcher.tentMode &&
+                    InputDispatcher.GetBacklight()>0 && AppConfig.ContainsModel("UX7602BZ") &&
+                    AppConfig.Get("lux_breath",0)!=0;
+                if (fade && (moving ? target==requestedLevel : session!=null && levelKnown && target==actualLevel)) return;
+                if (fade && (moving || (actualLevel==0)!=(target==0)))
+                {
+                    requestedLevel=target;
+                    moving=true;
+                    int token=++generation;
+                    int duration=KeyboardBreath.HalfTime(AppConfig.Get("aura_speed",1));
+                    _=Task.Run(()=>AnimateLight(token,target,duration,log));
+                    return;
+                }
+                ReleaseSession();
+                WriteLevel(target,log);
+            }
+        }
+
+        static async Task AnimateLight(int token,int target,int duration,string log)
+        {
+            try
+            {
+                bool up=target>0;
+                double start;
+                lock (lightSync)
+                {
+                    if(token!=generation) return;
+                    if (session==null)
+                    {
+                        session=KeyboardBreath.Open();
+                        if (session==null) { moving=false;WriteLevel(target,log);return; }
+                        phase=actualLevel>0 ? 1 : 0;
+                        session.Paint(phase);
+                    }
+                    if(up && hardwareLevel!=target)
+                    {
+                        DirectBrightness(target,log);
+                        hardwareLevel=target;
+                    }
+                    start=phase;
+                }
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                while(true)
+                {
+                    lock(lightSync)
+                    {
+                        if(token!=generation || session==null) return;
+                        if(session.Changed)
+                        {
+                            ReleaseSession();
+                            WriteLevel(target,log);
+                            return;
+                        }
+                        double delta=watch.Elapsed.TotalMilliseconds/duration;
+                        phase=Math.Clamp(start+(up?delta:-delta),0,1);
+                        session.Paint(KeyboardBreath.Gain(phase));
+                        if(phase==(up?1:0))
+                        {
+                            actualLevel=target;
+                            levelKnown=true;
+                            backlight=up;
+                            moving=false;
+                            return;
+                        }
+                    }
+                    await Task.Delay(32).ConfigureAwait(false);
+                }
+            }
+            catch(Exception e)
+            {
+                lock(lightSync)
+                {
+                    if(token!=generation) return;
+                    Logger.WriteLine("Keyboard fade failed: "+e.Message);
+                    ReleaseSession();
+                    WriteLevel(target,log);
+                }
+            }
+        }
+
+        static void WriteLevel(int brightness, string log)
+        {
+            actualLevel = hardwareLevel = brightness;
+            levelKnown = true;
             if (brightness == 0) backlight = false;
 
             DirectBrightness(brightness, log);

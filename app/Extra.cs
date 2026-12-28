@@ -453,9 +453,10 @@ namespace GHelper
             numericBacklightTime.ValueChanged += NumericBacklightTime_ValueChanged;
             numericBacklightPluggedTime.ValueChanged += NumericBacklightTime_ValueChanged;
 
-            checkAmbient.Visible = AmbientLight.IsSupported();
+            bool hasLightSensor = AmbientLight.IsSupported();
+            checkAmbient.Visible = hasLightSensor;
             checkAmbient.Checked = AppConfig.Is("backlight_ambient");
-            checkAmbient.CheckedChanged += CheckAmbient_CheckedChanged;
+            if (hasLightSensor) AddAmbientControls();
 
             checkGpuApps.Checked = AppConfig.Is("kill_gpu_apps");
             checkGpuApps.CheckedChanged += CheckGpuApps_CheckedChanged;
@@ -755,6 +756,95 @@ namespace GHelper
             }.Start();
         }
 
+        private void AddAmbientControls()
+        {
+            bool zh = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
+            int unit = Math.Max(1, Font.Height);
+            var row = new FlowLayoutPanel {
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Location = new Point(checkAmbient.Left, checkAmbient.Bottom + unit / 4),
+                WrapContents = false, BackColor = Color.Transparent, Margin = Padding.Empty
+            };
+            Label Caption(string text) => new Label { Text = text, AutoSize = true,
+                Anchor = AnchorStyles.Left, Margin = new Padding(2, 0, 2, 0) };
+            var threshold = new NumericUpDown {
+                DecimalPlaces = 3, Increment = 0.01m, Minimum = 0.001m, Maximum = 10000m,
+                Value = AmbientLight.Threshold, Width = unit * 7,
+                AccessibleName = zh ? "开灯阈值（勒克斯）" : "On threshold in lux",
+                BackColor = numericBacklightTime.BackColor, ForeColor = numericBacklightTime.ForeColor
+            };
+            var current = Caption("");
+            row.Controls.Add(Caption(zh ? "低于" : "Below"));
+            row.Controls.Add(threshold);
+            row.Controls.Add(Caption(zh ? "lux 开灯" : "lux on"));
+            current.Margin = new Padding(unit, 0, 0, 0);
+            row.Controls.Add(current);
+            panelBacklightExtra.Controls.Add(row);
+            var bottom = new FlowLayoutPanel { AutoSize = true, AutoSizeMode=AutoSizeMode.GrowAndShrink, Margin=Padding.Empty, WrapContents=false,
+                Location=new Point(checkAmbient.Left,row.Bottom+unit/4), BackColor=Color.Transparent };
+            var breathe = new CheckBox { AutoSize=true, Anchor=AnchorStyles.Left,
+                Margin=new Padding(0,3,3,3), Visible=AppConfig.ContainsModel("UX7602BZ"), Checked=AppConfig.Get("lux_breath",0)!=0,
+                Text=zh ? "渐亮渐灭" : "Fade" };
+            var save = new Button { Text=zh ? "保存设置" : "Save", AutoSize=true, FlatStyle=FlatStyle.Flat,
+                BackColor=Color.FromArgb(0,100,185), ForeColor=Color.White,
+                Padding=new Padding(unit/2,1,unit/2,1),Margin=new Padding(unit,0,0,0) };
+            save.FlatAppearance.BorderSize=0;
+            var hint=Caption("");
+            hint.Margin=new Padding(unit/2,0,0,0);
+            var gate = new CheckBox { AutoSize=true, Anchor=AnchorStyles.Left,
+                Text=zh ? "保留手动亮度" : "Keep brightness", Checked=AppConfig.Is("backlight_switch_only") };
+            bottom.Controls.AddRange(new Control[]{gate,breathe,save,hint});
+            gate.CheckedChanged += (_,_) => { hint.Text=""; threshold.Enabled=gate.Checked; };
+            threshold.Enabled=gate.Checked;
+            row.SizeChanged += (_,_) => bottom.Top=row.Bottom+unit/4;
+            panelBacklightExtra.Controls.Add(bottom);
+            void Changed(object? o, EventArgs e) => hint.Text="";
+            threshold.TextChanged+=Changed;
+            threshold.ValueChanged+=Changed;
+            breathe.CheckedChanged+=Changed;
+            checkAmbient.CheckedChanged+=Changed;
+            bool SaveValues()
+            {
+                try
+                {
+                    int value=decimal.ToInt32(decimal.Round(threshold.Value*1000m,0,MidpointRounding.AwayFromZero));
+                    AppConfig.Set("backlight_ambient_millilux", value);
+                    AppConfig.Set("backlight_switch_only", gate.Checked ? 1 : 0);
+                    AppConfig.Set("lux_breath", breathe.Checked ? 1 : 0);
+                    AppConfig.Set("backlight_ambient", checkAmbient.Checked ? 1 : 0);
+                    if (!breathe.Checked) Aura.EndBreath();
+                    AmbientLight.Init();
+                    InputDispatcher.SetBacklightAuto();
+                    hint.Text=zh?"已保存":"Saved";
+                    return true;
+                }
+                catch(Exception ex)
+                {
+                    hint.Text=zh?"保存失败":"Failed";
+                    Logger.WriteLine("Lighting save failed: "+ex.Message);
+                    return false;
+                }
+            }
+            save.Click+=(_,_)=>SaveValues();
+            threshold.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;SaveValues();}};
+            var clock = new System.Windows.Forms.Timer { Interval = 1000 };
+            void UpdateReading()
+            {
+                float value = AmbientLight.Reading;
+                current.Text = (zh ? "当前照度  " : "Now  ") + (value < 0 ? "—" : value.ToString("0.000")) + " lux";
+            }
+            void Sync()
+            {
+                AmbientLight.Preview(Visible);
+                clock.Enabled = Visible;
+                UpdateReading();
+            }
+            clock.Tick += (_, _) => UpdateReading();
+            VisibleChanged += (_, _) => Sync();
+            Disposed += (_, _) => { clock.Dispose(); AmbientLight.Preview(false); };
+            Sync();
+        }
+
         private void SliderBrightness_ValueChanged(object? sender, EventArgs e)
         {
             bool onBattery = SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online;
@@ -856,12 +946,6 @@ namespace GHelper
             Program.inputDispatcher.InitBacklightTimer();
         }
 
-        private void CheckAmbient_CheckedChanged(object? sender, EventArgs e)
-        {
-            AppConfig.Set("backlight_ambient", checkAmbient.Checked ? 1 : 0);
-            AmbientLight.Init();
-            if (!checkAmbient.Checked) InputDispatcher.SetBacklightAuto();
-        }
 
         private void CheckXGM_CheckedChanged(object? sender, EventArgs e)
         {
