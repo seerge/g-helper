@@ -16,7 +16,7 @@ namespace GHelper.Input
     public class InputDispatcher
     {
         System.Timers.Timer timer = new System.Timers.Timer(AppConfig.Get("keyboard_timeout_refresh", 1000));
-        public static bool backlightActivity = true;
+        public static volatile bool backlightActivity = true;
         public static bool lidClose = false;
         public static bool tentMode = false;
         private static bool? _fnLock = null;
@@ -63,33 +63,30 @@ namespace GHelper.Input
 
         }
 
-        private void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
+        internal static int IdleLimit => SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online
+            ? AppConfig.Get("keyboard_ac_timeout", 0) : AppConfig.Get("keyboard_timeout", 60);
+
+        internal static bool IsBacklightIdle()
         {
-            if (GetBacklight() == 0) return;
+            int seconds = IdleLimit;
+            return seconds > 0 && NativeMethods.GetIdleTime().TotalSeconds >= seconds;
+        }
 
-            TimeSpan iddle = NativeMethods.GetIdleTime();
-            int kb_timeout;
-
-            if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online)
-                kb_timeout = AppConfig.Get("keyboard_ac_timeout", 0);
-            else
-                kb_timeout = AppConfig.Get("keyboard_timeout", 60);
-
-            if (kb_timeout == 0) return;
-
-            if (backlightActivity && iddle.TotalSeconds > kb_timeout)
+        private static readonly object idleSync = new();
+        private void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs? e)
+        {
+            if (!Monitor.TryEnter(idleSync)) return;
+            try
             {
-                backlightActivity = false;
-                Aura.ApplyBrightness(0, "Timeout");
+                int limit=IdleLimit;
+                double elapsed=NativeMethods.GetIdleTime().TotalSeconds;
+                bool active=limit<=0 || elapsed<limit;
+                if (active==backlightActivity) return;
+                backlightActivity=active;
+                if (!active) Aura.ApplyBrightness(0,"Timeout");
+                else if (GetBacklight()>0) SetBacklightAuto();
             }
-
-            if (!backlightActivity && iddle.TotalSeconds < kb_timeout)
-            {
-                backlightActivity = true;
-                SetBacklightAuto();
-            }
-
-            //Logger.WriteLine("Iddle: " + iddle.TotalSeconds);
+            finally { Monitor.Exit(idleSync); }
         }
 
         public void Init()
@@ -123,8 +120,8 @@ namespace GHelper.Input
 
         public void InitBacklightTimer()
         {
-            timer.Enabled = AppConfig.Get("keyboard_timeout") > 0 && SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online ||
-                            AppConfig.Get("keyboard_ac_timeout") > 0 && SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            timer.Enabled = AppConfig.Get("keyboard_timeout",60)>0 || AppConfig.Get("keyboard_ac_timeout",0)>0;
+            Timer_Elapsed(null,null);
         }
 
         private static ModifierKeys GetModifierKeys(string configKey, ModifierKeys defaultModifiers)
@@ -1150,14 +1147,15 @@ namespace GHelper.Input
         public static void SetBacklightAuto()
         {
             if (lidClose || tentMode) return;
-            Aura.ApplyBrightness(GetBacklight(), "Auto");
-            backlightActivity = true;
+            bool active = !IsBacklightIdle();
+            backlightActivity = active;
+            Aura.ApplyBrightness(active ? GetBacklight() : 0, active ? "Auto" : "Timeout");
             AmbientLight.Reset();
         }
 
         public static void StartupBacklight()
         {
-            Aura.DirectBrightness(GetBacklight(), "Startup");
+            if (!AmbientLight.SwitchOnly && !IsBacklightIdle()) Aura.DirectBrightness(GetBacklight(), "Startup");
         }
 
         public static void SetBacklight(int delta, bool force = false)

@@ -65,9 +65,24 @@ namespace GHelper.Input
         static PropertyKey lightLux = new() { fmtid = new("E4C77CE2-DCB7-46E9-8439-4FEC548833A6"), pid = 2 };
 
         static ISensor? sensor;
-        static System.Timers.Timer timer = new System.Timers.Timer(2000);
-        static int lastLevel = -1, pendingLevel = -1;
-
+        static System.Timers.Timer timer = new System.Timers.Timer(1000);
+        internal static decimal Threshold => Math.Clamp(AppConfig.Get("backlight_ambient_millilux",
+            Math.Clamp(AppConfig.Get("backlight_ambient_lux", 10), 1, 10000) * 1000), 1, 10000000) / 1000m;
+        internal static volatile float Reading = -1;
+        private static volatile bool preview;
+        private static readonly object sampling = new();
+        private static volatile bool enabled;
+        private static volatile bool blockLight;
+        internal static int Filter(int requested) => enabled && blockLight ? 0 : requested;
+        internal static void Preview(bool show)
+        {
+            preview = show;
+            timer.Enabled = enabled || preview;
+        }
+        static int lastLevel = -1;
+        static int pendingLevel = -1;
+        internal static bool SwitchOnly => AppConfig.Is("backlight_ambient") && AppConfig.Is("backlight_switch_only");
+        static readonly LuxGate gate = new();
         static AmbientLight()
         {
             timer.Elapsed += Timer_Elapsed;
@@ -87,14 +102,20 @@ namespace GHelper.Input
 
         public static void Init()
         {
-            bool enabled = AppConfig.Is("backlight_ambient") && IsSupported();
-            if (!enabled) Reset();
-            timer.Enabled = enabled;
+            lock (sampling)
+            {
+                enabled = AppConfig.Is("backlight_ambient") && IsSupported();
+                gate.On=false;
+                blockLight=false;
+                timer.Interval=SwitchOnly || !enabled ? 1000 : 2000;
+                Reset();
+                timer.Enabled=enabled || preview;
+            }
         }
 
         public static void Reset()
         {
-            lastLevel = pendingLevel = -1;
+            lock (sampling) { lastLevel=-1; gate.Count=0; pendingLevel=-1; }
         }
 
         static float GetLux()
@@ -121,24 +142,39 @@ namespace GHelper.Input
 
         private static void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
         {
-            if (InputDispatcher.lidClose || InputDispatcher.tentMode || !InputDispatcher.backlightActivity) return;
-
-            float lux = GetLux();
-            if (lux < 0) return;
-
-            int threshold = Math.Clamp(AppConfig.Get("backlight_ambient_lux", 10), 1, 400);
-            int level;
-            if (lux < threshold * 15 / 400f) level = 3;
-            else if (lux < threshold / 4f) level = 2;
-            else if (lux < threshold) level = 1;
-            else level = 0;
-
-            if (level == lastLevel) { pendingLevel = -1; return; }
-            if (level != pendingLevel) { pendingLevel = level; return; }
-
-            lastLevel = level;
-            pendingLevel = -1;
-            Aura.ApplyBrightness(Math.Min(level, InputDispatcher.GetBacklight()), "Ambient");
+            if (!Monitor.TryEnter(sampling)) return;
+            try
+            {
+                if (!enabled && !preview) return;
+                float lux = GetLux();
+                Reading = float.IsFinite(lux) ? lux : -1;
+                if (!enabled) return;
+                if (InputDispatcher.lidClose || InputDispatcher.tentMode || !InputDispatcher.backlightActivity || InputDispatcher.IsBacklightIdle()) return;
+                int level;
+                if (SwitchOnly)
+                {
+                    gate.Observe(Reading,(float)Threshold);
+                    if (Reading < 0 || gate.Count != 0) return;
+                    blockLight = !gate.On;
+                    level = blockLight ? 0 : InputDispatcher.GetBacklight();
+                    if (lastLevel == level) return;
+                }
+                else
+                {
+                    if (Reading < 0) return;
+                    int threshold = Math.Clamp(AppConfig.Get("backlight_ambient_lux", 10), 1, 400);
+                    level = lux < threshold * 15 / 400f ? 3 : lux < threshold / 4f ? 2 : lux < threshold ? 1 : 0;
+                    if (level == lastLevel) { pendingLevel = -1; return; }
+                    if (level != pendingLevel) { pendingLevel = level; return; }
+                    lastLevel = level;
+                    pendingLevel = -1;
+                    Aura.ApplyBrightness(Math.Min(level, InputDispatcher.GetBacklight()), "Ambient");
+                    return;
+                }
+                Aura.ApplyBrightness(level,"Ambient");
+                lastLevel=level;
+            }
+            finally { Monitor.Exit(sampling); }
         }
     }
 }
