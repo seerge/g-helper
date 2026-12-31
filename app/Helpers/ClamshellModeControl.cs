@@ -1,4 +1,5 @@
 ﻿using GHelper.Display;
+using GHelper.Input;
 using GHelper.Mode;
 using Microsoft.Win32;
 
@@ -7,6 +8,7 @@ namespace GHelper.Helpers
     internal class ClamshellModeControl
     {
         private readonly System.Timers.Timer lidSettleTimer = new() { AutoReset = false };
+        private bool laptopScreenDisabled = false;
 
         public ClamshellModeControl()
         {
@@ -50,7 +52,7 @@ namespace GHelper.Helpers
 
         public void ScheduleLidToggle()
         {
-            if (!IsClamshellEnabled()) return;
+            if (!IsClamshellEnabled() && !laptopScreenDisabled) return;
             lidSettleTimer.Interval = Math.Max(AppConfig.Get("clamshell_delay"), 2000);
             lidSettleTimer.Stop();
             lidSettleTimer.Start();
@@ -59,7 +61,23 @@ namespace GHelper.Helpers
         private void OnLidSettled(object? sender, System.Timers.ElapsedEventArgs e)
         {
             ToggleLidAction();
+            ToggleLaptopScreen();
         }
+
+        //Windows can turn internal screen back on under a closed lid when external display reconnects
+        private void ToggleLaptopScreen()
+        {
+            if (InputDispatcher.lidClose)
+            {
+                if (IsClamshellEnabled() && ScreenNative.DisableLaptopScreen()) laptopScreenDisabled = true;
+            }
+            else if (laptopScreenDisabled)
+            {
+                laptopScreenDisabled = false;
+                ScreenNative.RestoreDisplays();
+            }
+        }
+
         public static void DisableClamshellMode()
         {
             if (PowerNative.GetLidAction(true) == GetDefaultLidAction()) return;
