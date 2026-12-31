@@ -18,6 +18,15 @@ namespace GHelper.Display
             QDC_INCLUDE_HMD = 0x00000020,
         }
 
+        [Flags]
+        public enum SET_DISPLAY_CONFIG_FLAGS : uint
+        {
+            SDC_USE_DATABASE_CURRENT = 0x0000000F,
+            SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020,
+            SDC_APPLY = 0x00000080,
+            SDC_ALLOW_CHANGES = 0x00000400,
+        }
+
         public enum DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY : uint
         {
             DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER = 0xFFFFFFFF,
@@ -446,6 +455,12 @@ namespace GHelper.Display
             ref uint numPathArrayElements, [In, Out] DISPLAYCONFIG_PATH_INFO[] pathInfoArray,
             ref uint numModeInfoArrayElements, [In, Out] DISPLAYCONFIG_MODE_INFO[] modeInfoArray,
             out DISPLAYCONFIG_TOPOLOGY_ID currentTopologyId);
+
+        [DllImport("user32.dll")]
+        public static extern int SetDisplayConfig(
+            uint numPathArrayElements, [In] DISPLAYCONFIG_PATH_INFO[]? pathArray,
+            uint numModeInfoArrayElements, [In] DISPLAYCONFIG_MODE_INFO[]? modeInfoArray,
+            SET_DISPLAY_CONFIG_FLAGS flags);
 
         [DllImport("user32.dll")]
         public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_TARGET_DEVICE_NAME deviceName);

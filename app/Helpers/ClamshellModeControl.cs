@@ -1,4 +1,5 @@
 ﻿using GHelper.Display;
+using GHelper.Input;
 using GHelper.Mode;
 using Microsoft.Win32;
 
@@ -7,6 +8,12 @@ namespace GHelper.Helpers
     internal class ClamshellModeControl
     {
         private readonly System.Timers.Timer lidSettleTimer = new() { AutoReset = false };
+        private readonly object laptopScreenLock = new();
+        private static bool LaptopScreenDisabled
+        {
+            get => AppConfig.Is("clamshell_screen_off");
+            set => AppConfig.Set("clamshell_screen_off", value ? 1 : 0);
+        }
 
         public ClamshellModeControl()
         {
@@ -50,7 +57,8 @@ namespace GHelper.Helpers
 
         public void ScheduleLidToggle()
         {
-            if (!IsClamshellEnabled()) return;
+            if (!IsClamshellEnabled() && !LaptopScreenDisabled) return;
+            if (!InputDispatcher.lidClose) Task.Run(ToggleLaptopScreen);
             lidSettleTimer.Interval = Math.Max(AppConfig.Get("clamshell_delay"), 2000);
             lidSettleTimer.Stop();
             lidSettleTimer.Start();
@@ -59,7 +67,25 @@ namespace GHelper.Helpers
         private void OnLidSettled(object? sender, System.Timers.ElapsedEventArgs e)
         {
             ToggleLidAction();
+            ToggleLaptopScreen();
         }
+
+        //Windows can turn internal screen back on under a closed lid when external display reconnects
+        private void ToggleLaptopScreen()
+        {
+            lock (laptopScreenLock)
+            {
+                if (InputDispatcher.lidClose)
+                {
+                    if (IsClamshellEnabled() && ScreenNative.DisableLaptopScreen()) LaptopScreenDisabled = true;
+                }
+                else if (LaptopScreenDisabled)
+                {
+                    LaptopScreenDisabled = !ScreenNative.RestoreDisplays();
+                }
+            }
+        }
+
         public static void DisableClamshellMode()
         {
             if (PowerNative.GetLidAction(true) == GetDefaultLidAction()) return;
@@ -89,7 +115,10 @@ namespace GHelper.Helpers
             Logger.WriteLine("Display configuration changed.");
 
             if (IsClamshellEnabled())
+            {
                 ScheduleLidToggle();
+                if (InputDispatcher.lidClose) Task.Run(ToggleLaptopScreen);
+            }
 
             if (AppConfig.Is("screen_force"))
                 ScreenControl.AutoScreen();

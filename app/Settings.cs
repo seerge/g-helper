@@ -791,6 +791,7 @@ namespace GHelper
                             matrixControl.SetLidMode();
                             break;
                     }
+                    Program.clamshellControl.ScheduleLidToggle();
 
                 }
                 else if (settings.PowerSetting == NativeMethods.PowerSettingGuid.EnergySaverStatus)

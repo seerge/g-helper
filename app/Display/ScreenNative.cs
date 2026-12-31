@@ -136,6 +136,50 @@ namespace GHelper.Display
             }
         }
 
+        /// <summary>
+        /// Turns the built-in panel off while an external display is active.
+        /// The layout is not saved, so RestoreDisplays() can bring the panel back.
+        /// </summary>
+        public static bool DisableLaptopScreen()
+        {
+            if (!IsExternalDisplayConnected()) return false;
+
+            var err = DisplayNative.GetDisplayConfigBufferSizes(
+                DisplayNative.QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS, out uint pathCount, out uint modeCount);
+            if (err != 0) return false;
+
+            var paths = new DisplayNative.DISPLAYCONFIG_PATH_INFO[pathCount];
+            var modes = new DisplayNative.DISPLAYCONFIG_MODE_INFO[modeCount];
+            err = DisplayNative.QueryDisplayConfig(
+                DisplayNative.QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS,
+                ref pathCount, paths, ref modeCount, modes, nint.Zero);
+            if (err != 0) return false;
+
+            var external = paths.Take((int)pathCount).Where(path =>
+                path.targetInfo.outputTechnology != DisplayNative.DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL &&
+                path.targetInfo.outputTechnology != DisplayNative.DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED).ToArray();
+            if (external.Length == 0 || external.Length == pathCount) return false;
+
+            err = DisplayNative.SetDisplayConfig((uint)external.Length, external, modeCount, modes,
+                DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_USE_SUPPLIED_DISPLAY_CONFIG |
+                DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_ALLOW_CHANGES |
+                DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY);
+            Logger.WriteLine("Internal screen disabled: " + (err == 0 ? "OK" : err));
+            return err == 0;
+        }
+
+        /// <summary>
+        /// Re-applies the display layout saved in Windows.
+        /// </summary>
+        public static bool RestoreDisplays()
+        {
+            var err = DisplayNative.SetDisplayConfig(0, null, 0, null,
+                DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_USE_DATABASE_CURRENT |
+                DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY);
+            Logger.WriteLine("Displays restored: " + (err == 0 ? "OK" : err));
+            return err == 0;
+        }
+
         public static int GetMaxRefreshRate(string? laptopScreen)
         {
             if (laptopScreen is null) return -1;
