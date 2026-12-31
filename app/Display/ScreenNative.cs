@@ -171,12 +171,13 @@ namespace GHelper.Display
         /// <summary>
         /// Re-applies the display layout saved in Windows.
         /// </summary>
-        public static void RestoreDisplays()
+        public static bool RestoreDisplays()
         {
             var err = DisplayNative.SetDisplayConfig(0, null, 0, null,
                 DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_USE_DATABASE_CURRENT |
                 DisplayNative.SET_DISPLAY_CONFIG_FLAGS.SDC_APPLY);
             Logger.WriteLine("Displays restored: " + (err == 0 ? "OK" : err));
+            return err == 0;
         }
 
         public static int GetMaxRefreshRate(string? laptopScreen)
