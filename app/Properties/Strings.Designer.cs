@@ -3067,5 +3067,59 @@ namespace GHelper.Properties {
                 return ResourceManager.GetString("Background", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Exclusions.
+        /// </summary>
+        internal static string OverlayExclusions {
+            get {
+                return ResourceManager.GetString("OverlayExclusions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Enter an executable name or select a running process.
+        /// </summary>
+        internal static string OverlayProcess {
+            get {
+                return ResourceManager.GetString("OverlayProcess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Browse….
+        /// </summary>
+        internal static string Browse {
+            get {
+                return ResourceManager.GetString("Browse", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add.
+        /// </summary>
+        internal static string Add {
+            get {
+                return ResourceManager.GetString("Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove.
+        /// </summary>
+        internal static string Remove {
+            get {
+                return ResourceManager.GetString("Remove", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Enter an executable name without a path or commas.
+        /// </summary>
+        internal static string InvalidProcessName {
+            get {
+                return ResourceManager.GetString("InvalidProcessName", resourceCulture);
+            }
+        }
     }
 }

@@ -34,6 +34,7 @@ namespace GHelper
             labelHotkeys.Text = "•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size";
             buttonCpuColor.Text = "CPU " + Properties.Strings.Color;
             buttonGpuColor.Text = "GPU " + Properties.Strings.Color;
+            buttonExclusions.Text = Properties.Strings.OverlayExclusions;
             buttonReset.Text = Properties.Strings.Reset;
 
             modeButtons = new[] { buttonDefault, buttonLight, buttonFull, buttonComplete };
@@ -82,6 +83,12 @@ namespace GHelper
 
             buttonCpuColor.Click += (s, e) => PickColor("overlay_color_cpu", buttonCpuColor, HardwareOverlay.CpuColor);
             buttonGpuColor.Click += (s, e) => PickColor("overlay_color_gpu", buttonGpuColor, HardwareOverlay.GpuColor);
+            buttonExclusions.Click += (s, e) =>
+            {
+                using var dialog = new OverlayExclusions();
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    Program.hardwareOverlay?.ReloadExclusions();
+            };
             buttonReset.Click += ButtonReset_Click;
 
             Shown += (s, e) => FormPosition();

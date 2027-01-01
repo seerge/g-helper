@@ -59,6 +59,7 @@ namespace GHelper
             tableColors = new TableLayoutPanel();
             buttonCpuColor = new GHelper.UI.RColorButton();
             buttonGpuColor = new GHelper.UI.RColorButton();
+            buttonExclusions = new GHelper.UI.RButton();
             buttonReset = new GHelper.UI.RButton();
             panelHotkeys = new Panel();
             labelHotkeys = new Label();
@@ -447,13 +448,15 @@ namespace GHelper
             //
             tableColors.AutoSize = true;
             tableColors.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            tableColors.ColumnCount = 3;
-            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
-            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
-            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+            tableColors.ColumnCount = 4;
+            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));
+            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));
+            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24F));
+            tableColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22F));
             tableColors.Controls.Add(buttonCpuColor, 0, 0);
             tableColors.Controls.Add(buttonGpuColor, 1, 0);
-            tableColors.Controls.Add(buttonReset, 2, 0);
+            tableColors.Controls.Add(buttonExclusions, 2, 0);
+            tableColors.Controls.Add(buttonReset, 3, 0);
             tableColors.Dock = DockStyle.Top;
             tableColors.Location = new Point(10, 460);
             tableColors.Name = "tableColors";
@@ -476,7 +479,7 @@ namespace GHelper
             buttonCpuColor.Margin = new Padding(4);
             buttonCpuColor.Name = "buttonCpuColor";
             buttonCpuColor.Secondary = true;
-            buttonCpuColor.Size = new Size(285, 55);
+            buttonCpuColor.Size = new Size(230, 55);
             buttonCpuColor.TabIndex = 0;
             buttonCpuColor.Text = "CPU Color";
             buttonCpuColor.UseVisualStyleBackColor = false;
@@ -491,14 +494,26 @@ namespace GHelper
             buttonGpuColor.FlatAppearance.BorderSize = 0;
             buttonGpuColor.FlatStyle = FlatStyle.Flat;
             buttonGpuColor.ForeColor = SystemColors.ControlText;
-            buttonGpuColor.Location = new Point(297, 4);
+            buttonGpuColor.Location = new Point(242, 4);
             buttonGpuColor.Margin = new Padding(4);
             buttonGpuColor.Name = "buttonGpuColor";
             buttonGpuColor.Secondary = true;
-            buttonGpuColor.Size = new Size(285, 55);
+            buttonGpuColor.Size = new Size(230, 55);
             buttonGpuColor.TabIndex = 1;
             buttonGpuColor.Text = "GPU Color";
             buttonGpuColor.UseVisualStyleBackColor = false;
+            //
+            // buttonExclusions
+            //
+            buttonExclusions.BorderRadius = 2;
+            buttonExclusions.Dock = DockStyle.Fill;
+            buttonExclusions.FlatAppearance.BorderSize = 0;
+            buttonExclusions.FlatStyle = FlatStyle.Flat;
+            buttonExclusions.Margin = new Padding(4);
+            buttonExclusions.Name = "buttonExclusions";
+            buttonExclusions.Secondary = true;
+            buttonExclusions.TabIndex = 2;
+            buttonExclusions.Text = "Exclusions";
             //
             // buttonReset
             //
@@ -510,12 +525,12 @@ namespace GHelper
             buttonReset.FlatAppearance.BorderSize = 0;
             buttonReset.FlatStyle = FlatStyle.Flat;
             buttonReset.ForeColor = SystemColors.ControlText;
-            buttonReset.Location = new Point(590, 4);
+            buttonReset.Location = new Point(691, 4);
             buttonReset.Margin = new Padding(4);
             buttonReset.Name = "buttonReset";
             buttonReset.Secondary = true;
-            buttonReset.Size = new Size(286, 55);
-            buttonReset.TabIndex = 2;
+            buttonReset.Size = new Size(185, 55);
+            buttonReset.TabIndex = 3;
             buttonReset.Text = "Reset";
             buttonReset.UseVisualStyleBackColor = false;
             //
@@ -606,6 +621,7 @@ namespace GHelper
         private TableLayoutPanel tableColors;
         private UI.RColorButton buttonCpuColor;
         private UI.RColorButton buttonGpuColor;
+        private UI.RButton buttonExclusions;
         private UI.RButton buttonReset;
         private Panel panelHotkeys;
         private Label labelHotkeys;
