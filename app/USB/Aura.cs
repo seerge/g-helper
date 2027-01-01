@@ -794,6 +794,9 @@ namespace GHelper.USB
 
         static bool LampLayout => AsusLampArray.Available && KeyLayoutName is null;
 
+        internal static bool CanRefreshCustomLamps => Mode == AuraMode.CUSTOM && backlight
+            && !sessionLock && !AppConfig.Is("skip_aura") && LampLayout;
+
         static int KeyTargets => LampLayout ? AsusLampArray.LampCount : isStrix4Zone ? AURA_ZONES : LED_COUNT;
 
         public static (List<KeyDef[]> Rows, int[] Targets) KeyLayout()

@@ -20,7 +20,10 @@ public static class AsusLampArray
     static volatile bool probed;
     static bool probing;
     static bool failLogged;
-    static bool controlled;
+    // A failed write or a mode refresh can require a new handshake while we still owe a reset.
+    enum ControlState { Idle, NeedsControl, Controlled, Released }
+    static ControlState state;
+    static bool startupRefreshPending = true;
 
     static Lamp[] lamps = Array.Empty<Lamp>();
 
@@ -70,6 +73,20 @@ public static class AsusLampArray
 
         probed = true;
         Aura.ApplyAura();
+    }
+
+    public static void RefreshCustomOnStartup()
+    {
+        // Static colors have no refresh loop. Reapply once after the initial display and keyboard setup.
+        lock (AsusHid.hidLock)
+        {
+            if (!startupRefreshPending) return;
+            startupRefreshPending = false;
+            if (state is ControlState.Idle or ControlState.Released || !Aura.CanRefreshCustomLamps) return;
+            Logger.WriteLine("LampArray: reapplying Custom after startup");
+            state = ControlState.NeedsControl;
+            Aura.CustomRGB.ApplyKeys();
+        }
     }
 
     static bool Reopen()
@@ -171,21 +188,19 @@ public static class AsusLampArray
         {
             Logger.WriteLine($"LampArray: write error {ex.Message}");
             stream = null;
-            controlled = false;
+            state = ControlState.NeedsControl;
             s.Dispose();
         }
     }
 
     static void Control()
     {
-        lock (AsusHid.hidLock)
-        {
-            AsusHid.SetFeatureAura(new byte[] { AsusHid.AURA_ID, 0xC0, 0x03, 0x01 });
-            Send(new byte[] { RidControl, 0x01 });
-            Send(new byte[] { RidControl, 0x00 });
-            Aura.ApplyPower();
-        }
-        controlled = stream != null;
+        state = ControlState.NeedsControl;
+        AsusHid.SetFeatureAura(new byte[] { AsusHid.AURA_ID, 0xC0, 0x03, 0x01 });
+        Send(new byte[] { RidControl, 0x01 });
+        Send(new byte[] { RidControl, 0x00 });
+        Aura.ApplyPower();
+        if (stream != null) state = ControlState.Controlled;
     }
 
     public static void SetMode(AuraMode mode)
@@ -193,23 +208,38 @@ public static class AsusLampArray
         if (!Available) return;
         bool streaming = mode is AuraMode.HEATMAP or AuraMode.AMBIENT or AuraMode.GRADIENT
             or AuraMode.ZONETEST or AuraMode.AUDIO or AuraMode.AUDIOPULSE or AuraMode.CUSTOM;
-        if (streaming) controlled = false;
-        else Reset();
+        lock (AsusHid.hidLock)
+        {
+            if (state == ControlState.Released) return;
+            if (!streaming) Reset();
+            else if (state == ControlState.Controlled) state = ControlState.NeedsControl;
+        }
     }
 
     static void Reset()
     {
-        lock (AsusHid.hidLock)
+        // Send drops the stream on failure. Retry once on a fresh handle.
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            if (Reopen()) Send(new byte[] { RidControl, 0x01 });
-            AsusHid.SetFeatureAura(new byte[] { AsusHid.AURA_ID, 0xC0, 0x04, 0x01, 0x01 });
+            if (!Reopen()) continue;
+            Send(new byte[] { RidControl, 0x01 });
+            if (stream != null) break;
         }
-        controlled = false;
+        AsusHid.SetFeatureAura(new byte[] { AsusHid.AURA_ID, 0xC0, 0x04, 0x01, 0x01 });
+        state = stream == null ? ControlState.NeedsControl : ControlState.Idle;
     }
 
     public static void Release()
     {
-        if (controlled) Reset();
+        lock (AsusHid.hidLock)
+        {
+            if (state is ControlState.Controlled or ControlState.NeedsControl)
+            {
+                Logger.WriteLine("LampArray: releasing control on exit");
+                Reset();
+            }
+            state = ControlState.Released;
+        }
     }
 
     static Color Blend(Color[] zones, int off, double t)
@@ -227,20 +257,23 @@ public static class AsusLampArray
     // zones: 8-zone g-helper colors (0-3 keyboard left->right, 4-7 lightbar left->right)
     public static void SetColors(Color[] zones)
     {
-        if (!Available || !Reopen() || zones.Length < 8) return;
-        if (!controlled) Control();
+        if (!Available || zones.Length < 8) return;
 
         var arr = new Color[lamps.Length];
         for (int i = 0; i < lamps.Length; i++)
             arr[i] = Blend(zones, lamps[i].Zone, lamps[i].T);
-        SendMulti(arr);
+        SetLamps(arr);
     }
 
     public static void SetLamps(Color[] colors)
     {
-        if (!Available || !Reopen()) return;
-        if (!controlled) Control();
-        SendMulti(colors);
+        // Keep the control handshake and all reports of a per-key frame together.
+        lock (AsusHid.hidLock)
+        {
+            if (state == ControlState.Released || !Available || !Reopen()) return;
+            if (state != ControlState.Controlled) Control();
+            SendMulti(colors);
+        }
     }
 
     public static int LampCount => lamps.Length;

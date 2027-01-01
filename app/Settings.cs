@@ -813,7 +813,11 @@ namespace GHelper
                             GPUModeControl.suspended = false;
                             Thread.Sleep(1000);
                             if (!Program.SetAutoModes(wakeup: true)) BatteryControl.AutoBattery();
-                            Task.Delay(2000).ContinueWith(_ => InputDispatcher.InitFNLock());
+                            Task.Delay(2000).ContinueWith(_ =>
+                            {
+                                InputDispatcher.InitFNLock();
+                                AsusLampArray.RefreshCustomOnStartup();
+                            });
                             PeripheralsProvider.RestoreKeyboardLighting();
                             Program.hardwareOverlay?.ResumeForDisplayOn();
                             break;
@@ -1568,7 +1572,6 @@ namespace GHelper
 
         private void ButtonQuit_Click(object? sender, EventArgs e)
         {
-            AsusLampArray.Release();
             matrixControl.Dispose();
             Close();
             Program.trayIcon.Visible = false;

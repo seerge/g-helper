@@ -474,6 +474,7 @@ namespace GHelper
 
         static void OnExit(object sender, EventArgs e)
         {
+            AsusLampArray.Release();
             if (trayIcon is not null)
             {
                 trayIcon.Visible = false;
