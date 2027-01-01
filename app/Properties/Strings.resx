@@ -1127,4 +1127,22 @@ from heating up the sleeping laptop and draining the battery.</value>
   <data name="Background" xml:space="preserve">
     <value>Back</value>
   </data>
+  <data name="OverlayExclusions" xml:space="preserve">
+    <value>Exclusions</value>
+  </data>
+  <data name="OverlayProcess" xml:space="preserve">
+    <value>Enter an executable name or select a running process</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="InvalidProcessName" xml:space="preserve">
+    <value>Enter an executable name without a path or commas.</value>
+  </data>
 </root>

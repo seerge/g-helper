@@ -212,6 +212,9 @@ namespace GHelper.Overlay
         private const int MinGameFps = 6;
         private int _gameTicks;
 
+        private HashSet<string> _exclusions = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string>? _pendingExclusions;
+
         private static readonly HashSet<string> DesktopApps = new(StringComparer.OrdinalIgnoreCase)
         {
             "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "iexplore", "chromium", "librewolf", "arc", "waterfox", "thorium",
@@ -413,6 +416,13 @@ namespace GHelper.Overlay
                 SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
+            // Apply edits on the sampling thread, including for an already detected game.
+            if (Interlocked.Exchange(ref _pendingExclusions, null) is { } exclusions)
+            {
+                _exclusions = exclusions;
+                _lastFgPid = _shownPid = _gameTicks = 0;
+            }
+
             // Pin FPS counter to foreground process — queried every second so
             // switching games is handled automatically without manual configuration.
             GetWindowThreadProcessId(GetForegroundWindow(), out uint fgPidRaw);
@@ -535,12 +545,12 @@ namespace GHelper.Overlay
                 User32.ShowWindow(Handle, (short)(_hidden ? User32.SW_HIDE : User32.SW_SHOWNOACTIVATE));
         }
 
-        private static bool IsDesktopApp(int pid)
+        private bool IsDesktopApp(int pid)
         {
             try
             {
                 using var p = Process.GetProcessById(pid);
-                return DesktopApps.Contains(p.ProcessName);
+                return DesktopApps.Contains(p.ProcessName) || _exclusions.Contains(p.ProcessName);
             }
             catch { return false; }
         }
@@ -1091,12 +1101,18 @@ namespace GHelper.Overlay
             Location = new Point(x, y);
         }
 
+        internal static string[] GetExclusions() =>
+            AppConfig.GetString("overlay_exclude")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+
+        internal void ReloadExclusions() =>
+            Interlocked.Exchange(ref _pendingExclusions, new HashSet<string>(GetExclusions(), StringComparer.OrdinalIgnoreCase));
+
         public void StartOverlay()
         {
             _active = true;
             _lastFgPid = 0;
             _gameOnly = AppConfig.IsOverlayGameOnly();
-            DesktopApps.UnionWith(AppConfig.GetString("overlay_exclude")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? []);
+            ReloadExclusions();
             _hidden = false;
             _shownPid = 0;
             _fgDesktop = false;
