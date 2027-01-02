@@ -405,6 +405,29 @@ namespace GHelper.Mode
         [DllImport("ntdll.dll")]
         static extern int RtlPublishWnfStateData(ulong StateName, IntPtr TypeId, byte[] Buffer, int Length, IntPtr ExplicitScope);
 
+        [DllImport("ntdll.dll")]
+        static extern int NtQueryWnfStateData(ref ulong StateName, IntPtr TypeId, IntPtr ExplicitScope, out uint ChangeStamp, byte[] Buffer, ref uint BufferSize);
+
+        // Windows PO WNF state reflecting UCSI BatteryChargingCapabilityStatus (2 = Slow, 3 = Trickle)
+        const ulong WNF_PO_CHARGER_STATUS = 0x41C6013DA3BD6875;
+
+        public static bool IsSlowCharger()
+        {
+            try
+            {
+                ulong stateName = WNF_PO_CHARGER_STATUS;
+                byte[] buffer = new byte[16];
+                uint bufferSize = (uint)buffer.Length;
+                int status = NtQueryWnfStateData(ref stateName, IntPtr.Zero, IntPtr.Zero, out _, buffer, ref bufferSize);
+                return status == 0 && bufferSize >= 1 && buffer[0] >= 2;
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Can't check slow charger status: " + ex.Message);
+                return false;
+            }
+        }
+
         public static void SetEnergySaver(bool status)
         {
             int result = RtlPublishWnfStateData(0x41C6013DA3BC3075, IntPtr.Zero, BitConverter.GetBytes(status ? 1 : 2), 4, IntPtr.Zero);

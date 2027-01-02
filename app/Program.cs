@@ -308,7 +308,7 @@ namespace GHelper
             }
 
             currentSource = ReadPowerSource();
-            Logger.WriteLine("AutoSetting for " + SystemInformation.PowerStatus.PowerLineStatus.ToString());
+            Logger.WriteLine($"AutoSetting for {SystemInformation.PowerStatus.PowerLineStatus} ({currentSource})");
 
             BatteryControl.AutoBattery(init);
             if (init) InputDispatcher.InitScreenpad();
@@ -355,22 +355,33 @@ namespace GHelper
         private static PowerLineStatus lastLineStatus = SystemInformation.PowerStatus.PowerLineStatus;
         private static readonly System.Timers.Timer powerSettleTimer = new() { AutoReset = false };
 
+        public static bool usbcProfile = AppConfig.Is("usbc_profile");
+        public static bool slowChargerAsBattery = AppConfig.Is("slow_charger_battery");
+
         public static PowerSource ReadPowerSource()
         {
             if (SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online)
                 return PowerSource.Battery;
 
             int chargerMode = acpi?.DeviceGet(AsusACPI.ChargerMode) ?? 0;
-            if (chargerMode > 0 && (chargerMode & AsusACPI.ChargerBarrel) == 0)
+            if (chargerMode > 0 && (chargerMode & AsusACPI.ChargerBarrel) != 0)
+                return PowerSource.Barrel;
+
+            if (slowChargerAsBattery && PowerNative.IsSlowCharger())
+                return PowerSource.Battery;
+
+            if (chargerMode > 0)
                 return PowerSource.USBC;
 
             return PowerSource.Barrel;
         }
 
-        public static bool usbcProfile = AppConfig.Is("usbc_profile");
-
-        public static int PerformanceKey() =>
-            usbcProfile ? (int)ReadPowerSource() : (int)SystemInformation.PowerStatus.PowerLineStatus;
+        public static int PerformanceKey()
+        {
+            if (usbcProfile) return (int)ReadPowerSource();
+            if (slowChargerAsBattery && ReadPowerSource() == PowerSource.Battery) return 0;
+            return (int)SystemInformation.PowerStatus.PowerLineStatus;
+        }
 
         public static void SchedulePowerCheck()
         {
