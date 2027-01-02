@@ -92,6 +92,10 @@ namespace GHelper.Input
             //Logger.WriteLine("Iddle: " + iddle.TotalSeconds);
         }
 
+        private readonly MicNotifications micNotifications = new();
+
+        public void StopMicNotifications() => micNotifications.Dispose();
+
         public void Init()
         {
             if (listener is not null) listener.Dispose();
@@ -99,7 +103,9 @@ namespace GHelper.Input
             Program.acpi.DeviceInit();
             MKeyControl.ApplyAll();
 
-            if (!AsusService.IsAsusOptimizationRunning())
+            bool asusControlsMic = AsusService.IsAsusOptimizationRunning();
+            micNotifications.Enable(asusControlsMic);
+            if (!asusControlsMic)
             {
                 Program.acpi.DeviceGet(AsusACPI.CameraShutter);
                 listener = new KeyboardListener(HandleEvent);
