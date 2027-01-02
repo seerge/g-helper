@@ -474,6 +474,7 @@ namespace GHelper
 
         static void OnExit(object sender, EventArgs e)
         {
+            inputDispatcher?.StopMicNotifications();
             if (trayIcon is not null)
             {
                 trayIcon.Visible = false;
