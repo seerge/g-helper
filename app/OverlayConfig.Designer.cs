@@ -49,6 +49,7 @@ namespace GHelper
             checkLabels = new GHelper.UI.RCheckBox();
             checkClocks = new GHelper.UI.RCheckBox();
             checkInline = new GHelper.UI.RCheckBox();
+            checkWifi = new GHelper.UI.RCheckBox();
             panelSliders = new Panel();
             labelSizeTitle = new Label();
             labelSize = new Label();
@@ -225,6 +226,7 @@ namespace GHelper
             tableBlocks.Controls.Add(checkLabels, 2, 2);
             tableBlocks.Controls.Add(checkClocks, 0, 3);
             tableBlocks.Controls.Add(checkInline, 1, 3);
+            tableBlocks.Controls.Add(checkWifi, 2, 3);
             tableBlocks.Dock = DockStyle.Top;
             tableBlocks.Location = new Point(10, 160);
             tableBlocks.Name = "tableBlocks";
@@ -357,6 +359,12 @@ namespace GHelper
             checkInline.Size = new Size(130, 48);
             checkInline.TabIndex = 10;
             checkInline.Text = "Inline";
+            checkWifi.Anchor = AnchorStyles.Left;
+            checkWifi.AutoSize = true;
+            checkWifi.Margin = new Padding(10, 2, 4, 2);
+            checkWifi.Name = "checkWifi";
+            checkWifi.TabIndex = 11;
+            checkWifi.Text = "Wi-Fi";
             //
             // panelSliders
             //
@@ -595,6 +603,7 @@ namespace GHelper
         private UI.RCheckBox checkBattery;
         private UI.RCheckBox checkLabels;
         private UI.RCheckBox checkInline;
+        private UI.RCheckBox checkWifi;
         private UI.RCheckBox checkClocks;
         private Panel panelSliders;
         private Label labelSizeTitle;

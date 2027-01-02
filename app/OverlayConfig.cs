@@ -49,6 +49,7 @@ namespace GHelper
                 (checkRam, "overlay_show_ram"),
                 (checkLabels, "overlay_names"),
                 (checkInline, "overlay_inline"),
+                (checkWifi, "overlay_wifi"),
             };
 
             checkEnable.Checked = AppConfig.IsOverlay();

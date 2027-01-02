@@ -202,6 +202,10 @@ namespace GHelper.Overlay
         private bool _inline;
         private bool _showFps, _showTemp, _showFans, _showChart, _showPower, _showUsage, _showClocks, _showRam, _showBattery;
         private bool _onBattery;
+        private const int WifiWidth = 132;
+        private readonly WifiMeter _wifi = new();
+        private volatile bool _showWifi;
+        private volatile string[] _wifiText = ["Wi-Fi", "—"];
         private int _overlayBattery = -1;
         private static readonly bool _isAlly = AppConfig.IsAlly();
         private bool _hidden;
@@ -346,6 +350,7 @@ namespace GHelper.Overlay
                 _                    => BaseWidth,
             };
             if (_showBattery && _onBattery) w += BaseBatColGap + BaseBatColWidth + BaseBatIconGap + BaseBatIconWidth;
+            if (_showWifi) w += WifiWidth * (_inline ? 2 : 1);
             return _showNames ? w + BaseNameColWidth + BaseColGap : w;
         }
 
@@ -465,6 +470,11 @@ namespace GHelper.Overlay
             _vramUsage = gpuActive ? (HardwareControl.vramUsage ?? 0) : null;
             _vramUsedMb = gpuActive ? (HardwareControl.vramUsedMb ?? 0) : null;
             _ramUsage = HardwareControl.ramUsage;
+            if (_showWifi)
+            {
+                var rates = _wifi.Read();
+                _wifiText = [rates.down, rates.up];
+            }
             _ramUsedMb = HardwareControl.ramUsedMb;
             _gpuClock = gpuActive ? HardwareControl.gpuClock : null;
             _cpuClock = HardwareControl.cpuClock;
@@ -620,6 +630,8 @@ namespace GHelper.Overlay
                 cursor = batIconX + S(sc, BaseBatIconWidth);
             }
 
+            bool showWifi = _showWifi;
+            if (showWifi) cursor += S(sc, WifiWidth);
             int row2X = inline ? cursor - nameX + colGap : 0;
             int row2Y = inline ? 0 : lineH + lineGap;
             int width = cursor + row2X + padX;
@@ -725,6 +737,13 @@ namespace GHelper.Overlay
                     DrawUsageBar(g, memBarX, topY + barYOff, barW, cellH, sepH, numCells, _vramUsage ?? 0, _gpuBrush, _gpuFillBrush);
                     DrawUsageBar(g, memBarX + row2X, topY + row2Y + barYOff, barW, cellH, sepH, numCells, _ramUsage ?? 0, _cpuBrush, _cpuFillBrush);
                 }
+            }
+
+            if (showWifi)
+            {
+                var text = _wifiText;
+                g.DrawString(text[0], font, _batBrush, cursor - g.MeasureString(text[0], font).Width, textY);
+                g.DrawString(text[1], font, _batBrush, cursor + row2X - g.MeasureString(text[1], font).Width, textY + row2Y);
             }
 
             if (showBat)
@@ -1015,7 +1034,7 @@ namespace GHelper.Overlay
                 "overlay_show_fans" or "overlay_show_chart" => m != OverlayMode.Light,
                 "overlay_show_usage" => m == OverlayMode.Full || m == OverlayMode.Complete,
                 "overlay_show_ram" or "overlay_show_clocks" => m == OverlayMode.Complete,
-                "overlay_names" or "overlay_inline" => false,
+                "overlay_names" or "overlay_inline" or "overlay_wifi" => false,
                 _ => true,
             };
             return AppConfig.Get(ModeKey(key, mode), def ? 1 : 0) != 0;
@@ -1035,6 +1054,7 @@ namespace GHelper.Overlay
             _showPower = BlockShown("overlay_show_power", m);
             _showUsage = BlockShown("overlay_show_usage", m);
             _showClocks = BlockShown("overlay_show_clocks", m);
+            _showWifi = BlockShown("overlay_wifi", m);
             _showRam   = BlockShown("overlay_show_ram", m);
             _showNames = BlockShown("overlay_names", m);
             _inline    = BlockShown("overlay_inline", m);
@@ -1136,6 +1156,8 @@ namespace GHelper.Overlay
         public void StopOverlay()
         {
             _active = false;
+            _wifi.Reset();
+            _wifiText = ["Wi-Fi", "—"];
             if (_fgHook != IntPtr.Zero) { UnhookWinEvent(_fgHook); _fgHook = IntPtr.Zero; }
             _fgHookProc = null;
             HardwareControl.readUsage = false;
